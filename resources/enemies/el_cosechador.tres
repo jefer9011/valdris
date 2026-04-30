@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3 uid="uid://cm3p0n1b6x5u1"]
+
+[ext_resource type="Texture2D" path="res://art/enemies/el_cosechador.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+enemy_name = "El Cosechador"
+max_health = 45
+art_texture = ExtResource("1_art")
+intentions = [
+	{
+		"name": "Segar",
+		"type": "ATTACK",
+		"value": 8,
+		"description": "8 de daño",
+		"murmur": "...la cosecha estaba lista..."
+	},
+	{
+		"name": "Atar",
+		"type": "DEBUFF",
+		"value": 2,
+		"description": "Aplica 2 de Vulnerable",
+		"murmur": "...no escaparán..."
+	},
+	{
+		"name": "Cosechar",
+		"type": "ATTACK",
+		"value": 14,
+		"description": "14 de daño",
+		"murmur": "...buena cosecha este año..."
+	},
+	{
+		"name": "Preparar",
+		"type": "BUFF",
+		"value": 3,
+		"description": "Gana 3 de Fuerza",
+		"murmur": "...limpiando la hoz..."
+	}
+]

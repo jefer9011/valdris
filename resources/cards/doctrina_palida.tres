@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/cards/doctrina_palida.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+card_name = "Doctrina Pálida"
+card_type = 2
+energy_cost = 2
+description = "Al inicio de cada turno gana 2 de bloqueo por cada carta sagrada en mano. Dura 4 turnos."
+flavor_text = "Lee las líneas entre las palabras..."
+tags = Array[String](["sagrado"])
+art_texture = ExtResource("1_art")
+duration = 4
+upkeep_cost = 1
+block_per_sacred_card = 2

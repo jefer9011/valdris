@@ -1,0 +1,321 @@
+[gd_scene load_steps=11 format=3 uid="uid://xqop748pa360"]
+
+[ext_resource type="Script" uid="uid://dlre8eumd46jg" path="res://scripts/cards/card_visual.gd" id="1_script"]
+[ext_resource type="Theme" path="res://resources/themes/card_theme.tres" id="2_theme"]
+[ext_resource type="Resource" uid="uid://blofpksx2n72t" path="res://resources/cards/golpe_consagrado.tres" id="3_carddata"]
+
+; StyleBoxFlat: base de la carta con 12px de redondeo y sombra sutil
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+bg_color = Color(0.102, 0.078, 0.031, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.784, 0.659, 0.294, 0.6)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0, 0, 0, 0.45)
+shadow_size = 6
+shadow_offset = Vector2(0, 3)
+
+; Gradientes anclados a PRESET_FULL_RECT - Incrementamos opacidad base
+[sub_resource type="Gradient" id="Gradient_top"]
+offsets = PackedFloat32Array(0, 0.5)
+colors = PackedColorArray(0.047, 0.039, 0.031, 1, 0.047, 0.039, 0.031, 0)
+
+[sub_resource type="GradientTexture2D" id="GradTexture_top"]
+gradient = SubResource("Gradient_top")
+fill_to = Vector2(0, 1)
+
+[sub_resource type="Gradient" id="Gradient_mid"]
+offsets = PackedFloat32Array(0.4, 1)
+colors = PackedColorArray(0.047, 0.039, 0.031, 0, 0.047, 0.039, 0.031, 1)
+
+[sub_resource type="GradientTexture2D" id="GradTexture_mid"]
+gradient = SubResource("Gradient_mid")
+fill_to = Vector2(0, 1)
+
+[sub_resource type="Gradient" id="Gradient_overlay"]
+offsets = PackedFloat32Array(0.5, 1)
+colors = PackedColorArray(0.102, 0.078, 0.031, 0, 0.102, 0.078, 0.031, 0.5)
+
+[sub_resource type="GradientTexture2D" id="GradTexture_overlay"]
+gradient = SubResource("Gradient_overlay")
+fill = 2
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 1)
+
+; StyleBoxFlat para el círculo del coste - Añadimos borde oscuro para separación
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_circle"]
+bg_color = Color(0.784, 0.659, 0.294, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.047, 0.039, 0.031, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+shadow_color = Color(0, 0, 0, 0.5)
+shadow_size = 2
+
+; StyleBox para la cápsula de tipo
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_type_badge"]
+bg_color = Color(0.047, 0.039, 0.031, 0.75)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+expand_margin_left = 4.0
+expand_margin_right = 4.0
+
+; StyleBoxFlat para el borde superior (transparente con borde de 2px)
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_border"]
+draw_center = false
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.784, 0.659, 0.294, 0.8)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[node name="CardVisual" type="Panel"]
+clip_children = 2
+custom_minimum_size = Vector2(180, 252)
+offset_right = 180.0
+offset_bottom = 252.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+script = ExtResource("1_script")
+card_data = ExtResource("3_carddata")
+
+; --- CAPA DE ARTE Y DECO ---
+[node name="BackgroundLayer" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ArtTexture" type="TextureRect" parent="BackgroundLayer"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="CrosshairDeco" type="Label" parent="BackgroundLayer"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -60.0
+offset_top = -80.0
+offset_right = 60.0
+offset_bottom = 40.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "┼"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(0.784, 0.659, 0.294, 0.15)
+theme_override_font_sizes/font_size = 120
+
+[node name="GradientTop" type="TextureRect" parent="BackgroundLayer"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = SubResource("GradTexture_top")
+expand_mode = 1
+
+[node name="GradientMid" type="TextureRect" parent="BackgroundLayer"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = SubResource("GradTexture_mid")
+expand_mode = 1
+
+[node name="GradientOverlay" type="TextureRect" parent="BackgroundLayer"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = SubResource("GradTexture_overlay")
+expand_mode = 1
+
+; --- CAPA DE CONTENIDO ---
+[node name="ContentLayer" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="MainVBox" type="VBoxContainer" parent="ContentLayer"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="HeaderHBox" type="HBoxContainer" parent="ContentLayer/MainVBox"]
+layout_mode = 2
+
+[node name="NameLabel" type="Label" parent="ContentLayer/MainVBox/HeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.784, 0.659, 0.294, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_constants/shadow_outline_size = 4
+theme_override_font_sizes/font_size = 11
+text = "Golpe Consagrado"
+vertical_alignment = 1
+clip_text = true
+
+[node name="CostBadge" type="PanelContainer" parent="ContentLayer/MainVBox/HeaderHBox"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("StyleBoxFlat_circle")
+
+[node name="CostLabel" type="Label" parent="ContentLayer/MainVBox/HeaderHBox/CostBadge"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.102, 0.078, 0.031, 1)
+theme_override_font_sizes/font_size = 13
+text = "1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TypeBadge" type="PanelContainer" parent="ContentLayer/MainVBox"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_styles/panel = SubResource("StyleBoxFlat_type_badge")
+
+[node name="TypeLabel" type="Label" parent="ContentLayer/MainVBox/TypeBadge"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.784, 0.659, 0.294, 0.95)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.8)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 8
+text = "ATAQUE · SAGRADO · CLEA"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Spacer" type="Control" parent="ContentLayer/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="MechanicsVBox" type="VBoxContainer" parent="ContentLayer/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="StateIconsHBox" type="HBoxContainer" parent="ContentLayer/MainVBox/MechanicsVBox"]
+layout_mode = 2
+alignment = 1
+
+[node name="TransformIcon" type="Label" parent="ContentLayer/MainVBox/MechanicsVBox/StateIconsHBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.784, 0.659, 0.294, 0.7)
+theme_override_font_sizes/font_size = 10
+text = "◇"
+horizontal_alignment = 1
+
+[node name="DescriptionLabel" type="Label" parent="ContentLayer/MainVBox/MechanicsVBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.863, 0.831, 0.753, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_constants/shadow_outline_size = 4
+theme_override_font_sizes/font_size = 10
+text = "Haz 6 de daño. Si es la primera carta, haz 10."
+autowrap_mode = 2
+
+[node name="Divider" type="ColorRect" parent="ContentLayer/MainVBox/MechanicsVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+color = Color(0.784, 0.659, 0.294, 0.3)
+
+[node name="FlavorLabel" type="RichTextLabel" parent="ContentLayer/MainVBox/MechanicsVBox"]
+layout_mode = 2
+mouse_filter = 0
+theme = ExtResource("2_theme")
+bbcode_enabled = true
+text = "[center][font_size=8][color=#A08040][i]El primer golpe es fe...[/i][/color][/font_size][/center]"
+fit_content = true
+scroll_active = false
+autowrap_mode = 2
+
+[node name="TransformsVBox" type="VBoxContainer" parent="ContentLayer/MainVBox/MechanicsVBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 1
+
+[node name="Transform1" type="RichTextLabel" parent="ContentLayer/MainVBox/MechanicsVBox/TransformsVBox"]
+layout_mode = 2
+bbcode_enabled = true
+text = "[font_size=9][color=#C8A84B]50% cordura[/color] -> [color=#C8A84B]Golpe Fracturado[/color][/font_size]"
+fit_content = true
+
+[node name="Transform2" type="RichTextLabel" parent="ContentLayer/MainVBox/MechanicsVBox/TransformsVBox"]
+layout_mode = 2
+bbcode_enabled = true
+text = "[font_size=9][color=#E04040]25% cordura[/color] -> [color=#E04040]Golpe Ciego[/color][/font_size]"
+fit_content = true
+
+[node name="FooterLabel" type="Label" parent="ContentLayer/MainVBox/MechanicsVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.784, 0.659, 0.294, 0.4)
+theme_override_font_sizes/font_size = 7
+text = "COMÚN · CLEA · MAZO INICIAL"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TransformsArea" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+offset_top = -100.0
+offset_bottom = -40.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 1
+
+; --- BORDE VISIBLE (última capa para quedar encima de todo) ---
+[node name="Border" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_border")

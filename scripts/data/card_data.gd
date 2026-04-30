@@ -1,0 +1,61 @@
+class_name CardData
+extends Resource
+
+# Tipos de carta — define cómo se comporta la carta en combate
+enum CardType {
+	ATTACK,  # Hace daño al enemigo
+	SKILL,   # Habilidades defensivas o de utilidad (bloqueo, etc.)
+	POWER,   # Efectos pasivos que duran varios turnos
+	SANITY   # Cartas que afectan la cordura de Clea
+}
+
+# --- Identificación y presentación ---
+@export var card_name: String = ""
+@export var card_type: CardType = CardType.ATTACK
+@export var energy_cost: int = 1
+@export var description: String = ""
+# Texto de flavor: frase narrativa de una línea, se muestra en cursiva antes del footer
+@export var flavor_text: String = ""
+
+# Tags: "sagrado" activa sinergias de Clea, "exhaust" elimina la carta al usarla
+@export var tags: Array[String] = []
+
+# Arte de la carta (placeholder por ahora — se asignará en el editor)
+@export var art_texture: Texture2D
+
+# --- Daño (cartas de tipo ATTACK) ---
+@export var damage: int = 0
+# Daño extra que se aplica solo si esta carta es la primera jugada en el turno
+@export var bonus_damage_first_card: int = 0
+
+# --- Bloqueo (cartas de tipo SKILL) ---
+@export var block: int = 0
+# Bloqueo extra que se aplica solo si la cordura de Clea es mayor a 75
+@export var bonus_block_high_sanity: int = 0
+
+# --- Efectos de cordura (cartas de tipo SANITY) ---
+@export var sanity_restore: int = 0
+
+# --- Robar cartas ---
+@export var draw_count: int = 0
+
+# --- Poderes (cartas de tipo POWER) ---
+@export var duration: int = 0          # Cuántos turnos dura el poder activo
+@export var upkeep_cost: int = 0       # Energía que consume al inicio de cada turno
+# Bloqueo por carta sagrada en mano al inicio de turno (Doctrina Pálida)
+@export var block_per_sacred_card: int = 0
+
+
+# --- Métodos de utilidad ---
+
+# Devuelve true si la carta tiene el tag indicado
+func has_tag(tag: String) -> bool:
+	return tags.has(tag)
+
+# Devuelve true si la carta tiene el tag "exhaust" (se elimina al usarse)
+func is_exhaust() -> bool:
+	return has_tag("exhaust")
+
+# Devuelve true si la carta tiene el tag "sagrado"
+func is_sacred() -> bool:
+	return has_tag("sagrado")

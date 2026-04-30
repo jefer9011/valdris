@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Valdris — Simulador D20</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #1A1A2E; color: #E8E8E0; min-height: 100vh; padding: 2rem 1rem; }
+  h1 { text-align: center; font-size: 28px; font-weight: 500; color: #C8A84B; margin-bottom: 4px; }
+  .subtitle { text-align: center; font-size: 14px; color: #888780; margin-bottom: 2rem; }
+  .container { max-width: 680px; margin: 0 auto; }
+  .phase-tabs { display: flex; gap: 8px; margin-bottom: 1.5rem; }
+  .phase-tab { flex: 1; padding: 10px; font-size: 14px; text-align: center; border: 1px solid #3A3A5A; border-radius: 8px; cursor: pointer; color: #888780; background: transparent; transition: all 0.15s; }
+  .phase-tab.active { border-color: #C8A84B; color: #C8A84B; background: rgba(200,168,75,0.08); font-weight: 500; }
+  .section-label { font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; }
+  .modifiers-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 2rem; }
+  .mod-item { display: flex; align-items: center; justify-content: space-between; background: #252540; border: 1px solid #3A3A5A; border-radius: 8px; padding: 10px 12px; }
+  .mod-label { font-size: 13px; color: #AAAAAA; }
+  .mod-right { display: flex; align-items: center; gap: 8px; }
+  .mod-val { font-size: 13px; font-weight: 500; min-width: 28px; text-align: right; color: #666; }
+  input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; accent-color: #C8A84B; }
+  .dice-area { display: flex; flex-direction: column; align-items: center; gap: 1rem; margin: 2rem 0; }
+  .dice-face { width: 100px; height: 100px; border: 2px solid #3A3A5A; border-radius: 12px; background: #252540; display: flex; align-items: center; justify-content: center; font-size: 44px; font-weight: 500; color: #E8E8E0; transition: border-color 0.3s; }
+  .dice-face.rolling { animation: roll 0.5s ease-out; }
+  @keyframes roll { 0%{transform:rotate(-8deg) scale(0.95)} 30%{transform:rotate(6deg) scale(1.05)} 60%{transform:rotate(-3deg) scale(0.98)} 100%{transform:rotate(0deg) scale(1)} }
+  .total-row { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #888780; }
+  .total-num { font-size: 22px; font-weight: 500; color: #E8E8E0; }
+  .roll-btn { padding: 12px 36px; font-size: 15px; font-weight: 500; border: 1px solid #C8A84B; border-radius: 8px; background: transparent; color: #C8A84B; cursor: pointer; transition: all 0.15s; }
+  .roll-btn:hover { background: rgba(200,168,75,0.12); }
+  .roll-btn:active { transform: scale(0.97); }
+  .result-card { border: 1px solid #3A3A5A; border-radius: 12px; padding: 1.25rem; background: #252540; min-height: 110px; margin-bottom: 1.5rem; transition: border-color 0.3s; }
+  .result-range { font-size: 12px; color: #666; margin-bottom: 6px; }
+  .result-title { font-size: 17px; font-weight: 500; margin-bottom: 8px; }
+  .result-desc { font-size: 14px; color: #AAAAAA; line-height: 1.65; }
+  .r-crit { border-color: #E24B4A !important; }
+  .r-crit .result-title { color: #E24B4A; }
+  .r-fail { border-color: #EF9F27 !important; }
+  .r-fail .result-title { color: #EF9F27; }
+  .r-partial { border-color: #888780 !important; }
+  .r-partial .result-title { color: #AAAAAA; }
+  .r-ok { border-color: #1D9E75 !important; }
+  .r-ok .result-title { color: #1D9E75; }
+  .r-great { border-color: #378ADD !important; }
+  .r-great .result-title { color: #378ADD; }
+  .r-nat20 { border-color: #7F77DD !important; }
+  .r-nat20 .result-title { color: #7F77DD; }
+  .history-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #2A2A4A; font-size: 13px; }
+  .h-base { font-weight: 500; min-width: 22px; color: #E8E8E0; }
+  .h-mod { min-width: 30px; }
+  .h-total { font-weight: 500; min-width: 26px; color: #E8E8E0; }
+  .h-title { color: #AAAAAA; flex: 1; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Valdris</h1>
+  <p class="subtitle">Simulador de puertas ocultas — D20</p>
+
+  <div class="phase-tabs">
+    <div class="phase-tab active" onclick="setPhase('open',this)">Fase 1 — ¿Abre la puerta?</div>
+    <div class="phase-tab" onclick="setPhase('behind',this)">Fase 2 — ¿Qué hay detrás?</div>
+  </div>
+
+  <div class="section-label">Modificadores</div>
+  <div class="modifiers-grid">
+    <div class="mod-item">
+      <span class="mod-label">Los Quietos ayudaron</span>
+      <div class="mod-right"><input type="checkbox" id="m-quietos" onchange="upd()"><span class="mod-val" id="v-quietos">+0</span></div>
+    </div>
+    <div class="mod-item">
+      <span class="mod-label">Campanilla de Bronce</span>
+      <div class="mod-right"><input type="checkbox" id="m-camp" onchange="upd()"><span class="mod-val" id="v-camp">+0</span></div>
+    </div>
+    <div class="mod-item">
+      <span class="mod-label">Compás de Arquitecto</span>
+      <div class="mod-right"><input type="checkbox" id="m-comp" onchange="upd()"><span class="mod-val" id="v-comp">+0</span></div>
+    </div>
+    <div class="mod-item">
+      <span class="mod-label">Máscara Sin Rostro</span>
+      <div class="mod-right"><input type="checkbox" id="m-mask" onchange="upd()"><span class="mod-val" id="v-mask">+0</span></div>
+    </div>
+    <div class="mod-item">
+      <span class="mod-label">Cordura &lt; 50%</span>
+      <div class="mod-right"><input type="checkbox" id="m-c50" onchange="upd()"><span class="mod-val" id="v-c50">+0</span></div>
+    </div>
+    <div class="mod-item">
+      <span class="mod-label">Cordura &lt; 25%</span>
+      <div class="mod-right"><input type="checkbox" id="m-c25" onchange="upd()"><span class="mod-val" id="v-c25">+0</span></div>
+    </div>
+    <div class="mod-item">
+      <span class="mod-label">Atacaste a Los Quietos</span>
+      <div class="mod-right"><input type="checkbox" id="m-atk" onchange="upd()"><span class="mod-val" id="v-atk">+0</span></div>
+    </div>
+    <div class="mod-item">
+      <span class="mod-label">Expedición 488 grabada</span>
+      <div class="mod-right"><input type="checkbox" id="m-exp" onchange="upd()"><span class="mod-val" id="v-exp">+0</span></div>
+    </div>
+  </div>
+
+  <div class="dice-area">
+    <div class="dice-face" id="dice">—</div>
+    <div class="total-row">
+      <span>Base</span><span class="total-num" id="base-n">—</span>
+      <span id="mod-disp"></span>
+      <span>=</span><span class="total-num" id="total-n">—</span>
+    </div>
+    <button class="roll-btn" onclick="roll()">Tirar D20</button>
+  </div>
+
+  <div class="result-card" id="res-card">
+    <div class="result-range" id="res-range"></div>
+    <div class="result-title" id="res-title">Tira el dado para ver el resultado</div>
+    <div class="result-desc" id="res-desc"></div>
+  </div>
+
+  <div class="section-label">Historial</div>
+  <div id="history"></div>
+</div>
+
+<script>
+const MODS = {
+  'm-quietos': { v: 2,  lbl: '+2', el: 'v-quietos' },
+  'm-camp':    { v: 3,  lbl: '+3', el: 'v-camp' },
+  'm-comp':    { v: 2,  lbl: '+2', el: 'v-comp' },
+  'm-mask':    { v: -4, lbl: '−4', el: 'v-mask' },
+  'm-c50':     { v: 4,  lbl: '+4', el: 'v-c50' },
+  'm-c25':     { v: 6,  lbl: '+6', el: 'v-c25' },
+  'm-atk':     { v: -3, lbl: '−3', el: 'v-atk' },
+  'm-exp':     { v: -5, lbl: '−5', el: 'v-exp' },
+};
+
+const OPEN = [
+  { range:'1', cls:'r-crit', title:'Trampa severa', desc:'Elige: perder la reliquia más valiosa que portas este run, o eliminar dos cartas de tu mazo elegidas por el juego. Sin opción de retroceso.' },
+  { range:'2–5', cls:'r-fail', title:'Trampa — huiste perdiendo algo', desc:'Pierdes una reliquia aleatoria de las que portas. Sin elección. Algo quedó atrás en la huida.' },
+  { range:'6–10', cls:'r-fail', title:'Fallo — daño y desorientación', desc:'Sufres daño proporcional (~20% de vida máxima) más pérdida de cordura. Saliste físicamente y mentalmente golpeado.' },
+  { range:'11–15', cls:'r-partial', title:'Fallo limpio', desc:'La puerta simplemente no abre. Sin consecuencia mecánica. Solo la certeza de que había algo ahí.' },
+  { range:'16–19', cls:'r-ok', title:'Éxito — la puerta abre', desc:'La puerta cede. Tira en la Fase 2 para saber qué hay detrás.' },
+  { range:'20', cls:'r-nat20', title:'Natural 20 — éxito total', desc:'La puerta abre completamente revelando una sala que no aparece en ningún mapa conocido. Lore exclusivo, reliquia única, o entrada alternativa a zonas secretas.' },
+];
+
+const BEHIND = [
+  { range:'1', cls:'r-crit', title:'Trampa pura', desc:'Nada más. Alguien la puso deliberadamente. El tipo de trampa varía según el anillo.' },
+  { range:'2–4', cls:'r-fail', title:'Enemigo atrapado', desc:'Una expedición anterior lo encerró como solución temporal. Lleva tiempo encerrado. Eso lo hizo algo peor que cuando lo encerraron.' },
+  { range:'5–7', cls:'r-fail', title:'Enemigo debilitado', desc:'El encierro lo desgastó. Combate más fácil que un encuentro normal pero con lore adicional: era parte de una expedición anterior.' },
+  { range:'8–10', cls:'r-partial', title:'Vacío con marcas', desc:'Solo ruinas. Pero hay marcas en las paredes. Alguien estuvo aquí mucho tiempo. Lo que escribieron depende de tu cordura actual.' },
+  { range:'11–13', cls:'r-ok', title:'Cofre', desc:'No garantizado que sea bueno. El contenido varía según el anillo donde estás y tu historial de run.' },
+  { range:'14–16', cls:'r-ok', title:'Lore oculto', desc:'Una sala que Karuun diseñó para guardar algo. Códice, diario, inscripción. Información que cambia cómo lees todo lo que viste antes.' },
+  { range:'17–18', cls:'r-great', title:'Hueco entre pisos', desc:'Ruta alternativa que salta una zona completa del anillo actual. Llegas más fresco pero más ignorante. Valdris no da atajos gratis.' },
+  { range:'19', cls:'r-great', title:'Sala de descanso oculta', desc:'Mejor que las normales del mapa. Alguien la preparó y nunca regresó a usarla.' },
+  { range:'20', cls:'r-nat20', title:'Algo que no debería estar ahí', desc:'Una sala que narrativamente no puede existir en ese punto del reino. El juego no la explica. Tú decides si entras.' },
+];
+
+let phase = 'open';
+let hist = [];
+
+function setPhase(p, el) {
+  phase = p;
+  document.querySelectorAll('.phase-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  reset();
+}
+
+function reset() {
+  const c = document.getElementById('res-card');
+  c.className = 'result-card';
+  document.getElementById('res-range').textContent = '';
+  document.getElementById('res-title').textContent = 'Tira el dado para ver el resultado';
+  document.getElementById('res-title').style.color = '';
+  document.getElementById('res-desc').textContent = '';
+  document.getElementById('dice').textContent = '—';
+  document.getElementById('base-n').textContent = '—';
+  document.getElementById('total-n').textContent = '—';
+  document.getElementById('mod-disp').textContent = '';
+}
+
+function upd() {
+  Object.keys(MODS).forEach(id => {
+    const chk = document.getElementById(id).checked;
+    const m = MODS[id];
+    const el = document.getElementById(m.el);
+    el.textContent = chk ? m.lbl : '+0';
+    el.style.color = chk ? (m.v > 0 ? '#1D9E75' : '#E24B4A') : '#666';
+  });
+}
+
+function getTotalMod() {
+  return Object.keys(MODS).reduce((s, id) => document.getElementById(id).checked ? s + MODS[id].v : s, 0);
+}
+
+function getResult(total) {
+  const arr = phase === 'open' ? OPEN : BEHIND;
+  if (phase === 'open') {
+    if (total <= 1) return arr[0];
+    if (total <= 5) return arr[1];
+    if (total <= 10) return arr[2];
+    if (total <= 15) return arr[3];
+    if (total <= 19) return arr[4];
+    return arr[5];
+  } else {
+    if (total <= 1) return arr[0];
+    if (total <= 4) return arr[1];
+    if (total <= 7) return arr[2];
+    if (total <= 10) return arr[3];
+    if (total <= 13) return arr[4];
+    if (total <= 16) return arr[5];
+    if (total <= 18) return arr[6];
+    if (total <= 19) return arr[7];
+    return arr[8];
+  }
+}
+
+function roll() {
+  const dice = document.getElementById('dice');
+  dice.classList.remove('rolling');
+  void dice.offsetWidth;
+  dice.classList.add('rolling');
+  let ticks = 0;
+  const iv = setInterval(() => {
+    dice.textContent = Math.floor(Math.random() * 20) + 1;
+    if (++ticks > 10) {
+      clearInterval(iv);
+      const base = Math.floor(Math.random() * 20) + 1;
+      const mod = getTotalMod();
+      const total = Math.max(1, Math.min(20, base + mod));
+      dice.textContent = base;
+      document.getElementById('base-n').textContent = base;
+      document.getElementById('total-n').textContent = total;
+      const md = document.getElementById('mod-disp');
+      if (mod !== 0) {
+        md.textContent = (mod > 0 ? `+ ${mod}` : `− ${Math.abs(mod)}`) + ' =';
+        md.style.color = mod > 0 ? '#1D9E75' : '#E24B4A';
+      } else { md.textContent = ''; }
+      const res = getResult(total);
+      const card = document.getElementById('res-card');
+      card.className = 'result-card ' + res.cls;
+      document.getElementById('res-range').textContent = `Resultado ${total} (base ${base}${mod !== 0 ? (mod > 0 ? ' +' : ' ') + mod : ''})`;
+      const rt = document.getElementById('res-title');
+      rt.textContent = res.title;
+      document.getElementById('res-desc').textContent = res.desc;
+      hist.unshift({ base, mod, total, title: res.title, cls: res.cls });
+      if (hist.length > 8) hist.pop();
+      renderHist();
+    }
+  }, 55);
+}
+
+function renderHist() {
+  const colors = { 'r-crit':'#E24B4A','r-fail':'#EF9F27','r-partial':'#888780','r-ok':'#1D9E75','r-great':'#378ADD','r-nat20':'#7F77DD' };
+  document.getElementById('history').innerHTML = hist.map(h => `
+    <div class="history-row">
+      <span class="h-base">${h.base}</span>
+      <span class="h-mod" style="color:${h.mod>0?'#1D9E75':h.mod<0?'#E24B4A':'#666'}">${h.mod!==0?(h.mod>0?'+':'')+h.mod:'—'}</span>
+      <span class="h-total">${h.total}</span>
+      <span class="h-title" style="color:${colors[h.cls]||'#AAAAAA'}">${h.title}</span>
+    </div>`).join('');
+}
+</script>
+</body>
+</html>

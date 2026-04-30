@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CardData" format=3 uid="uid://blofpksx2n72t"]
+
+[ext_resource type="Script" uid="uid://1qr7ate4qxtp" path="res://scripts/data/card_data.gd" id="1_carddata"]
+[ext_resource type="Texture2D" path="res://art/cards/golpe_consagrado.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_carddata")
+card_name = "Golpe Consagrado"
+card_type = 0
+energy_cost = 1
+description = "Haz 6 de daño. Si es la primera carta jugada este turno, haz 10."
+flavor_text = "El primer golpe es fe. El segundo es duda..."
+tags = Array[String](["sagrado"])
+art_texture = ExtResource("2_art")
+damage = 6
+bonus_damage_first_card = 4
+block = 0
+bonus_block_high_sanity = 0
+sanity_restore = 0
+draw_count = 0
+duration = 0
+upkeep_cost = 0
+block_per_sacred_card = 0

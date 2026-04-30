@@ -1,0 +1,182 @@
+[gd_scene load_steps=5 format=3 uid="uid://dq4pvyhll14ju"]
+
+[ext_resource type="PackedScene" uid="uid://xqop748pa360" path="res://scenes/cards/card_visual.tscn" id="1_scene"]
+[ext_resource type="Resource" uid="uid://blofpksx2n72t" path="res://resources/cards/golpe_consagrado.tres" id="2_resource"]
+
+[sub_resource type="GDScript" id="GDScript_test"]
+script/source = "extends Control
+
+@onready var flavor_tooltip: Control = $FlavorTooltip
+@onready var transforms_tooltip: Control = $TransformsTooltip
+
+# --- Manejadores de Señales ---
+
+func _on_flavor_requested(text: String, _source: String, card_width: float) -> void:
+	var target_width = card_width * 0.8
+	flavor_tooltip.custom_minimum_size.x = target_width
+	$FlavorTooltip/Label.text = text
+	flavor_tooltip.show()
+	if transforms_tooltip: transforms_tooltip.hide()
+
+func _on_transforms_requested(transforms: Array, card_width: float) -> void:
+	var target_width = card_width * 0.8
+	transforms_tooltip.custom_minimum_size.x = target_width
+	
+	var container = $TransformsTooltip/VBox
+	for child in container.get_children():
+		child.queue_free()
+	
+	for t in transforms:
+		var title = Label.new()
+		title.text = t.name
+		title.add_theme_color_override(\"font_color\", Color(0.784, 0.659, 0.294))
+		title.add_theme_font_size_override(\"font_size\", 14)
+		container.add_child(title)
+		
+		var desc = Label.new()
+		desc.text = t.desc
+		desc.add_theme_font_size_override(\"font_size\", 12)
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.custom_minimum_size.x = target_width - 16 # Ajuste para padding
+		container.add_child(desc)
+		
+		var spacer = Control.new()
+		spacer.custom_minimum_size = Vector2(0, 4)
+		container.add_child(spacer)
+	
+	transforms_tooltip.show()
+	# Forzar recalculación de tamaño en el siguiente frame
+	await get_tree().process_frame
+	if flavor_tooltip: flavor_tooltip.hide()
+
+func _on_tooltip_dismissed() -> void:
+	if flavor_tooltip: flavor_tooltip.hide()
+	if transforms_tooltip: transforms_tooltip.hide()
+
+func _ensure_within_screen(tooltip: Control) -> void:
+	var screen_size = get_viewport_rect().size
+	# Usamos size real después del wrap
+	var tooltip_size = tooltip.size
+	var pos = tooltip.global_position
+	
+	if pos.x + tooltip_size.x > screen_size.x:
+		pos.x = screen_size.x - tooltip_size.x - 5
+	if pos.y + tooltip_size.y > screen_size.y:
+		pos.y = screen_size.y - tooltip_size.y - 5
+		
+	tooltip.global_position = pos
+
+# --- Ciclo de vida ---
+
+func _ready() -> void:
+	if flavor_tooltip: flavor_tooltip.hide()
+	if transforms_tooltip: transforms_tooltip.hide()
+	
+	var card_hand = $CardsContainer/HandView/CardHand
+	var card_detail = $CardsContainer/DetailView/CardDetail
+	
+	for card in [card_hand, card_detail]:
+		if card:
+			card.flavor_tooltip_requested.connect(self._on_flavor_requested)
+			card.transforms_tooltip_requested.connect(self._on_transforms_requested)
+			card.tooltip_dismissed.connect(self._on_tooltip_dismissed)
+
+func _process(_delta: float) -> void:
+	if flavor_tooltip and flavor_tooltip.visible:
+		flavor_tooltip.global_position = get_global_mouse_position() + Vector2(15, 15)
+		_ensure_within_screen(flavor_tooltip)
+	if transforms_tooltip and transforms_tooltip.visible:
+		transforms_tooltip.global_position = get_global_mouse_position() + Vector2(15, 15)
+		_ensure_within_screen(transforms_tooltip)
+"
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tooltip"]
+bg_color = Color(0.047, 0.039, 0.031, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.784, 0.659, 0.294, 0.5)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+
+[node name="TestGolpeConsagrado" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = SubResource("GDScript_test")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.047, 0.039, 0.031, 1)
+
+[node name="CardsContainer" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -350.0
+offset_top = -300.0
+offset_right = 350.0
+offset_bottom = 300.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 60
+alignment = 1
+
+[node name="HandView" type="CenterContainer" parent="CardsContainer"]
+layout_mode = 2
+
+[node name="CardHand" parent="CardsContainer/HandView" instance=ExtResource("1_scene")]
+layout_mode = 2
+card_data = ExtResource("2_resource")
+
+[node name="DetailView" type="CenterContainer" parent="CardsContainer"]
+layout_mode = 2
+
+[node name="CardDetail" parent="CardsContainer/DetailView" instance=ExtResource("1_scene")]
+layout_mode = 2
+card_data = ExtResource("2_resource")
+view_mode = 1
+
+[node name="FlavorTooltip" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 0
+offset_right = 160.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_tooltip")
+
+[node name="Label" type="Label" parent="FlavorTooltip"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.627, 0.502, 0.251, 1)
+theme_override_font_sizes/font_size = 12
+text = "Texto de flavor..."
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="TransformsTooltip" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 0
+offset_right = 180.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_tooltip")
+
+[node name="VBox" type="VBoxContainer" parent="TransformsTooltip"]
+layout_mode = 2
+theme_override_constants/separation = 2

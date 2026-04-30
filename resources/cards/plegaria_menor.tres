@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/cards/plegaria_menor.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+card_name = "Plegaria Menor"
+card_type = 3
+energy_cost = 1
+description = "Restaura 8 de cordura. Roba 1 carta."
+flavor_text = "Un susurro al sol que ya no calienta."
+tags = Array[String](["sagrado"])
+art_texture = ExtResource("1_art")
+sanity_restore = 8
+draw_count = 1
