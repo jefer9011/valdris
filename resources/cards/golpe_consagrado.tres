@@ -7,6 +7,7 @@
 script = ExtResource("1_carddata")
 card_name = "Golpe Consagrado"
 card_type = 0
+targeting_mode = 1
 energy_cost = 1
 description = "Haz 6 de daño. Si es la primera carta jugada este turno, haz 10."
 flavor_text = "El primer golpe es fe. El segundo es duda..."

@@ -7,6 +7,7 @@
 script = ExtResource("2_script")
 card_name = "Doctrina Pálida"
 card_type = 2
+targeting_mode = 0
 energy_cost = 2
 description = "Al inicio de cada turno gana 2 de bloqueo por cada carta sagrada en mano. Dura 4 turnos."
 flavor_text = "Lee las líneas entre las palabras..."

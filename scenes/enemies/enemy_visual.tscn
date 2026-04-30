@@ -33,6 +33,9 @@ outline_size = 2
 outline_color = Color(0, 0, 0, 1)
 italic = true
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_target"]
+size = Vector2(200, 300)
+
 [node name="EnemyVisual" type="Control"]
 custom_minimum_size = Vector2(300, 400)
 layout_mode = 3
@@ -78,11 +81,13 @@ offset_right = 100.0
 offset_bottom = 120.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 theme_override_constants/separation = 10
 
 [node name="SpriteContainer" type="Control" parent="VisualVBox"]
 custom_minimum_size = Vector2(200, 200)
 layout_mode = 2
+mouse_filter = 2
 
 [node name="Sprite" type="TextureRect" parent="VisualVBox/SpriteContainer"]
 layout_mode = 1
@@ -129,3 +134,9 @@ label_settings = SubResource("LabelSettings_murmur")
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 2
+
+[node name="DetectionArea" type="Area2D" parent="."]
+position = Vector2(150, 200)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="DetectionArea"]
+shape = SubResource("RectangleShape2D_target")

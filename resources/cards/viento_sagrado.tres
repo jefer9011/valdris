@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+card_name = "Viento Sagrado"
+card_type = 0
+targeting_mode = 2
+energy_cost = 2
+description = "Haz 5 de daño a TODOS los enemigos."
+flavor_text = "El aire mismo se vuelve contra la impureza."
+tags = Array[String](["sagrado"])
+damage = 5

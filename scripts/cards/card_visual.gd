@@ -6,6 +6,8 @@ signal flavor_tooltip_requested(text: String, source_ref: String, card_width: fl
 signal transforms_tooltip_requested(transforms: Array, card_width: float)
 signal tooltip_dismissed
 signal inspection_requested(card_node: CardVisual)
+signal targeting_started(card_node: CardVisual)
+signal targeting_ended(card_node: CardVisual)
 
 # En card_data.gd
 enum CardType { ATTACK, SKILL, POWER, SANITY }
@@ -135,8 +137,25 @@ func _setup_hover_events() -> void:
 	mouse_entered.connect(_on_mouse_entered)
 	mouse_exited.connect(_on_mouse_exited)
 
+var is_dragging: bool = false
+
 func _gui_input(event: InputEvent) -> void:
+	if view_mode != ViewMode.HAND: return
+	if not card_data: return
+	
 	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				is_dragging = true
+				# Solo iniciamos la flecha si el modo lo requiere
+				if card_data.targeting_mode == CardData.TargetingMode.SINGLE_ENEMY or \
+				   card_data.targeting_mode == CardData.TargetingMode.SELF:
+					targeting_started.emit(self)
+			else:
+				if is_dragging:
+					is_dragging = false
+					targeting_ended.emit(self)
+		
 		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			inspection_requested.emit(self)
 			get_viewport().set_input_as_handled()

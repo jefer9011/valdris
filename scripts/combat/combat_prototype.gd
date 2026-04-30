@@ -1,6 +1,7 @@
 extends Node2D
 
 @onready var enemy: EnemyVisual = $EnemyContainer/EnemyVisual
+@onready var player_visual: Control = $PlayerVisual
 @onready var hand_container: Control = $PlayerUI/Hand
 @onready var energy_label: Label = $PlayerUI/EnergyContainer/EnergyLabel
 @onready var player_health_label: Label = $PlayerUI/PlayerStats/HealthLabel
@@ -11,15 +12,21 @@ extends Node2D
 @onready var detail_overlay: Control = $PlayerUI/DetailOverlay
 
 var card_scene = preload("res://scenes/cards/card_visual.tscn")
+var targeting_line_scene = preload("res://scenes/ui/targeting_line.tscn")
 var tooltip_scene = preload("res://scenes/ui/tooltip.tscn")
+
+var targeting_line: TargetingLine
+var current_target: Node = null
 var active_tooltips: Array[Tooltip] = []
+var active_powers: Array[Dictionary] = [] # [{ "data": CardData, "duration": int }]
 
 var starting_deck = [
 	preload("res://resources/cards/golpe_consagrado.tres"),
 	preload("res://resources/cards/escudo_de_la_fe.tres"),
 	preload("res://resources/cards/doctrina_palida.tres"),
 	preload("res://resources/cards/plegaria_menor.tres"),
-	preload("res://resources/cards/avanzar.tres")
+	preload("res://resources/cards/avanzar.tres"),
+	preload("res://resources/cards/viento_sagrado.tres")
 ]
 
 var energy: int = 3
@@ -35,6 +42,10 @@ func _ready() -> void:
 	_update_player_health_ui()
 	_update_player_block_ui()
 	status_label.text = "TU TURNO"
+	
+	# Instanciar línea de targeting
+	targeting_line = targeting_line_scene.instantiate()
+	add_child(targeting_line)
 	
 	# Inicializar mazo/mano
 	_draw_hand()
@@ -64,7 +75,10 @@ func _draw_hand() -> void:
 		var card_inst = card_scene.instantiate()
 		hand_container.add_child(card_inst)
 		card_inst.card_data = card_data
-		card_inst.gui_input.connect(_on_card_gui_input.bind(card_inst))
+		
+		# Conectar señales de targeting
+		card_inst.targeting_started.connect(_on_card_targeting_started)
+		card_inst.targeting_ended.connect(_on_card_targeting_ended)
 		
 		# Conectar señales de tooltip
 		card_inst.flavor_tooltip_requested.connect(_on_card_tooltip_requested.bind(card_inst))
@@ -178,48 +192,73 @@ func _update_player_block_ui() -> void:
 	else:
 		player_block_label.visible = false
 
-func _on_card_gui_input(event: InputEvent, card_node: CardVisual) -> void:
+func _on_card_targeting_started(card_node: CardVisual) -> void:
 	if not is_player_turn: return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		play_card(card_node)
+	
+	# El punto de origen es el centro visual de la carta
+	var origin = card_node.global_position + card_node.size / 2
+	if card_node.has_node("VisualRoot"):
+		origin += card_node.get_node("VisualRoot").position
+		
+	targeting_line.start_targeting(origin)
+
+func _on_card_targeting_ended(card_node: CardVisual) -> void:
+	var data = card_node.card_data
+	var target = targeting_line.stop_targeting()
+	
+	# Si la carta es AUTO-TARGET (SELF), y no hay objetivo seleccionado, 
+	# o el objetivo es el campo, la jugamos igual sobre Clea.
+	if data.targeting_mode == CardData.TargetingMode.SELF:
+		play_card(card_node, player_visual)
+		return
+
+	# Si es ALL_ENEMIES, la jugamos si se soltó en la zona de juego (mitad superior)
+	if data.targeting_mode == CardData.TargetingMode.ALL_ENEMIES:
+		if get_global_mouse_position().y < 700: # Umbral aproximado para el "campo"
+			play_card(card_node, null) # null significa "todos" o "global"
+		return
+
+	if target:
+		play_card(card_node, target)
+	else:
+		# Cancelar: la carta vuelve a su posición original (ya manejado por HandManager)
+		pass
 
 func _on_end_turn_pressed() -> void:
 	if is_player_turn:
 		start_enemy_turn()
 
-func play_card(card_node: CardVisual) -> void:
+func play_card(card_node: CardVisual, target: Node = null) -> void:
 	var data = card_node.card_data
 	
 	if energy >= data.energy_cost:
 		energy -= data.energy_cost
 		_update_energy_ui()
 		
-		# Efectos según tipo
-		match data.card_type:
-			CardData.CardType.ATTACK:
-				var final_damage = data.damage
-				# Bonus de Golpe Consagrado (primera carta)
-				if cards_played_this_turn == 0 and data.bonus_damage_first_card > 0:
-					final_damage += data.bonus_damage_first_card
-					_flash_status("¡GOLPE POTENCIADO!")
-				enemy.take_damage(final_damage)
+		# Efectos según tipo y modo de selección
+		match data.targeting_mode:
+			CardData.TargetingMode.SINGLE_ENEMY:
+				if target is EnemyVisual:
+					_apply_card_effects(data, target)
+				else:
+					# Error de objetivo: devolver energía
+					energy += data.energy_cost
+					_update_energy_ui()
+					return
+					
+			CardData.TargetingMode.ALL_ENEMIES:
+				# Aplicar a todos los enemigos en el contenedor
+				for enemy_node in $EnemyContainer.get_children():
+					if enemy_node is EnemyVisual:
+						_apply_card_effects(data, enemy_node)
+				# Habilidades/Poderes globales
+				_apply_card_effects(data, player_visual)
 				
-			CardData.CardType.SKILL:
-				var final_block = data.block
-				if player_sanity > 75:
-					final_block += data.bonus_block_high_sanity
-				player_block += final_block
-				_update_player_block_ui()
-				_flash_status("ESCUDO DE FE: +" + str(final_block))
+			CardData.TargetingMode.SELF:
+				_apply_card_effects(data, player_visual)
 				
-			CardData.CardType.SANITY:
-				player_sanity = min(100, player_sanity + data.sanity_restore)
-				_flash_status("CORDURA RESTAURADA")
-				# Robo de carta (provisional: resetea una carta jugada)
-				# En un sistema real robaría del mazo
-				
-			CardData.CardType.POWER:
-				_flash_status("PODER ACTIVO: DOCTRINA")
+			CardData.TargetingMode.AREA_OR_NONE:
+				_apply_card_effects(data, player_visual) # Generalmente afecta al jugador o al estado global
 		
 		cards_played_this_turn += 1
 		
@@ -230,6 +269,38 @@ func play_card(card_node: CardVisual) -> void:
 		tween.tween_callback(func(): card_node.queue_free())
 	else:
 		_flash_status("¡SIN ENERGÍA!")
+
+func _apply_card_effects(data: CardData, target: Node) -> void:
+	match data.card_type:
+		CardData.CardType.ATTACK:
+			if target is EnemyVisual:
+				var final_damage = data.damage
+				if cards_played_this_turn == 0 and data.bonus_damage_first_card > 0:
+					final_damage += data.bonus_damage_first_card
+					_flash_status("¡GOLPE POTENCIADO!")
+				target.take_damage(final_damage)
+				
+		CardData.CardType.SKILL:
+			if target == player_visual:
+				var final_block = data.block
+				if player_sanity > 75:
+					final_block += data.bonus_block_high_sanity
+				player_block += final_block
+				_update_player_block_ui()
+				_flash_status("ESCUDO DE FE: +" + str(final_block))
+				
+		CardData.CardType.SANITY:
+			if target == player_visual:
+				player_sanity = min(100, player_sanity + data.sanity_restore)
+				_flash_status("CORDURA RESTAURADA")
+				
+		CardData.CardType.POWER:
+			if target == player_visual:
+				_flash_status("PODER ACTIVO: " + data.card_name.to_upper())
+				active_powers.append({
+					"data": data,
+					"duration": data.duration
+				})
 
 func start_enemy_turn() -> void:
 	is_player_turn = false
@@ -278,6 +349,7 @@ func start_player_turn() -> void:
 	_update_energy_ui()
 	
 	_draw_hand() # Volvemos a robar para el prototipo
+	_apply_powers() # Aplicar efectos de poderes activos
 	
 	turn_button.disabled = false
 	status_label.text = "TU TURNO"
@@ -287,3 +359,33 @@ func _flash_status(msg: String) -> void:
 	var tween = create_tween()
 	tween.tween_interval(1.0)
 	tween.tween_callback(func(): if is_player_turn: status_label.text = "TU TURNO")
+
+func _apply_powers() -> void:
+	var powers_to_keep: Array[Dictionary] = []
+	
+	# Contar cartas sagradas actualmente en la mano (ignorando las que se están borrando)
+	var sacred_count = 0
+	for child in hand_container.get_children():
+		if child is CardVisual and not child.is_queued_for_deletion():
+			if child.card_data.is_sacred():
+				sacred_count += 1
+			
+	for power in active_powers:
+		var data = power.data
+		
+		# Efecto específico: Doctrina Pálida
+		if data.block_per_sacred_card > 0:
+			var block_gain = sacred_count * data.block_per_sacred_card
+			if block_gain > 0:
+				player_block += block_gain
+				_update_player_block_ui()
+				_flash_status("DOCTRINA: +" + str(block_gain) + " BLOQUEO")
+		
+		# Decrementar duración
+		power.duration -= 1
+		if power.duration > 0:
+			powers_to_keep.append(power)
+		else:
+			_flash_status("PODER EXPIRADO: " + data.card_name.to_upper())
+			
+	active_powers = powers_to_keep

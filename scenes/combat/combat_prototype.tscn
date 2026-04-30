@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://xqop748pa360" path="res://scenes/cards/card_visual.tscn" id="3_card"]
 [ext_resource type="Resource" uid="uid://cm3p0n1b6x5u1" path="res://resources/enemies/el_cosechador.tres" id="4_data"]
 [ext_resource type="Script" path="res://scripts/combat/hand_manager.gd" id="5_hand"]
+[ext_resource type="PackedScene" uid="uid://b1v2x3y4z5w6" path="res://scenes/ui/player_visual.tscn" id="6_player"]
 
 [node name="CombatPrototype" type="Node2D"]
 script = ExtResource("1_script")
@@ -23,6 +24,14 @@ offset_bottom = 700.0
 [node name="EnemyVisual" parent="EnemyContainer" instance=ExtResource("2_enemy")]
 layout_mode = 2
 enemy_data = ExtResource("4_data")
+
+[node name="PlayerVisual" parent="." instance=ExtResource("6_player")]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 320.0
+offset_top = 400.0
+offset_right = 470.0
+offset_bottom = 550.0
 
 [node name="PlayerUI" type="Control" parent="."]
 layout_mode = 3

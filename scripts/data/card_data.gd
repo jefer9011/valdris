@@ -9,9 +9,18 @@ enum CardType {
 	SANITY   # Cartas que afectan la cordura de Clea
 }
 
+# Modos de selección — define a quién apunta la carta
+enum TargetingMode {
+	SELF,           # Apunta automáticamente al jugador (ej: Escudos)
+	SINGLE_ENEMY,   # Requiere seleccionar un enemigo específico con la flecha
+	ALL_ENEMIES,    # Afecta a todos los enemigos presentes
+	AREA_OR_NONE    # No requiere objetivo, se juega al soltarla en el campo
+}
+
 # --- Identificación y presentación ---
 @export var card_name: String = ""
 @export var card_type: CardType = CardType.ATTACK
+@export var targeting_mode: TargetingMode = TargetingMode.SINGLE_ENEMY
 @export var energy_cost: int = 1
 @export var description: String = ""
 # Texto de flavor: frase narrativa de una línea, se muestra en cursiva antes del footer

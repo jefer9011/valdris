@@ -6,6 +6,8 @@ signal health_changed(new_health: int, max_health: int)
 signal death
 signal intent_tooltip_requested(text: String)
 signal tooltip_dismissed
+signal targeted
+signal untargeted
 
 # --- Referencias a nodos ---
 @onready var intent_container: HBoxContainer = $IntentContainer
@@ -15,6 +17,7 @@ signal tooltip_dismissed
 @onready var intent_icon: Label = $IntentContainer/IntentIcon
 @onready var intent_value: Label = $IntentContainer/IntentValue
 @onready var murmur_label: Label = $MurmurLabel
+@onready var detection_area: Area2D = $DetectionArea
 
 @export var enemy_data: EnemyData:
 	set(value):
@@ -24,12 +27,22 @@ signal tooltip_dismissed
 
 var current_health: int
 var current_intention_index: int = 0
+var is_targeted: bool = false
 
 func _ready() -> void:
 	if enemy_data:
 		_setup_enemy()
 	murmur_label.modulate.a = 0 # Oculto por defecto
 	_setup_intent_hover()
+
+func _highlight(enabled: bool) -> void:
+	var tween = create_tween()
+	if enabled:
+		tween.tween_property(sprite, "modulate", Color(1.5, 1.5, 1.5), 0.1)
+		tween.parallel().tween_property(sprite, "scale", Vector2(1.05, 1.05), 0.1)
+	else:
+		tween.tween_property(sprite, "modulate", Color.WHITE, 0.1)
+		tween.parallel().tween_property(sprite, "scale", Vector2.ONE, 0.1)
 
 func _setup_intent_hover() -> void:
 	intent_container.mouse_entered.connect(_on_intent_mouse_entered)
