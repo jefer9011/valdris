@@ -1,10 +1,11 @@
 class_name CardVisual
 extends Panel
 
-# --- Señales para el sistema de tooltips ---
+# --- Señales para el sistema de tooltips e interacción ---
 signal flavor_tooltip_requested(text: String, source_ref: String, card_width: float)
 signal transforms_tooltip_requested(transforms: Array, card_width: float)
 signal tooltip_dismissed
+signal inspection_requested(card_node: CardVisual)
 
 # En card_data.gd
 enum CardType { ATTACK, SKILL, POWER, SANITY }
@@ -31,26 +32,34 @@ const TYPE_NAMES: Dictionary = {
 
 # Colores de borde dinámicos según tipo
 const BORDER_COLORS: Dictionary = {
-	CardData.CardType.ATTACK: CLEA_GOLD,           # Cambiado de rojo a Dorado Clea
+	CardData.CardType.ATTACK: CLEA_GOLD,
 	CardData.CardType.SKILL:  Color("#4080E0"),     # Azul
 	CardData.CardType.POWER:  Color("#A040E0"),     # Púrpura
-	CardData.CardType.SANITY: Color("#3C3489"),     # Azul profundo (según biblia)
+	CardData.CardType.SANITY: Color("#3C3489"),     # Azul profundo
 }
 
-# --- Referencias a nodos (actualizadas para contenedores) ---
-@onready var content_layer: MarginContainer = $ContentLayer
-@onready var name_label: Label           = $ContentLayer/MainVBox/HeaderHBox/NameLabel
-@onready var cost_badge: Container       = $ContentLayer/MainVBox/HeaderHBox/CostBadge
-@onready var cost_label: Label           = $ContentLayer/MainVBox/HeaderHBox/CostBadge/CostLabel
-@onready var type_label: Label           = $ContentLayer/MainVBox/TypeBadge/TypeLabel
-@onready var art_texture_node: TextureRect = $BackgroundLayer/ArtTexture
-@onready var crosshair_deco: Label       = $BackgroundLayer/CrosshairDeco
-@onready var description_label: Label    = $ContentLayer/MainVBox/MechanicsVBox/DescriptionLabel
-@onready var flavor_label: RichTextLabel = $ContentLayer/MainVBox/MechanicsVBox/FlavorLabel
-@onready var footer_label: Label         = $ContentLayer/MainVBox/MechanicsVBox/FooterLabel
-@onready var transforms_vbox: Container  = $ContentLayer/MainVBox/MechanicsVBox/TransformsVBox
-@onready var transforms_area: Control    = $TransformsArea
-@onready var border_panel: Panel         = $Border
+# --- Animación y Estado ---
+var target_pos: Vector2 = Vector2.ZERO
+var target_rot: float = 0.0
+var is_hovered: bool = false
+var _tween: Tween
+var _tooltip_timer: SceneTreeTimer
+
+# --- Referencias a nodos (actualizadas para usar VisualRoot) ---
+@onready var visual_root: Control        = $VisualRoot
+@onready var content_layer: MarginContainer = $VisualRoot/ContentLayer
+@onready var name_label: Label           = $VisualRoot/ContentLayer/MainVBox/HeaderHBox/NameLabel
+@onready var cost_badge: Container       = $VisualRoot/ContentLayer/MainVBox/HeaderHBox/CostBadge
+@onready var cost_label: Label           = $VisualRoot/ContentLayer/MainVBox/HeaderHBox/CostBadge/CostLabel
+@onready var type_label: Label           = $VisualRoot/ContentLayer/MainVBox/TypeBadge/TypeLabel
+@onready var art_texture_node: TextureRect = $VisualRoot/BackgroundLayer/ArtTexture
+@onready var crosshair_deco: Label       = $VisualRoot/BackgroundLayer/CrosshairDeco
+@onready var description_label: Label    = $VisualRoot/ContentLayer/MainVBox/MechanicsVBox/DescriptionLabel
+@onready var flavor_label: RichTextLabel = $VisualRoot/ContentLayer/MainVBox/MechanicsVBox/FlavorLabel
+@onready var footer_label: Label         = $VisualRoot/ContentLayer/MainVBox/MechanicsVBox/FooterLabel
+@onready var transforms_vbox: Container  = $VisualRoot/ContentLayer/MainVBox/MechanicsVBox/TransformsVBox
+@onready var transforms_area: Control    = $VisualRoot/TransformsArea
+@onready var border_panel: Panel         = $VisualRoot/Border
 
 # Array provisional para las entradas de transforms hardcodeadas
 var _transforms_provisional: Array = [
@@ -72,10 +81,21 @@ var _transforms_provisional: Array = [
 			_update_visuals()
 
 func _ready() -> void:
+	# Asegurar que el pivot esté en el centro para rotaciones y escalado
+	pivot_offset = custom_minimum_size / 2
+	if visual_root:
+		visual_root.pivot_offset = custom_minimum_size / 2
+	
 	if card_data:
 		_update_visuals()
 	_apply_view_mode()
-	_setup_tooltip_hover()
+	_setup_hover_events()
+	
+	# Ponemos los labels en MOUSE_FILTER_PASS para que el CardVisual (padre) 
+	# reciba los eventos de mouse sin interrupciones
+	flavor_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	if transforms_area:
+		transforms_area.mouse_filter = Control.MOUSE_FILTER_PASS
 
 func _apply_view_mode() -> void:
 	match view_mode:
@@ -89,6 +109,7 @@ func _apply_view_mode() -> void:
 			description_label.add_theme_font_size_override("font_size", 11)
 			transforms_vbox.visible = false
 			transforms_area.visible = true 
+			mouse_filter = Control.MOUSE_FILTER_STOP
 		ViewMode.DETAIL:
 			custom_minimum_size = Vector2(400, 560)
 			size = Vector2(400, 560)
@@ -99,10 +120,107 @@ func _apply_view_mode() -> void:
 			description_label.add_theme_font_size_override("font_size", 18)
 			transforms_vbox.visible = true
 			transforms_area.visible = true
-	# Forzar actualización de flavor text con el nuevo tamaño
+			mouse_filter = Control.MOUSE_FILTER_IGNORE
+	
+	pivot_offset = size / 2
+	if visual_root:
+		visual_root.pivot_offset = size / 2
 	_update_visuals()
 
+func _setup_hover_events() -> void:
+	if view_mode != ViewMode.HAND: return
+	mouse_entered.connect(_on_mouse_entered)
+	mouse_exited.connect(_on_mouse_exited)
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			inspection_requested.emit(self)
+			get_viewport().set_input_as_handled()
+
+func _on_mouse_entered() -> void:
+	if view_mode == ViewMode.DETAIL: return
+	is_hovered = true
+	z_index = 10
+	_animate_hover()
+	
+	# Cancelar cualquier temporizador previo
+	_tooltip_timer = null
+	
+	# Creamos un temporizador para mostrar los tooltips tras un breve retraso (0.5s)
+	var current_timer = get_tree().create_timer(0.5)
+	_tooltip_timer = current_timer
+	
+	await current_timer.timeout
+	
+	# Solo disparamos si el ratón sigue aquí y el temporizador es el actual
+	if is_hovered and _tooltip_timer == current_timer:
+		_request_tooltips()
+
+func _request_tooltips() -> void:
+	if not card_data: return
+	
+	var visual_width = size.x * 1.2
+	if not card_data.flavor_text.is_empty():
+		flavor_tooltip_requested.emit(card_data.flavor_text, "CLEA", visual_width)
+	
+	if not _transforms_provisional.is_empty():
+		transforms_tooltip_requested.emit(_transforms_provisional, visual_width)
+
+func _on_mouse_exited() -> void:
+	if view_mode == ViewMode.DETAIL: return
+	is_hovered = false
+	z_index = 0
+	_animate_hover()
+	
+	# Limpiar temporizador y ocultar tooltips inmediatamente
+	_tooltip_timer = null
+	tooltip_dismissed.emit()
+
+func animate_to_position(pos: Vector2, rot: float, delay: float = 0.0) -> void:
+	target_pos = pos
+	target_rot = rot
+	
+	if _tween: _tween.kill()
+	_tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUINT)
+	if delay > 0:
+		_tween.tween_interval(delay)
+	
+	# El nodo raíz (self) siempre se mueve a la posición y rotación base del mazo
+	# Esto mantiene el área de colisión estable en su lugar lógico
+	_tween.parallel().tween_property(self, "position", target_pos, 0.4)
+	_tween.parallel().tween_property(self, "rotation", target_rot, 0.4)
+	_tween.parallel().tween_property(self, "scale", Vector2.ONE, 0.2)
+	
+	# Si NO está en hover, el VisualRoot debe estar reseteado
+	if not is_hovered:
+		_tween.parallel().tween_property(visual_root, "position", Vector2.ZERO, 0.4)
+		_tween.parallel().tween_property(visual_root, "rotation", 0.0, 0.4)
+		_tween.parallel().tween_property(visual_root, "scale", Vector2.ONE, 0.4)
+	else:
+		# Si está en hover, mantenemos el estado de hover del VisualRoot relativo a la nueva base
+		_tween.parallel().tween_property(visual_root, "position", Vector2(0, -100), 0.4)
+		_tween.parallel().tween_property(visual_root, "rotation", -target_rot, 0.4)
+		_tween.parallel().tween_property(visual_root, "scale", Vector2(1.2, 1.2), 0.4)
+
+func _animate_hover() -> void:
+	if _tween: _tween.kill()
+	_tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUINT)
+	
+	if is_hovered:
+		# Animamos el VisualRoot: sube, se endereza y se agranda
+		# target_rot es la rotación de 'self', así que -target_rot en visual_root lo deja recto (0 global)
+		_tween.parallel().tween_property(visual_root, "position", Vector2(0, -100), 0.15)
+		_tween.parallel().tween_property(visual_root, "rotation", -target_rot, 0.15)
+		_tween.parallel().tween_property(visual_root, "scale", Vector2(1.2, 1.2), 0.15)
+	else:
+		# Resetear VisualRoot a su posición base dentro de 'self'
+		_tween.parallel().tween_property(visual_root, "position", Vector2.ZERO, 0.2)
+		_tween.parallel().tween_property(visual_root, "rotation", 0.0, 0.2)
+		_tween.parallel().tween_property(visual_root, "scale", Vector2.ONE, 0.2)
+
 func _setup_tooltip_hover() -> void:
+
 	# Conectar señales de mouse para el flavor text
 	flavor_label.mouse_entered.connect(_on_flavor_mouse_entered)
 	flavor_label.mouse_exited.connect(_on_tooltip_dismissed)
@@ -114,10 +232,13 @@ func _setup_tooltip_hover() -> void:
 
 func _on_flavor_mouse_entered() -> void:
 	if card_data and not card_data.flavor_text.is_empty():
-		flavor_tooltip_requested.emit(card_data.flavor_text, "CLEA", size.x)
+		# Usamos el ancho visual escalado para el posicionamiento del tooltip
+		var visual_width = size.x * visual_root.scale.x
+		flavor_tooltip_requested.emit(card_data.flavor_text, "CLEA", visual_width)
 
 func _on_transforms_mouse_entered() -> void:
-	transforms_tooltip_requested.emit(_transforms_provisional, size.x)
+	var visual_width = size.x * visual_root.scale.x
+	transforms_tooltip_requested.emit(_transforms_provisional, visual_width)
 
 func _on_tooltip_dismissed() -> void:
 	tooltip_dismissed.emit()

@@ -1,13 +1,14 @@
 extends Node2D
 
 @onready var enemy: EnemyVisual = $EnemyContainer/EnemyVisual
-@onready var hand_container: HBoxContainer = $PlayerUI/Hand
+@onready var hand_container: Control = $PlayerUI/Hand
 @onready var energy_label: Label = $PlayerUI/EnergyContainer/EnergyLabel
 @onready var player_health_label: Label = $PlayerUI/PlayerStats/HealthLabel
 @onready var player_block_label: Label = $PlayerUI/PlayerStats/BlockLabel
 @onready var turn_button: Button = $PlayerUI/EndTurnButton
 @onready var status_label: Label = $PlayerUI/StatusLabel
 @onready var tooltip_layer: Control = $PlayerUI/TooltipLayer
+@onready var detail_overlay: Control = $PlayerUI/DetailOverlay
 
 var card_scene = preload("res://scenes/cards/card_visual.tscn")
 var tooltip_scene = preload("res://scenes/ui/tooltip.tscn")
@@ -42,6 +43,12 @@ func _ready() -> void:
 	turn_button.pressed.connect(_on_end_turn_pressed)
 	enemy.intent_tooltip_requested.connect(_on_enemy_intent_tooltip)
 	enemy.tooltip_dismissed.connect(_on_card_tooltip_dismissed)
+	
+	# Click en el overlay para cerrarlo
+	detail_overlay.gui_input.connect(func(event):
+		if event is InputEventMouseButton and event.pressed:
+			_hide_card_detail()
+	)
 
 func _draw_hand() -> void:
 	# Limpiar mano actual
@@ -58,6 +65,34 @@ func _draw_hand() -> void:
 		# Conectar señales de tooltip
 		card_inst.flavor_tooltip_requested.connect(_on_card_tooltip_requested.bind(card_inst))
 		card_inst.tooltip_dismissed.connect(_on_card_tooltip_dismissed)
+		
+		# Conectar señal de detalle
+		card_inst.inspection_requested.connect(_show_card_detail)
+
+func _show_card_detail(card_node: CardVisual) -> void:
+	# Mostrar el overlay
+	detail_overlay.visible = true
+	
+	# Limpiar hijos previos del contenedor de detalle
+	var container = detail_overlay.get_node("CenterContainer")
+	for child in container.get_children():
+		child.queue_free()
+	
+	# Instanciar copia en modo detalle
+	var detail_card = card_scene.instantiate()
+	container.add_child(detail_card)
+	detail_card.card_data = card_node.card_data
+	detail_card.view_mode = CardVisual.ViewMode.DETAIL
+	
+	# Animación de entrada
+	detail_overlay.modulate.a = 0
+	var tween = create_tween()
+	tween.tween_property(detail_overlay, "modulate:a", 1.0, 0.2)
+
+func _hide_card_detail() -> void:
+	var tween = create_tween()
+	tween.tween_property(detail_overlay, "modulate:a", 0.0, 0.2)
+	tween.tween_callback(func(): detail_overlay.visible = false)
 
 func _on_card_tooltip_requested(text: String, _source: String, _width: float, card_node: CardVisual) -> void:
 	_clear_tooltips()
@@ -90,21 +125,35 @@ func _add_tooltip(title: String, content: String, style: Tooltip.Style, anchor_n
 	
 	var anchor_pos = anchor_node.global_position
 	var anchor_size = anchor_node.size
+	var current_scale = anchor_node.scale.x
+	var y_offset_anim = 0.0
+	
+	# Si es una carta con VisualRoot, extraemos los valores de la animación
+	if anchor_node is CardVisual and anchor_node.has_node("VisualRoot"):
+		var v_root = anchor_node.get_node("VisualRoot")
+		current_scale = v_root.scale.x
+		y_offset_anim = v_root.position.y # Esto será -100 si está en hover
+	
+	# El tamaño visual real considerando la escala del VisualRoot
+	var visual_width = anchor_size.x * current_scale
 	var is_left = anchor_pos.x > get_viewport_rect().size.x / 2
 	
-	# Calcular offset acumulado
-	var offset_y = 0
+	# Calcular offset acumulado para múltiples tooltips
+	var stack_offset_y = 0
 	for prev_tt in active_tooltips:
-		offset_y += prev_tt.get_combined_minimum_size().y + 6
+		stack_offset_y += prev_tt.get_combined_minimum_size().y + 6
 	
 	var target_pos = Vector2.ZERO
+	# Ajustamos la base Y considerando el desplazamiento del VisualRoot
+	var base_y = anchor_pos.y + y_offset_anim - 40
+	
 	if is_left:
-		target_pos = Vector2(anchor_pos.x - 220, anchor_pos.y + offset_y)
+		target_pos = Vector2(anchor_pos.x - 240, base_y + stack_offset_y)
 	else:
-		target_pos = Vector2(anchor_pos.x + anchor_size.x + 10, anchor_pos.y + offset_y)
+		var margin = 40.0 * current_scale
+		target_pos = Vector2(anchor_pos.x + visual_width + margin, base_y + stack_offset_y)
 	
 	active_tooltips.append(tt)
-	# display() ahora se encarga de reset_size() y de la animación
 	tt.display(title, content, target_pos, style, is_left)
 
 func _on_card_tooltip_dismissed() -> void:

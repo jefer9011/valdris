@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://cx6q8n6q8n6q8" path="res://scenes/enemies/enemy_visual.tscn" id="2_enemy"]
 [ext_resource type="PackedScene" uid="uid://xqop748pa360" path="res://scenes/cards/card_visual.tscn" id="3_card"]
 [ext_resource type="Resource" uid="uid://cm3p0n1b6x5u1" path="res://resources/enemies/el_cosechador.tres" id="4_data"]
+[ext_resource type="Script" path="res://scripts/combat/hand_manager.gd" id="5_hand"]
 
 [node name="CombatPrototype" type="Node2D"]
 script = ExtResource("1_script")
@@ -30,23 +31,19 @@ offset_right = 1920.0
 offset_bottom = 1080.0
 mouse_filter = 2
 
-[node name="Hand" type="HBoxContainer" parent="PlayerUI"]
+[node name="Hand" type="Control" parent="PlayerUI"]
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -400.0
-offset_top = -350.0
-offset_right = 400.0
-offset_bottom = -50.0
+offset_top = -100.0
+offset_bottom = -100.0
 grow_horizontal = 2
 grow_vertical = 0
-alignment = 1
-
-[node name="CardVisual" parent="PlayerUI/Hand" instance=ExtResource("3_card")]
-layout_mode = 2
+script = ExtResource("5_hand")
+vertical_offset = -180.0
 
 [node name="EnergyContainer" type="Panel" parent="PlayerUI"]
 layout_mode = 0
@@ -133,6 +130,25 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="TooltipLayer" type="Control" parent="PlayerUI"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="DetailOverlay" type="ColorRect" parent="PlayerUI"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.705882)
+
+[node name="CenterContainer" type="CenterContainer" parent="PlayerUI/DetailOverlay"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
