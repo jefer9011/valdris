@@ -45,8 +45,9 @@ var is_hovered: bool = false
 var _tween: Tween
 var _tooltip_timer: SceneTreeTimer
 
-# --- Referencias a nodos (actualizadas para usar VisualRoot) ---
+# --- Referencias a nodos ---
 @onready var visual_root: Control        = $VisualRoot
+@onready var glow_node: Panel            = $Glow
 @onready var content_layer: MarginContainer = $VisualRoot/ContentLayer
 @onready var name_label: Label           = $VisualRoot/ContentLayer/MainVBox/HeaderHBox/NameLabel
 @onready var cost_badge: Container       = $VisualRoot/ContentLayer/MainVBox/HeaderHBox/CostBadge
@@ -125,6 +126,8 @@ func _apply_view_mode() -> void:
 	pivot_offset = size / 2
 	if visual_root:
 		visual_root.pivot_offset = size / 2
+	if glow_node:
+		glow_node.pivot_offset = size / 2
 	_update_visuals()
 
 func _setup_hover_events() -> void:
@@ -144,11 +147,16 @@ func _on_mouse_entered() -> void:
 	z_index = 10
 	_animate_hover()
 	
+	# Activar brillo de borde
+	if glow_node:
+		var g_tween = create_tween()
+		g_tween.tween_property(glow_node, "modulate:a", 1.0, 0.2)
+	
 	# Cancelar cualquier temporizador previo
 	_tooltip_timer = null
 	
-	# Creamos un temporizador para mostrar los tooltips tras un breve retraso (0.5s)
-	var current_timer = get_tree().create_timer(0.5)
+	# Creamos un temporizador para mostrar los tooltips tras un breve retraso (0.9s)
+	var current_timer = get_tree().create_timer(0.9)
 	_tooltip_timer = current_timer
 	
 	await current_timer.timeout
@@ -173,6 +181,11 @@ func _on_mouse_exited() -> void:
 	z_index = 0
 	_animate_hover()
 	
+	# Desactivar brillo con desvanecimiento
+	if glow_node:
+		var g_tween = create_tween()
+		g_tween.tween_property(glow_node, "modulate:a", 0.0, 0.2)
+	
 	# Limpiar temporizador y ocultar tooltips inmediatamente
 	_tooltip_timer = null
 	tooltip_dismissed.emit()
@@ -187,61 +200,49 @@ func animate_to_position(pos: Vector2, rot: float, delay: float = 0.0) -> void:
 		_tween.tween_interval(delay)
 	
 	# El nodo raíz (self) siempre se mueve a la posición y rotación base del mazo
-	# Esto mantiene el área de colisión estable en su lugar lógico
 	_tween.parallel().tween_property(self, "position", target_pos, 0.4)
 	_tween.parallel().tween_property(self, "rotation", target_rot, 0.4)
 	_tween.parallel().tween_property(self, "scale", Vector2.ONE, 0.2)
 	
-	# Si NO está en hover, el VisualRoot debe estar reseteado
+	# Si NO está en hover, el VisualRoot y el brillo deben estar reseteados
 	if not is_hovered:
 		_tween.parallel().tween_property(visual_root, "position", Vector2.ZERO, 0.4)
 		_tween.parallel().tween_property(visual_root, "rotation", 0.0, 0.4)
 		_tween.parallel().tween_property(visual_root, "scale", Vector2.ONE, 0.4)
+		_tween.parallel().tween_property(glow_node, "position", Vector2.ZERO, 0.4)
+		_tween.parallel().tween_property(glow_node, "rotation", 0.0, 0.4)
+		_tween.parallel().tween_property(glow_node, "scale", Vector2.ONE, 0.4)
 	else:
 		# Si está en hover, mantenemos el estado de hover del VisualRoot relativo a la nueva base
-		_tween.parallel().tween_property(visual_root, "position", Vector2(0, -100), 0.4)
+		var hover_y = -100
+		_tween.parallel().tween_property(visual_root, "position", Vector2(0, hover_y), 0.4)
 		_tween.parallel().tween_property(visual_root, "rotation", -target_rot, 0.4)
 		_tween.parallel().tween_property(visual_root, "scale", Vector2(1.2, 1.2), 0.4)
+		_tween.parallel().tween_property(glow_node, "position", Vector2(0, hover_y), 0.4)
+		_tween.parallel().tween_property(glow_node, "rotation", -target_rot, 0.4)
+		_tween.parallel().tween_property(glow_node, "scale", Vector2(1.2, 1.2), 0.4)
 
 func _animate_hover() -> void:
 	if _tween: _tween.kill()
 	_tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUINT)
 	
 	if is_hovered:
-		# Animamos el VisualRoot: sube, se endereza y se agranda
-		# target_rot es la rotación de 'self', así que -target_rot en visual_root lo deja recto (0 global)
-		_tween.parallel().tween_property(visual_root, "position", Vector2(0, -100), 0.15)
+		var hover_y = -100
+		_tween.parallel().tween_property(visual_root, "position", Vector2(0, hover_y), 0.15)
 		_tween.parallel().tween_property(visual_root, "rotation", -target_rot, 0.15)
 		_tween.parallel().tween_property(visual_root, "scale", Vector2(1.2, 1.2), 0.15)
+		# Sincronizar brillo
+		_tween.parallel().tween_property(glow_node, "position", Vector2(0, hover_y), 0.15)
+		_tween.parallel().tween_property(glow_node, "rotation", -target_rot, 0.15)
+		_tween.parallel().tween_property(glow_node, "scale", Vector2(1.2, 1.2), 0.15)
 	else:
-		# Resetear VisualRoot a su posición base dentro de 'self'
 		_tween.parallel().tween_property(visual_root, "position", Vector2.ZERO, 0.2)
 		_tween.parallel().tween_property(visual_root, "rotation", 0.0, 0.2)
 		_tween.parallel().tween_property(visual_root, "scale", Vector2.ONE, 0.2)
-
-func _setup_tooltip_hover() -> void:
-
-	# Conectar señales de mouse para el flavor text
-	flavor_label.mouse_entered.connect(_on_flavor_mouse_entered)
-	flavor_label.mouse_exited.connect(_on_tooltip_dismissed)
-	
-	# Conectar señales para el área de transforms (runas/divisor)
-	if transforms_area:
-		transforms_area.mouse_entered.connect(_on_transforms_mouse_entered)
-		transforms_area.mouse_exited.connect(_on_tooltip_dismissed)
-
-func _on_flavor_mouse_entered() -> void:
-	if card_data and not card_data.flavor_text.is_empty():
-		# Usamos el ancho visual escalado para el posicionamiento del tooltip
-		var visual_width = size.x * visual_root.scale.x
-		flavor_tooltip_requested.emit(card_data.flavor_text, "CLEA", visual_width)
-
-func _on_transforms_mouse_entered() -> void:
-	var visual_width = size.x * visual_root.scale.x
-	transforms_tooltip_requested.emit(_transforms_provisional, visual_width)
-
-func _on_tooltip_dismissed() -> void:
-	tooltip_dismissed.emit()
+		# Sincronizar brillo
+		_tween.parallel().tween_property(glow_node, "position", Vector2.ZERO, 0.2)
+		_tween.parallel().tween_property(glow_node, "rotation", 0.0, 0.2)
+		_tween.parallel().tween_property(glow_node, "scale", Vector2.ONE, 0.2)
 
 func _update_visuals() -> void:
 	if not card_data: return
@@ -253,35 +254,41 @@ func _update_visuals() -> void:
 	# Variable local para legibilidad
 	var c_type = card_data.card_type
 
-	# Borde dinámico según tipo (aplicado al nodo Border que está encima de todo)
+	# Borde dinámico según tipo
 	var style: StyleBoxFlat = border_panel.get_theme_stylebox("panel").duplicate()
-	style.border_color = BORDER_COLORS.get(c_type, CLEA_GOLD)
+	var border_color = BORDER_COLORS.get(c_type, CLEA_GOLD)
+	style.border_color = border_color
 	border_panel.add_theme_stylebox_override("panel", style)
 
-	# Badge de categoría: nombre del tipo + tags activos (sagrado, etc.) + personaje
+	# Actualizar color del brillo (shadow glow)
+	if glow_node:
+		var glow_style: StyleBoxFlat = glow_node.get_theme_stylebox("panel").duplicate()
+		glow_style.shadow_color = border_color
+		glow_style.shadow_color.a = 0.8 # Más opaco para resaltar el borde concentrado
+		glow_node.add_theme_stylebox_override("panel", glow_style)
+		glow_node.modulate.a = 0.0 # Empezar invisible
+
+	# Badge de categoría
 	var badge_text: String = TYPE_NAMES.get(c_type, "CARTA")
 	if card_data.has_tag("sagrado"):
 		badge_text += " · SAGRADO"
-	badge_text += " · CLEA" # Personaje fijo por ahora
+	badge_text += " · CLEA" 
 	type_label.text = badge_text
 
-	# Arte: Usamos la textura si existe, si no, color placeholder
+	# Arte
 	if card_data.art_texture:
 		art_texture_node.texture = card_data.art_texture
 		art_texture_node.self_modulate = Color.WHITE
-		crosshair_deco.visible = false # Ocultar decoración si hay arte real
+		crosshair_deco.visible = false 
 	else:
 		art_texture_node.texture = null
-		# Usamos self_modulate para simular el color placeholder si no hay textura
-		# Pero mejor usamos un color sólido en el fondo si es necesario
-		# Por ahora, un fallback visual simple:
 		art_texture_node.self_modulate = ART_COLORS.get(c_type, Color(0.1, 0.1, 0.1))
 		crosshair_deco.visible = true
 
 	# Efecto mecánico
 	description_label.text = card_data.description
 
-	# Flavor text - Aumentamos tamaño base y suavizamos color
+	# Flavor text
 	if card_data.flavor_text.is_empty():
 		flavor_label.visible = false
 	else:
@@ -290,3 +297,6 @@ func _update_visuals() -> void:
 		flavor_label.text = "[center][font_size=" + f_size + "][color=#B09060][i]" + card_data.flavor_text + "[/i][/color][/font_size][/center]"
 
 	footer_label.text = "COMÚN · CLEA · MAZO INICIAL"
+
+func _on_tooltip_dismissed() -> void:
+	tooltip_dismissed.emit()

@@ -1,10 +1,25 @@
-[gd_scene load_steps=12 format=3 uid="uid://xqop748pa360"]
+[gd_scene load_steps=14 format=3 uid="uid://xqop748pa360"]
 
 [ext_resource type="Script" uid="uid://dlre8eumd46jg" path="res://scripts/cards/card_visual.gd" id="1_script"]
 [ext_resource type="Theme" path="res://resources/themes/card_theme.tres" id="2_theme"]
 [ext_resource type="Resource" uid="uid://blofpksx2n72t" path="res://resources/cards/golpe_consagrado.tres" id="3_carddata"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_root"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_glow"]
+bg_color = Color(1, 1, 1, 0)
+draw_center = false
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 0)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(1, 1, 1, 0.4)
+shadow_size = 12
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
 bg_color = Color(0.102, 0.078, 0.031, 1)
@@ -89,6 +104,17 @@ offset_bottom = 308.0
 theme_override_styles/panel = SubResource("StyleBoxEmpty_root")
 script = ExtResource("1_script")
 card_data = ExtResource("3_carddata")
+
+[node name="Glow" type="Panel" parent="."]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_glow")
 
 [node name="VisualRoot" type="Panel" parent="."]
 clip_children = 2

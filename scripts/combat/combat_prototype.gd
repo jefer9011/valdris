@@ -55,8 +55,12 @@ func _draw_hand() -> void:
 	for child in hand_container.get_children():
 		child.queue_free()
 	
-	# Instanciar las 5 cartas
-	for card_data in starting_deck:
+	# Barajar el mazo para esta mano
+	var current_draw = starting_deck.duplicate()
+	current_draw.shuffle()
+	
+	# Instanciar las cartas barajadas
+	for card_data in current_draw:
 		var card_inst = card_scene.instantiate()
 		hand_container.add_child(card_inst)
 		card_inst.card_data = card_data
@@ -125,33 +129,27 @@ func _add_tooltip(title: String, content: String, style: Tooltip.Style, anchor_n
 	
 	var anchor_pos = anchor_node.global_position
 	var anchor_size = anchor_node.size
-	var current_scale = anchor_node.scale.x
 	var y_offset_anim = 0.0
 	
-	# Si es una carta con VisualRoot, extraemos los valores de la animación
 	if anchor_node is CardVisual and anchor_node.has_node("VisualRoot"):
-		var v_root = anchor_node.get_node("VisualRoot")
-		current_scale = v_root.scale.x
-		y_offset_anim = v_root.position.y # Esto será -100 si está en hover
+		y_offset_anim = anchor_node.get_node("VisualRoot").position.y
 	
-	# El tamaño visual real considerando la escala del VisualRoot
-	var visual_width = anchor_size.x * current_scale
 	var is_left = anchor_pos.x > get_viewport_rect().size.x / 2
 	
-	# Calcular offset acumulado para múltiples tooltips
-	var stack_offset_y = 0
+	# Offset vertical acumulado para múltiples tooltips
+	var offset_y = 0
 	for prev_tt in active_tooltips:
-		stack_offset_y += prev_tt.get_combined_minimum_size().y + 6
+		offset_y += prev_tt.get_combined_minimum_size().y + 6
 	
 	var target_pos = Vector2.ZERO
-	# Ajustamos la base Y considerando el desplazamiento del VisualRoot
-	var base_y = anchor_pos.y + y_offset_anim - 40
+	var base_y = anchor_pos.y + y_offset_anim
 	
 	if is_left:
-		target_pos = Vector2(anchor_pos.x - 240, base_y + stack_offset_y)
+		# Lado izquierdo: cerca de la carta
+		target_pos = Vector2(anchor_pos.x - 220, base_y + offset_y)
 	else:
-		var margin = 40.0 * current_scale
-		target_pos = Vector2(anchor_pos.x + visual_width + margin, base_y + stack_offset_y)
+		# Lado derecho: cerca de la carta
+		target_pos = Vector2(anchor_pos.x + anchor_size.x + 10, base_y + offset_y)
 	
 	active_tooltips.append(tt)
 	tt.display(title, content, target_pos, style, is_left)
