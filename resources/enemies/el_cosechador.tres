@@ -17,6 +17,13 @@ intentions = [
 		"murmur": "...la cosecha estaba lista..."
 	},
 	{
+		"name": "Susurros",
+		"type": "SANITY_ATTACK",
+		"value": 15,
+		"description": "Pierdes 15 de Cordura",
+		"murmur": "...¿oyes la canción?..."
+	},
+	{
 		"name": "Atar",
 		"type": "DEBUFF",
 		"value": 2,

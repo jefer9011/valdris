@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/cards/ojo_de_zigurat.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+card_name = "El Ojo del Zigurat"
+card_type = 0
+targeting_mode = 2
+energy_cost = 2
+description = "Haz 8 de daño a TODOS los enemigos."
+flavor_text = "Desde la cima, las estrellas ya no parecen lejanas. Parecen hambrientas."
+tags = Array[String]([])
+art_texture = ExtResource("1_art")
+damage = 8
+bonus_damage_first_card = 0
+block = 0
+bonus_block_high_sanity = 0
+sanity_restore = 0
+sanity_loss = 0
+draw_count = 0
+is_aoe = true
+duration = 0
+upkeep_cost = 0
+block_per_sacred_card = 0

@@ -44,9 +44,13 @@ enum TargetingMode {
 
 # --- Efectos de cordura (cartas de tipo SANITY) ---
 @export var sanity_restore: int = 0
+@export var sanity_loss: int = 0
 
 # --- Robar cartas ---
 @export var draw_count: int = 0
+
+# --- Flags de efecto ---
+@export var is_aoe: bool = false
 
 # --- Poderes (cartas de tipo POWER) ---
 @export var duration: int = 0          # Cuántos turnos dura el poder activo

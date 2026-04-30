@@ -15,6 +15,10 @@ run/main_scene="res://scenes/cards/test_golpe_consagrado.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"
 
+[autoload]
+
+RunState="*res://scripts/data/run_state.gd"
+
 [display]
 
 window/size/viewport_width=1920

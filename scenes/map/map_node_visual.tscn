@@ -1,0 +1,13 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/map/map_node_visual.gd" id="1_script"]
+
+[node name="MapNodeVisual" type="Button"]
+custom_minimum_size = Vector2(64, 64)
+offset_right = 64.0
+offset_bottom = 64.0
+theme_override_font_sizes/font_size = 32
+text = "⚔"
+script = ExtResource("1_script")
+
+[connection signal="pressed" from="." to="." method="_on_pressed"]

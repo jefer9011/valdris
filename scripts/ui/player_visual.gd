@@ -17,3 +17,8 @@ func _highlight(enabled: bool) -> void:
 	else:
 		tween.tween_property(panel, "modulate", Color.WHITE, 0.1)
 		tween.parallel().tween_property(panel, "scale", Vector2.ONE, 0.1)
+
+func update_sanity_color(color: Color) -> void:
+	var tween = create_tween()
+	# Cambiamos el color del panel para reflejar el estado de cordura
+	tween.tween_property(panel, "self_modulate", color, 0.5)

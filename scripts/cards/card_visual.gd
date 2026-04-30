@@ -14,15 +14,18 @@ enum CardType { ATTACK, SKILL, POWER, SANITY }
 enum ViewMode { HAND, DETAIL }
 
 # --- Paleta de Clea ---
-const CLEA_GOLD := Color(0.784, 0.659, 0.294, 1)  # #C8A84B
-const CLEA_BG   := Color(0.102, 0.078, 0.031, 1)  # #1A1408
+const CLEA_GOLD := Color(0.92, 0.76, 0.35, 1)    # #EBC259 - Oro más brillante y vibrante
+const CLEA_BG   := Color(0.047, 0.039, 0.031, 1) # #0C0A08 - Casi negro
 
-# Placeholder de arte: tono oscuro teñido según tipo
-const ART_COLORS: Dictionary = {
-	CardData.CardType.ATTACK: Color(0.18, 0.06, 0.04, 1),
-	CardData.CardType.SKILL:  Color(0.05, 0.10, 0.22, 1),
-	CardData.CardType.POWER:  Color(0.12, 0.05, 0.20, 1),
-	CardData.CardType.SANITY: Color(0.04, 0.14, 0.09, 1),
+# Radios de esquina uniformes (limpios y consistentes)
+const CARD_RADIUS := 12
+
+# Colores de tipo (ahora usados solo para el fondo del badge de categoría)
+const TYPE_COLORS: Dictionary = {
+	CardData.CardType.ATTACK: Color(0.6, 0.2, 0.15, 0.8), # Rojo quemado más saturado
+	CardData.CardType.SKILL:  Color(0.2, 0.35, 0.6, 0.8), # Azul acero
+	CardData.CardType.POWER:  Color(0.45, 0.2, 0.6, 0.8), # Púrpura
+	CardData.CardType.SANITY: Color(0.2, 0.6, 0.4, 0.8), # Verde oscuro
 }
 
 const TYPE_NAMES: Dictionary = {
@@ -32,12 +35,12 @@ const TYPE_NAMES: Dictionary = {
 	CardData.CardType.SANITY: "CORDURA",
 }
 
-# Colores de borde dinámicos según tipo
-const BORDER_COLORS: Dictionary = {
-	CardData.CardType.ATTACK: CLEA_GOLD,
-	CardData.CardType.SKILL:  Color("#4080E0"),     # Azul
-	CardData.CardType.POWER:  Color("#A040E0"),     # Púrpura
-	CardData.CardType.SANITY: Color("#3C3489"),     # Azul profundo
+# Placeholder de arte
+const ART_COLORS: Dictionary = {
+	CardData.CardType.ATTACK: Color(0.15, 0.08, 0.07, 1),
+	CardData.CardType.SKILL:  Color(0.07, 0.08, 0.15, 1),
+	CardData.CardType.POWER:  Color(0.1, 0.07, 0.15, 1),
+	CardData.CardType.SANITY: Color(0.07, 0.15, 0.1, 1),
 }
 
 # --- Animación y Estado ---
@@ -63,6 +66,7 @@ var _tooltip_timer: SceneTreeTimer
 @onready var transforms_vbox: Container  = $VisualRoot/ContentLayer/MainVBox/MechanicsVBox/TransformsVBox
 @onready var transforms_area: Control    = $VisualRoot/TransformsArea
 @onready var border_panel: Panel         = $VisualRoot/Border
+@onready var unplayable_x: Label         = $VisualRoot/UnplayableX
 
 # Array provisional para las entradas de transforms hardcodeadas
 var _transforms_provisional: Array = [
@@ -139,6 +143,15 @@ func _setup_hover_events() -> void:
 
 var is_dragging: bool = false
 
+func shake() -> void:
+	var shake_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var original_pos = visual_root.position
+	# Sacudida más intensa: mayor amplitud (20px) y más repeticiones rápidas
+	for i in range(6):
+		var offset = 20 if i % 2 == 0 else -20
+		shake_tween.tween_property(visual_root, "position", original_pos + Vector2(offset, 0), 0.04)
+	shake_tween.tween_property(visual_root, "position", original_pos, 0.04)
+
 func _gui_input(event: InputEvent) -> void:
 	if view_mode != ViewMode.HAND: return
 	if not card_data: return
@@ -146,6 +159,10 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
+				if not is_playable:
+					shake()
+					return
+				
 				is_dragging = true
 				# Solo iniciamos la flecha si el modo lo requiere
 				if card_data.targeting_mode == CardData.TargetingMode.SINGLE_ENEMY or \
@@ -160,14 +177,34 @@ func _gui_input(event: InputEvent) -> void:
 			inspection_requested.emit(self)
 			get_viewport().set_input_as_handled()
 
+# --- Estado de Jugabilidad ---
+var is_playable: bool = true
+
+func set_playable(value: bool) -> void:
+	is_playable = value
+	if not is_node_ready(): return
+
+	if is_playable:
+		# Restaurar visual normal
+		visual_root.self_modulate = Color.WHITE
+		unplayable_x.visible = false
+		cost_label.add_theme_color_override("font_color", Color(0.1, 0.1, 0.1)) # Color oscuro del circulo
+		cost_badge.modulate = Color.WHITE
+	else:
+		# Visual de "Desactivado" (Mucho más oscuro + X central)
+		visual_root.self_modulate = Color(0.2, 0.2, 0.2) # Oscurecimiento profundo
+		unplayable_x.visible = true
+		cost_label.add_theme_color_override("font_color", Color.RED) # Coste en rojo
+		cost_badge.modulate = Color(2.0, 0.3, 0.3) # Círculo rojo vibrante
+
 func _on_mouse_entered() -> void:
 	if view_mode == ViewMode.DETAIL: return
 	is_hovered = true
 	z_index = 10
 	_animate_hover()
-	
-	# Activar brillo de borde
-	if glow_node:
+
+	# Solo activar brillo de borde si es jugable
+	if glow_node and is_playable:
 		var g_tween = create_tween()
 		g_tween.tween_property(glow_node, "modulate:a", 1.0, 0.2)
 	
@@ -266,35 +303,64 @@ func _animate_hover() -> void:
 func _update_visuals() -> void:
 	if not card_data: return
 
-	# Header
+	# Colores base
+	var c_type = card_data.card_type
+	var type_color = TYPE_COLORS.get(c_type, CLEA_GOLD)
+
+	# Header y Textos base (Dorado brillante)
 	cost_label.text = str(card_data.energy_cost)
 	name_label.text = card_data.card_name
+	name_label.add_theme_color_override("font_color", CLEA_GOLD)
 
-	# Variable local para legibilidad
-	var c_type = card_data.card_type
-
-	# Borde dinámico según tipo
+	# 1. Borde DORADO UNIFORME para todas las cartas (Brillante)
 	var style: StyleBoxFlat = border_panel.get_theme_stylebox("panel").duplicate()
-	var border_color = BORDER_COLORS.get(c_type, CLEA_GOLD)
-	style.border_color = border_color
+	style.border_color = CLEA_GOLD
+	style.border_color.a = 0.9
+	style.corner_radius_top_left = CARD_RADIUS
+	style.corner_radius_top_right = CARD_RADIUS
+	style.corner_radius_bottom_right = CARD_RADIUS
+	style.corner_radius_bottom_left = CARD_RADIUS
 	border_panel.add_theme_stylebox_override("panel", style)
 
-	# Actualizar color del brillo (shadow glow)
+	# Fondo uniforme
+	var bg_style: StyleBoxFlat = visual_root.get_theme_stylebox("panel").duplicate()
+	bg_style.corner_radius_top_left = CARD_RADIUS
+	bg_style.corner_radius_top_right = CARD_RADIUS
+	bg_style.corner_radius_bottom_right = CARD_RADIUS
+	bg_style.corner_radius_bottom_left = CARD_RADIUS
+	visual_root.add_theme_stylebox_override("panel", bg_style)
+
+	# 2. Brillo basado en el personaje (Dorado unificado)
 	if glow_node:
 		var glow_style: StyleBoxFlat = glow_node.get_theme_stylebox("panel").duplicate()
-		glow_style.shadow_color = border_color
-		glow_style.shadow_color.a = 0.8 # Más opaco para resaltar el borde concentrado
+		glow_style.shadow_color = CLEA_GOLD
+		glow_style.shadow_color.a = 0.8 # Brillo más intenso
+		glow_style.corner_radius_top_left = CARD_RADIUS
+		glow_style.corner_radius_top_right = CARD_RADIUS
+		glow_style.corner_radius_bottom_right = CARD_RADIUS
+		glow_style.corner_radius_bottom_left = CARD_RADIUS
 		glow_node.add_theme_stylebox_override("panel", glow_style)
-		glow_node.modulate.a = 0.0 # Empezar invisible
+		glow_node.modulate.a = 0.0
 
-	# Badge de categoría
+	# 3. Badge de categoría: Color según tipo con borde dorado sutil
+	var badge_style: StyleBoxFlat = type_label.get_parent().get_theme_stylebox("panel").duplicate()
+	badge_style.bg_color = type_color
+	badge_style.border_width_left = 1
+	badge_style.border_width_right = 1
+	badge_style.border_width_top = 1
+	badge_style.border_width_bottom = 1
+	badge_style.border_color = CLEA_GOLD
+	badge_style.border_color.a = 0.5
+	type_label.get_parent().add_theme_stylebox_override("panel", badge_style)
+	
 	var badge_text: String = TYPE_NAMES.get(c_type, "CARTA")
 	if card_data.has_tag("sagrado"):
 		badge_text += " · SAGRADO"
 	badge_text += " · CLEA" 
 	type_label.text = badge_text
+	type_label.add_theme_color_override("font_color", Color.WHITE)
 
-	# Arte
+	# Arte y Glifo
 	if card_data.art_texture:
 		art_texture_node.texture = card_data.art_texture
 		art_texture_node.self_modulate = Color.WHITE
@@ -302,10 +368,13 @@ func _update_visuals() -> void:
 	else:
 		art_texture_node.texture = null
 		art_texture_node.self_modulate = ART_COLORS.get(c_type, Color(0.1, 0.1, 0.1))
+		crosshair_deco.text = "⚔" if c_type == CardData.CardType.ATTACK else "┼"
 		crosshair_deco.visible = true
 
-	# Efecto mecánico
+	# 4. Descripción: ALTA LEGIBILIDAD (Blanco crema/hueso)
 	description_label.text = card_data.description
+	description_label.add_theme_color_override("font_color", Color("#E8E8E0")) # Mucho más brillante
+	description_label.add_theme_font_size_override("font_size", 11 if view_mode == ViewMode.HAND else 18)
 
 	# Flavor text
 	if card_data.flavor_text.is_empty():
@@ -313,9 +382,10 @@ func _update_visuals() -> void:
 	else:
 		flavor_label.visible = true
 		var f_size = "10" if view_mode == ViewMode.HAND else "14"
-		flavor_label.text = "[center][font_size=" + f_size + "][color=#B09060][i]" + card_data.flavor_text + "[/i][/color][/font_size][/center]"
+		flavor_label.text = "[center][font_size=" + f_size + "][color=#D4AF37][i]" + card_data.flavor_text + "[/i][/color][/font_size][/center]"
 
 	footer_label.text = "COMÚN · CLEA · MAZO INICIAL"
+	footer_label.add_theme_color_override("font_color", CLEA_GOLD.lerp(Color.BLACK, 0.3))
 
 func _on_tooltip_dismissed() -> void:
 	tooltip_dismissed.emit()

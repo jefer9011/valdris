@@ -22,12 +22,12 @@ shadow_color = Color(1, 1, 1, 0.4)
 shadow_size = 12
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
-bg_color = Color(0.102, 0.078, 0.031, 1)
+bg_color = Color(0.047, 0.039, 0.031, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.784, 0.659, 0.294, 0.6)
+border_color = Color(0.588, 0.439, 0.173, 0.6)
 corner_radius_top_left = 12
 corner_radius_top_right = 12
 corner_radius_bottom_right = 12
@@ -38,7 +38,7 @@ shadow_offset = Vector2(0, 3)
 
 [sub_resource type="Gradient" id="Gradient_top"]
 offsets = PackedFloat32Array(0, 0.5)
-colors = PackedColorArray(0.047, 0.039, 0.031, 1, 0.047, 0.039, 0.031, 0)
+colors = PackedColorArray(0.031, 0.027, 0.02, 1, 0.031, 0.027, 0.02, 0)
 
 [sub_resource type="GradientTexture2D" id="GradTexture_top"]
 gradient = SubResource("Gradient_top")
@@ -46,7 +46,7 @@ fill_to = Vector2(0, 1)
 
 [sub_resource type="Gradient" id="Gradient_mid"]
 offsets = PackedFloat32Array(0.4, 1)
-colors = PackedColorArray(0.047, 0.039, 0.031, 0, 0.047, 0.039, 0.031, 1)
+colors = PackedColorArray(0.031, 0.027, 0.02, 0, 0.031, 0.027, 0.02, 1)
 
 [sub_resource type="GradientTexture2D" id="GradTexture_mid"]
 gradient = SubResource("Gradient_mid")
@@ -54,7 +54,7 @@ fill_to = Vector2(0, 1)
 
 [sub_resource type="Gradient" id="Gradient_overlay"]
 offsets = PackedFloat32Array(0.5, 1)
-colors = PackedColorArray(0.102, 0.078, 0.031, 0, 0.102, 0.078, 0.031, 0.5)
+colors = PackedColorArray(0.047, 0.039, 0.031, 0, 0.047, 0.039, 0.031, 0.5)
 
 [sub_resource type="GradientTexture2D" id="GradTexture_overlay"]
 gradient = SubResource("Gradient_overlay")
@@ -63,7 +63,7 @@ fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(1, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_circle"]
-bg_color = Color(0.784, 0.659, 0.294, 1)
+bg_color = Color(0.588, 0.439, 0.173, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
@@ -239,7 +239,7 @@ mouse_filter = 2
 
 [node name="CostLabel" type="Label" parent="VisualRoot/ContentLayer/MainVBox/HeaderHBox/CostBadge"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.102, 0.078, 0.031, 1)
+theme_override_colors/font_color = Color(0.101961, 0.0784314, 0.0313726, 1)
 theme_override_font_sizes/font_size = 13
 text = "1"
 horizontal_alignment = 1
@@ -346,6 +346,20 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_border")
+
+[node name="UnplayableX" type="Label" parent="VisualRoot"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.8, 0, 0, 0.4)
+theme_override_font_sizes/font_size = 200
+text = "✕"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="TransformsArea" type="Control" parent="VisualRoot"]
 layout_mode = 1
