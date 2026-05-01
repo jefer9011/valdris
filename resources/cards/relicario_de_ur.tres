@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/cards/relicario_de_ur.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+card_name = "Relicario de Ur"
+card_type = 1
+targeting_mode = 0
+energy_cost = 2
+description = "Gana 10 de bloqueo. Si es la primera carta, gana 16."
+flavor_text = "Los restos de un pasado que se niega a morir."
+tags = Array[String](["sagrado"])
+art_texture = ExtResource("1_art")
+damage = 0
+bonus_damage_first_card = 0
+block = 10
+bonus_block_high_sanity = 0
+sanity_restore = 0
+sanity_loss = 0
+draw_count = 0
+energy_gain = 0
+is_aoe = false
+duration = 0
+upkeep_cost = 0
+block_per_sacred_card = 0
+sanity_regen_per_turn = 0

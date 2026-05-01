@@ -2,10 +2,10 @@ extends Control
 class_name HandManager
 
 @export var card_scene: PackedScene
-@export var fan_radius: float = 1200.0
+@export var fan_radius: float = 1350.0 # Un arco un poco más amplio para las cartas grandes
 @export var fan_angle_step: float = 5.0 # Grados entre cartas
-@export var vertical_offset: float = -150.0 # Subimos la mano significativamente
-@export var max_width: float = 800.0
+@export var vertical_offset: float = -285.0 # Bajamos un poco más para que queden cerca del borde inferior
+@export var max_width: float = 1100.0 # Un poco más de espacio lateral
 
 func _ready() -> void:
 	# Asegurarnos de que las cartas existentes se organicen
@@ -18,7 +18,7 @@ func add_card(card_data: CardData) -> void:
 	add_child(new_card)
 
 func reorganize_hand() -> void:
-	var cards = get_children().filter(func(c): return c is CardVisual)
+	var cards = get_children().filter(func(c): return c is CardVisual and not c.is_leaving)
 	var card_count = cards.size()
 	if card_count == 0: return
 

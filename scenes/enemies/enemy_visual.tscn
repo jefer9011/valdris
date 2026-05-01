@@ -119,6 +119,12 @@ label_settings = SubResource("LabelSettings_health")
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="StatusContainer" type="HBoxContainer" parent="VisualVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+alignment = 1
+
 [node name="MurmurLabel" type="Label" parent="."]
 layout_mode = 1
 anchors_preset = 7

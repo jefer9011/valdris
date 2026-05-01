@@ -136,6 +136,64 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
+[node name="BackLayer" type="Control" parent="VisualRoot"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BackBG" type="ColorRect" parent="VisualRoot/BackLayer"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0313726, 0.027451, 0.0196078, 1)
+
+[node name="RuneDeco" type="Label" parent="VisualRoot/BackLayer"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -100.0
+offset_top = -100.0
+offset_right = 100.0
+offset_bottom = 100.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.921569, 0.760784, 0.34902, 0.1)
+theme_override_font_sizes/font_size = 140
+text = "ᚠ"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Title" type="Label" parent="VisualRoot/BackLayer"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -100.0
+offset_top = 20.0
+offset_right = 100.0
+offset_bottom = 60.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.921569, 0.760784, 0.34902, 0.3)
+theme_override_font_sizes/font_size = 20
+text = "VALDRIS"
+horizontal_alignment = 1
+vertical_alignment = 1
+
 [node name="ArtTexture" type="TextureRect" parent="VisualRoot/BackgroundLayer"]
 layout_mode = 1
 anchors_preset = 15
@@ -145,6 +203,30 @@ grow_horizontal = 2
 grow_vertical = 2
 expand_mode = 1
 stretch_mode = 6
+
+[node name="VideoContainer" type="Control" parent="VisualRoot/BackgroundLayer"]
+unique_name_in_owner = true
+visible = false
+clip_contents = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="VideoPlayer" type="VideoStreamPlayer" parent="VisualRoot/BackgroundLayer/VideoContainer"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand = true
+loop = true
 
 [node name="CrosshairDeco" type="Label" parent="VisualRoot/BackgroundLayer"]
 layout_mode = 1
@@ -284,16 +366,21 @@ theme_override_font_sizes/font_size = 10
 text = "◇"
 horizontal_alignment = 1
 
-[node name="DescriptionLabel" type="Label" parent="VisualRoot/ContentLayer/MainVBox/MechanicsVBox"]
+[node name="DescriptionLabel" type="RichTextLabel" parent="VisualRoot/ContentLayer/MainVBox/MechanicsVBox"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.863, 0.831, 0.753, 1)
+mouse_filter = 2
+theme_override_colors/default_color = Color(0.863, 0.831, 0.753, 1)
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
 theme_override_constants/shadow_outline_size = 4
-theme_override_font_sizes/font_size = 10
-text = "Haz 6 de daño. Si es la primera carta, haz 10."
+theme_override_font_sizes/normal_font_size = 10
+bbcode_enabled = true
+text = "[center]Haz 6 de daño. Si es la primera carta, haz 10.[/center]"
+fit_content = true
+scroll_active = false
 autowrap_mode = 2
 
 [node name="Divider" type="ColorRect" parent="VisualRoot/ContentLayer/MainVBox/MechanicsVBox"]

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/enemies/el_cosechador.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+enemy_name = "El Heraldo Menor"
+max_health = 85
+art_texture = ExtResource("1_art")
+intentions = [{
+"description": "Reduce 8 de Cordura.",
+"murmur": "...por orden de Vareth...",
+"name": "Proclamar",
+"type": "SANITY_DAMAGE",
+"value": 8
+}, {
+"description": "Hace 10 de daño. Aplica 2 de Vulnerable.",
+"murmur": "...el reino debe recordar...",
+"name": "Decretar",
+"type": "ATTACK_DEBUFF",
+"value": 10
+}, {
+"description": "Gana 15 de Bloqueo.",
+"murmur": "...silencio en la sala...",
+"name": "Absolver",
+"type": "BLOCK",
+"value": 15
+}]

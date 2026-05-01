@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/cards/mantra_del_sol.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+card_name = "Mantra del Sol"
+card_type = 3
+targeting_mode = 0
+energy_cost = 1
+description = "Gana 6 de bloqueo. Restaura 4 de Cordura."
+flavor_text = "Incluso un sol frío puede guiar el espíritu."
+tags = Array[String](["sagrado"])
+art_texture = ExtResource("1_art")
+damage = 0
+bonus_damage_first_card = 0
+block = 6
+bonus_block_high_sanity = 0
+sanity_restore = 4
+sanity_loss = 0
+draw_count = 0
+energy_gain = 0
+is_aoe = false
+duration = 0
+upkeep_cost = 0
+block_per_sacred_card = 0
+sanity_regen_per_turn = 0

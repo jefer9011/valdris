@@ -36,7 +36,7 @@ func _generate_simple_test_map() -> void:
 	n3.position = Vector2(1300, 540)
 	
 	# Linear connections
-	n1.connections = [1]
+ual es func	n1.connections = [1]
 	n2.connections = [2]
 	
 	map.nodes = [n1, n2, n3]

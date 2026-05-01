@@ -18,24 +18,29 @@ corner_radius_bottom_left = 8
 size = Vector2(150, 150)
 
 [node name="PlayerVisual" type="Control"]
-custom_minimum_size = Vector2(150, 150)
+custom_minimum_size = Vector2(150, 180)
 layout_mode = 3
 anchors_preset = 0
 offset_right = 150.0
-offset_bottom = 150.0
+offset_bottom = 180.0
 mouse_filter = 2
 script = ExtResource("1_script")
 
-[node name="Panel" type="Panel" parent="."]
+[node name="VBox" type="VBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_constants/separation = 4
+
+[node name="Panel" type="Panel" parent="VBox"]
+custom_minimum_size = Vector2(150, 150)
+layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_player")
 
-[node name="Label" type="Label" parent="Panel"]
+[node name="Label" type="Label" parent="VBox/Panel"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -45,6 +50,12 @@ grow_vertical = 2
 text = "CLEA"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="StatusContainer" type="HBoxContainer" parent="VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+alignment = 1
 
 [node name="DetectionArea" type="Area2D" parent="."]
 position = Vector2(75, 75)

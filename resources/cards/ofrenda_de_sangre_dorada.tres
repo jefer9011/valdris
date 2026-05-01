@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/cards/ofrenta_de_sangre_dorada.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+card_name = "Ofrenda de Sangre Dorada"
+card_type = 1
+targeting_mode = 0
+energy_cost = 0
+description = "Gana 1 Energía. Pierde 10 de Cordura. Exhaust."
+flavor_text = "Mi sangre es el precio de la victoria."
+tags = Array[String](["sacrificio", "exhaust"])
+art_texture = ExtResource("1_art")
+damage = 0
+bonus_damage_first_card = 0
+block = 0
+bonus_block_high_sanity = 0
+sanity_restore = 0
+sanity_loss = 10
+draw_count = 0
+energy_gain = 1
+is_aoe = false
+duration = 0
+upkeep_cost = 0
+block_per_sacred_card = 0
+sanity_regen_per_turn = 0

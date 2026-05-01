@@ -17,9 +17,17 @@ enum TargetingMode {
 	AREA_OR_NONE    # No requiere objetivo, se juega al soltarla en el campo
 }
 
+enum Rarity {
+	COMMON,
+	UNCOMMON,
+	RARE,
+	LEGENDARY
+}
+
 # --- Identificación y presentación ---
 @export var card_name: String = ""
 @export var card_type: CardType = CardType.ATTACK
+@export var rarity: Rarity = Rarity.COMMON
 @export var targeting_mode: TargetingMode = TargetingMode.SINGLE_ENEMY
 @export var energy_cost: int = 1
 @export var description: String = ""
@@ -31,6 +39,7 @@ enum TargetingMode {
 
 # Arte de la carta (placeholder por ahora — se asignará en el editor)
 @export var art_texture: Texture2D
+@export var video_path: String = "" # Ruta al video .ogv para cartas animadas
 
 # --- Daño (cartas de tipo ATTACK) ---
 @export var damage: int = 0
@@ -41,6 +50,8 @@ enum TargetingMode {
 @export var block: int = 0
 # Bloqueo extra que se aplica solo si la cordura de Clea es mayor a 75
 @export var bonus_block_high_sanity: int = 0
+# Bloqueo extra que se aplica solo si la cordura de Clea es menor a 50
+@export var bonus_block_low_sanity: int = 0
 
 # --- Efectos de cordura (cartas de tipo SANITY) ---
 @export var sanity_restore: int = 0
@@ -48,6 +59,9 @@ enum TargetingMode {
 
 # --- Robar cartas ---
 @export var draw_count: int = 0
+@export var energy_gain: int = 0
+@export var strength_gain: int = 0
+@export var vulnerable_apply: int = 0
 
 # --- Flags de efecto ---
 @export var is_aoe: bool = false
@@ -57,6 +71,9 @@ enum TargetingMode {
 @export var upkeep_cost: int = 0       # Energía que consume al inicio de cada turno
 # Bloqueo por carta sagrada en mano al inicio de turno (Doctrina Pálida)
 @export var block_per_sacred_card: int = 0
+@export var sanity_regen_per_turn: int = 0
+@export var strength_on_sanity_loss: int = 0
+@export var draw_per_turn: int = 0
 
 
 # --- Métodos de utilidad ---

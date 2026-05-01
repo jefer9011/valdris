@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/cards/tablida_del_olvido.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+card_name = "Murmullos del Trono"
+card_type = 2
+rarity = 2
+targeting_mode = 0
+energy_cost = 2
+description = "Roba 1 carta extra al inicio de cada turno. Pierde 3 de Cordura por turno. Dura 3 turnos."
+flavor_text = "El Rey habla, y tú no puedes evitar escuchar."
+tags = Array[String](["maldicion"])
+art_texture = ExtResource("1_art")
+damage = 0
+bonus_damage_first_card = 0
+block = 0
+bonus_block_high_sanity = 0
+bonus_block_low_sanity = 0
+sanity_restore = 0
+sanity_loss = 0
+draw_count = 0
+energy_gain = 0
+strength_gain = 0
+vulnerable_apply = 0
+is_aoe = false
+duration = 3
+upkeep_cost = 0
+block_per_sacred_card = 0
+sanity_regen_per_turn = -3
+strength_on_sanity_loss = 0
+draw_per_turn = 1
+video_path = ""

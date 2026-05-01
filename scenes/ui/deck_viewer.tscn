@@ -1,0 +1,169 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/deck_viewer.gd" id="1_script"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_grabber"]
+bg_color = Color(0.921569, 0.760784, 0.34902, 0.6)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_grabber_highlight"]
+bg_color = Color(0.921569, 0.760784, 0.34902, 0.9)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_scroll_bg"]
+content_margin_left = 4.0
+content_margin_right = 4.0
+bg_color = Color(0.1, 0.08, 0.06, 1)
+border_width_left = 1
+border_color = Color(0.921569, 0.760784, 0.34902, 0.2)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="Theme" id="Theme_deck_viewer"]
+VScrollBar/styles/grabber = SubResource("StyleBoxFlat_grabber")
+VScrollBar/styles/grabber_highlight = SubResource("StyleBoxFlat_grabber_highlight")
+VScrollBar/styles/grabber_pressed = SubResource("StyleBoxFlat_grabber_highlight")
+VScrollBar/styles/scroll = SubResource("StyleBoxFlat_scroll_bg")
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_scroll"]
+
+[sub_resource type="StyleBoxLine" id="StyleBoxLine_gold_v"]
+color = Color(0.921569, 0.760784, 0.34902, 0.3)
+vertical = true
+
+[node name="DeckViewer" type="CanvasLayer"]
+layer = 100
+script = ExtResource("1_script")
+
+[node name="Background" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0470588, 0.0392157, 0.0313726, 0.901961)
+
+[node name="MainLayout" type="MarginContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = SubResource("Theme_deck_viewer")
+theme_override_constants/margin_left = 60
+theme_override_constants/margin_top = 60
+theme_override_constants/margin_right = 60
+theme_override_constants/margin_bottom = 60
+
+[node name="HBox" type="HBoxContainer" parent="MainLayout"]
+layout_mode = 2
+theme_override_constants/separation = 40
+
+[node name="LeftVBox" type="VBoxContainer" parent="MainLayout/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 20
+
+[node name="Header" type="HBoxContainer" parent="MainLayout/HBox/LeftVBox"]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="MainLayout/HBox/LeftVBox/Header"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.921569, 0.760784, 0.34902, 1)
+theme_override_font_sizes/font_size = 32
+text = "MAZO"
+
+[node name="TabHeader" type="HBoxContainer" parent="MainLayout/HBox/LeftVBox/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="Mazo" type="Button" parent="MainLayout/HBox/LeftVBox/Header/TabHeader"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.921569, 0.760784, 0.34902, 1)
+theme_override_font_sizes/font_size = 24
+text = " MAZO "
+flat = true
+
+[node name="Descarte" type="Button" parent="MainLayout/HBox/LeftVBox/Header/TabHeader"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.921569, 0.760784, 0.34902, 1)
+theme_override_font_sizes/font_size = 24
+text = " DESCARTE "
+flat = true
+
+[node name="Agotadas" type="Button" parent="MainLayout/HBox/LeftVBox/Header/TabHeader"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.921569, 0.760784, 0.34902, 1)
+theme_override_font_sizes/font_size = 24
+text = " AGOTADAS "
+flat = true
+
+[node name="Spacer" type="Control" parent="MainLayout/HBox/LeftVBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CloseButton" type="Button" parent="MainLayout/HBox/LeftVBox/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text = " CERRAR "
+
+[node name="ScrollContainer" type="ScrollContainer" parent="MainLayout/HBox/LeftVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxEmpty_scroll")
+horizontal_scroll_mode = 0
+
+[node name="CardGrid" type="GridContainer" parent="MainLayout/HBox/LeftVBox/ScrollContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 6
+size_flags_vertical = 3
+theme_override_constants/h_separation = 40
+theme_override_constants/v_separation = 40
+columns = 5
+
+[node name="VSeparator" type="VSeparator" parent="MainLayout/HBox"]
+layout_mode = 2
+theme_override_constants/separation = 2
+theme_override_styles/separator = SubResource("StyleBoxLine_gold_v")
+
+[node name="RightVBox" type="VBoxContainer" parent="MainLayout/HBox"]
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+theme_override_constants/separation = 30
+
+[node name="InspectionCardContainer" type="CenterContainer" parent="MainLayout/HBox/RightVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 450)
+layout_mode = 2
+
+[node name="InspectionType" type="Label" parent="MainLayout/HBox/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.921569, 0.760784, 0.34902, 1)
+theme_override_font_sizes/font_size = 20
+text = "TIPO DE CARTA"
+horizontal_alignment = 1
+uppercase = true
+
+[node name="KeywordsScroll" type="ScrollContainer" parent="MainLayout/HBox/RightVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="KeywordContainer" type="VBoxContainer" parent="MainLayout/HBox/RightVBox/KeywordsScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10

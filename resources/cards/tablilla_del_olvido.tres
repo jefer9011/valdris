@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/cards/tablilla_del_olvido.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+card_name = "Tablilla del Olvido"
+card_type = 3
+targeting_mode = 0
+energy_cost = 1
+description = "Restaura 12 de Cordura. Gana 4 de Bloqueo."
+flavor_text = "Alisar la arcilla es borrar el dolor."
+tags = Array[String](["sagrado"])
+art_texture = ExtResource("1_art")
+damage = 0
+bonus_damage_first_card = 0
+block = 4
+bonus_block_high_sanity = 0
+sanity_restore = 12
+sanity_loss = 0
+draw_count = 0
+energy_gain = 0
+strength_gain = 0
+vulnerable_apply = 0
+is_aoe = false
+duration = 0
+upkeep_cost = 0
+block_per_sacred_card = 0
+sanity_regen_per_turn = 0
+video_path = ""

@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/cards/susurros_de_la_mascara.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+card_name = "Susurros de la Máscara"
+card_type = 3
+targeting_mode = 1
+energy_cost = 1
+description = "Haz 8 de daño. Pierde 3 de Cordura."
+flavor_text = "Escucha la voz del Rey, aunque te arranque la lengua."
+tags = Array[String]([])
+art_texture = ExtResource("1_art")
+damage = 8
+bonus_damage_first_card = 0
+block = 0
+bonus_block_high_sanity = 0
+sanity_restore = 0
+sanity_loss = 3
+draw_count = 0
+energy_gain = 0
+is_aoe = false
+duration = 0
+upkeep_cost = 0
+block_per_sacred_card = 0
+sanity_regen_per_turn = 0
