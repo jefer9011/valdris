@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://art/cards/doctrina_palida.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_script")
+card_name = "Evangelio del Rey"
+card_type = 2
+targeting_mode = 0
+energy_cost = 1
+description = "Al inicio de cada turno gana 5 de bloqueo por cada carta sagrada en mano. Pierde 3 de cordura por turno."
+flavor_text = "Ya no hay Clea. Solo queda el Heraldo del Rey."
+tags = Array[String]([])
+art_texture = ExtResource("2_art")
+duration = 6
+upkeep_cost = 0
+block_per_sacred_card = 5
+sanity_regen_per_turn = -3

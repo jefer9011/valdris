@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://art/cards/avanzar.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_script")
+card_name = "Carga de Rabia"
+card_type = 0
+targeting_mode = 1
+energy_cost = 0
+description = "Haz 8 de daño. Gana 1 de FUERZA este turno. Exhaust."
+flavor_text = "Ya no camino. Corro hacia el abismo."
+tags = Array[String](["exhaust"])
+art_texture = ExtResource("2_art")
+damage = 8
+strength_gain = 1

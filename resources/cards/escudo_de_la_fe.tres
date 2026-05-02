@@ -1,10 +1,13 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Texture2D" path="res://art/cards/escudo_de_la_fe.png" id="1_art"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_script"]
+[ext_resource type="Resource" path="res://resources/cards/velo_de_duda.tres" id="1_murmullos"]
+[ext_resource type="Resource" path="res://resources/cards/muro_de_negacion.tres" id="2_rabia"]
+[ext_resource type="Resource" path="res://resources/cards/paz_del_abismo.tres" id="3_locura"]
+[ext_resource type="Texture2D" path="res://art/cards/escudo_de_la_fe.png" id="4_art"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="5_script"]
 
 [resource]
-script = ExtResource("2_script")
+script = ExtResource("5_script")
 card_name = "Escudo de la Fe"
 card_type = 1
 targeting_mode = 0
@@ -12,6 +15,9 @@ energy_cost = 1
 description = "Gana 8 de bloqueo. Si cordura >75%, gana 4 adicionales."
 flavor_text = "No es el metal lo que nos protege, sino la ceguera..."
 tags = Array[String](["sagrado"])
-art_texture = ExtResource("1_art")
+art_texture = ExtResource("4_art")
+version_murmullos = ExtResource("1_murmullos")
+version_rabia = ExtResource("2_rabia")
+version_locura = ExtResource("3_locura")
 block = 8
 bonus_block_high_sanity = 4

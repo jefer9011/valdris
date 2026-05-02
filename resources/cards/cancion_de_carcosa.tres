@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://art/cards/plegaria_menor.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_script")
+card_name = "Canción de Carcosa"
+card_type = 3
+targeting_mode = 0
+energy_cost = 1
+description = "Restaura 18 de cordura. Roba 2 cartas. Pierde 4 de vida. Exhaust."
+flavor_text = "Cantad, pues la ciudad de los dos soles os llama."
+tags = Array[String](["exhaust"])
+art_texture = ExtResource("2_art")
+sanity_restore = 18
+draw_count = 2
+self_damage = 4

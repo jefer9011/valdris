@@ -1,0 +1,191 @@
+class_name MapGenerator
+extends RefCounted
+
+## Expert procedural generator for roguelike maps.
+## Implements "Convergent Paths" (Walker) algorithm with Bottom-to-Top orientation.
+
+const LEVELS = 15     # Vertical columns (now levels)
+const MAX_WIDTH = 5   # Horizontal nodes (rows)
+const X_SPACING = 320.0 # Aumentado para llenar más pantalla
+const Y_SPACING = 240.0
+const BOTTOM_MARGIN = 200.0
+const TOP_MARGIN = 200.0
+
+const ENEMY_POOL = [
+	"res://resources/enemies/el_cosechador.tres",
+	"res://resources/enemies/heraldo_menor.tres",
+	"res://resources/enemies/susurro_del_rey.tres"
+]
+
+## Main entry point for map generation.
+static func generate_map() -> MapData:
+	var map_data = MapData.new()
+	
+	# Temporal grid [level][x_pos]
+	var grid: Array = []
+	for l in range(LEVELS):
+		var level_array = []
+		level_array.resize(MAX_WIDTH)
+		level_array.fill(null)
+		grid.append(level_array)
+	
+	var num_paths = randi_range(3, 5)
+	var active_paths: Array[int] = []
+	
+	# 1. Initialize starting nodes (Level 0)
+	var start_rows = _get_distributed_rows(num_paths, MAX_WIDTH)
+	for row in start_rows:
+		active_paths.append(row)
+		var node = _create_node(MapNodeData.NodeType.COMBAT)
+		node.is_available = true 
+		grid[0][row] = node
+	
+	# 2. Advance paths level by level (Bottom up)
+	for level in range(0, LEVELS - 1):
+		var next_active_paths: Array[int] = []
+		next_active_paths.resize(num_paths)
+		
+		for path_idx in range(num_paths):
+			var current_row = active_paths[path_idx]
+			var next_row: int
+			
+			if level == LEVELS - 2:
+				# Converge all paths to the center for the Boss (Level 14)
+				next_row = MAX_WIDTH / 2
+			else:
+				var min_row = max(0, current_row - 1)
+				var max_row = min(MAX_WIDTH - 1, current_row + 1)
+				
+				if path_idx > 0:
+					min_row = max(min_row, next_active_paths[path_idx - 1])
+				
+				next_row = randi_range(min_row, max_row)
+			
+			next_active_paths[path_idx] = next_row
+			
+		# PREVENT BOTTLENECKS: Ensure we don't have a single node connecting all paths (unless Boss)
+		if level < LEVELS - 2 and num_paths > 1:
+			var unique_nodes = []
+			for r in next_active_paths:
+				if not r in unique_nodes:
+					unique_nodes.append(r)
+			
+			if unique_nodes.size() == 1:
+				# Force spread to avoid single path (bottleneck)
+				var b_row = unique_nodes[0]
+				if b_row > 0:
+					next_active_paths[0] = b_row - 1
+				if b_row < MAX_WIDTH - 1:
+					next_active_paths[num_paths - 1] = b_row + 1
+					
+		# Now that next_active_paths is finalized, instantiate nodes and connections
+		for path_idx in range(num_paths):
+			var current_row = active_paths[path_idx]
+			var next_row = next_active_paths[path_idx]
+			
+			var current_node = grid[level][current_row]
+			
+			if grid[level + 1][next_row] == null:
+				var type = _get_random_type(level + 1, current_node.type)
+				grid[level + 1][next_row] = _create_node(type)
+			
+			var target_node = grid[level + 1][next_row]
+			
+			if not current_node.has_meta("temp_conns"):
+				current_node.set_meta("temp_conns", [])
+			
+			var conns = current_node.get_meta("temp_conns")
+			if not target_node in conns:
+				conns.append(target_node)
+				
+		active_paths = next_active_paths
+
+	
+	# 3. Flatten and resolve indices
+	var flattened: Array[MapNodeData] = []
+	var total_height = (LEVELS - 1) * Y_SPACING + BOTTOM_MARGIN + TOP_MARGIN
+	var center_x = (MAX_WIDTH - 1) * X_SPACING * 0.5
+
+	for l in range(LEVELS):
+		# Count nodes in this level for horizontal centering
+		var level_nodes = []
+		for r in range(MAX_WIDTH):
+			if grid[l][r]: level_nodes.append(grid[l][r])
+		
+		var num_nodes_in_level = level_nodes.size()
+		
+		for r in range(MAX_WIDTH):
+			var node = grid[l][r]
+			if node:
+				# Vertical: X is width, Y is inverted level
+				var x_pos: float
+				if l == LEVELS - 1:
+					# Force Boss to be exactly at center
+					x_pos = 960 
+				else:
+					x_pos = r * X_SPACING + 960 - center_x # Centered around screen mid
+				
+				var y_pos = total_height - (l * Y_SPACING + BOTTOM_MARGIN)
+				
+				# Carcosa Noise (Chaos)
+				var jitter_x = randf_range(-60.0, 60.0)
+				var jitter_y = randf_range(-40.0, 40.0)
+				if l == 0 or l == LEVELS - 1 or l == LEVELS - 2:
+					jitter_x *= 0.1
+					jitter_y *= 0.1
+					
+				node.position = Vector2(x_pos + jitter_x, y_pos + jitter_y)
+				flattened.append(node)
+	
+	# Resolve connections
+	for node in flattened:
+		if node.has_meta("temp_conns"):
+			for target in node.get_meta("temp_conns"):
+				var idx = flattened.find(target)
+				if idx != -1:
+					node.connections.append(idx)
+			node.remove_meta("temp_conns")
+			
+	map_data.nodes = flattened
+	return map_data
+
+static func _create_node(type: MapNodeData.NodeType) -> MapNodeData:
+	var node = MapNodeData.new()
+	node.type = type
+	
+	# Asignar símbolo visual (Lenguaje de Carcosa / Iconos)
+	match type:
+		MapNodeData.NodeType.COMBAT: node.visual_symbol = "⚔"
+		MapNodeData.NodeType.EVENT:  node.visual_symbol = "兆"
+		MapNodeData.NodeType.REST:   node.visual_symbol = "⛺"
+		MapNodeData.NodeType.BOSS:   node.visual_symbol = "👑"
+		
+	if type == MapNodeData.NodeType.COMBAT or type == MapNodeData.NodeType.BOSS:
+		node.target_enemy = ENEMY_POOL.pick_random()
+	return node
+
+static func _get_random_type(level: int, parent_type: MapNodeData.NodeType = MapNodeData.NodeType.COMBAT) -> MapNodeData.NodeType:
+	if level == LEVELS - 1: return MapNodeData.NodeType.BOSS
+	if level == LEVELS - 2: return MapNodeData.NodeType.REST
+	
+	var roll = randf()
+	var selected_type: MapNodeData.NodeType
+	
+	if roll < 0.6: selected_type = MapNodeData.NodeType.COMBAT
+	elif roll < 0.85: selected_type = MapNodeData.NodeType.EVENT
+	else: selected_type = MapNodeData.NodeType.REST
+	
+	# Prevent two rest nodes in a row
+	if selected_type == MapNodeData.NodeType.REST and parent_type == MapNodeData.NodeType.REST:
+		return MapNodeData.NodeType.COMBAT
+		
+	return selected_type
+
+static func _get_distributed_rows(count: int, max_range: int) -> Array[int]:
+	var rows: Array[int] = []
+	if count <= 1:
+		rows.append(max_range / 2)
+		return rows
+	for i in range(count):
+		rows.append(int(round(float(i) * (max_range - 1) / (count - 1))))
+	return rows

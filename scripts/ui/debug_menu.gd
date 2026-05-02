@@ -1,0 +1,39 @@
+class_name DebugMenuUI
+extends CanvasLayer
+
+## Menú de desarrollador para pruebas rápidas.
+
+signal set_sanity_requested(value: int)
+signal add_energy_requested(amount: int)
+signal kill_enemy_requested
+signal force_transformations_requested
+
+@onready var panel: PanelContainer = %DebugPanel
+@onready var toggle_btn: Button = %ToggleDebugBtn
+
+func _ready() -> void:
+	panel.visible = false
+
+func _on_toggle_debug_btn_pressed() -> void:
+	panel.visible = !panel.visible
+
+func _on_sanity_100_pressed() -> void:
+	set_sanity_requested.emit(100)
+
+func _on_sanity_70_pressed() -> void:
+	set_sanity_requested.emit(70)
+
+func _on_sanity_45_pressed() -> void:
+	set_sanity_requested.emit(45)
+
+func _on_sanity_20_pressed() -> void:
+	set_sanity_requested.emit(20)
+
+func _on_add_energy_pressed() -> void:
+	add_energy_requested.emit(3)
+
+func _on_kill_enemy_pressed() -> void:
+	kill_enemy_requested.emit()
+
+func _on_force_transformations_pressed() -> void:
+	force_transformations_requested.emit()

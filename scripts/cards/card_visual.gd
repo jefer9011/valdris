@@ -8,10 +8,11 @@ signal tooltip_dismissed
 signal inspection_requested(card_node: CardVisual)
 signal targeting_started(card_node: CardVisual)
 signal targeting_ended(card_node: CardVisual)
+signal blocked_interaction_requested
 
 # En card_data.gd
 enum CardType { ATTACK, SKILL, POWER, SANITY }
-enum ViewMode { HAND, DETAIL, GRID, BACK }
+enum ViewMode { HAND, DETAIL, GRID, BACK, REWARD }
 
 # --- Paleta de Clea ---
 const CLEA_GOLD := Color(0.92, 0.76, 0.35, 1)    # #EBC259 - Oro más brillante y vibrante
@@ -52,10 +53,12 @@ const ART_COLORS: Dictionary = {
 }
 
 # --- Animación y Estado ---
+var base_card_data: CardData # Almacena la referencia original para transformaciones
 var target_pos: Vector2 = Vector2.ZERO
 var target_rot: float = 0.0
 var current_strength: int = 0
 var current_sanity: int = 100
+var current_threshold: int = 0
 var is_hovered: bool = false
 var is_leaving: bool = false # Flag para ignorar esta carta en la reorganización de la mano
 var is_locked: bool = true   # Bloquea interacciones durante animaciones críticas
@@ -71,6 +74,7 @@ var _tooltip_timer: SceneTreeTimer
 @onready var cost_label: Label           = $VisualRoot/ContentLayer/MainVBox/HeaderHBox/CostBadge/CostLabel
 @onready var type_label: Label           = $VisualRoot/ContentLayer/MainVBox/TypeBadge/TypeLabel
 @onready var art_texture_node: TextureRect = $VisualRoot/BackgroundLayer/ArtTexture
+@onready var art_madness_overlay: ColorRect = %ArtMadnessOverlay
 @onready var video_container: Control     = %VideoContainer
 @onready var video_player: VideoStreamPlayer = %VideoPlayer
 @onready var crosshair_deco: Label       = $VisualRoot/BackgroundLayer/CrosshairDeco
@@ -89,6 +93,21 @@ var _transforms_provisional: Array = [
 	{"name": "Santidad", "desc": "Al jugar una carta sagrada, recuperas 2 de Cordura."}
 ]
 
+var _twitch_timer: float = 0.0
+
+# Nuevo estado para la mecánica de bloqueo por locura
+var is_madness_blocked: bool = false:
+	set(value):
+		is_madness_blocked = value
+		if is_node_ready():
+			# Si está bloqueada por locura, aplicamos el tinte visual
+			if is_madness_blocked:
+				visual_root.self_modulate = Color(0.6, 0.4, 0.8) # Tinte púrpura de locura
+			else:
+				visual_root.self_modulate = Color.WHITE
+			_apply_view_mode()
+			_update_visuals()
+
 @export var view_mode: ViewMode = ViewMode.HAND:
 	set(value):
 		view_mode = value
@@ -98,9 +117,27 @@ var _transforms_provisional: Array = [
 # @export permite asignar el recurso desde el editor o desde otra escena (.tscn)
 @export var card_data: CardData:
 	set(value):
+		if not value:
+			card_data = null
+			return
+		
+		# Si la carta que estamos poniendo NO es una versión de la actual,
+		# entonces es una asignación nueva (ej: al crear la carta)
+		# y debemos actualizar la base.
+		if not card_data or (value != base_card_data and not _is_transformation_of_base(value)):
+			base_card_data = value
+		
 		card_data = value
+		
 		if is_node_ready():
 			_update_visuals()
+
+# Verifica si una carta es una de las versiones de transformación de la base
+func _is_transformation_of_base(other: CardData) -> bool:
+	if not base_card_data: return false
+	return other == base_card_data.version_murmullos or \
+		   other == base_card_data.version_rabia or \
+		   other == base_card_data.version_locura
 
 func _ready() -> void:
 	# Asegurar que el pivot esté en el centro para rotaciones y escalado
@@ -119,62 +156,130 @@ func _ready() -> void:
 	if transforms_area:
 		transforms_area.mouse_filter = Control.MOUSE_FILTER_PASS
 
+func _process(delta: float) -> void:
+	if view_mode == ViewMode.BACK and not is_madness_blocked: return
+	if is_locked: return
+	
+	# Prioridad absoluta al Hover
+	if is_hovered: return
+	
+	# Efectos de Locura (Solo Twitches)
+	if current_threshold >= 2:
+		_twitch_timer -= delta
+		
+		if _twitch_timer <= 0:
+			var intensity = 3.0 if current_threshold == 2 else 6.0
+			var chance = 0.05 if current_threshold == 2 else 0.15
+			
+			if randf() < chance:
+				var twitch_offset = Vector2(randf_range(-intensity, intensity), randf_range(-intensity, intensity))
+				visual_root.position += twitch_offset
+				get_tree().create_timer(0.04).timeout.connect(func():
+					if not is_hovered:
+						visual_root.position = visual_root.position.lerp(Vector2.ZERO, 0.3)
+				)
+			
+			_twitch_timer = randf_range(0.2, 1.2)
+
+func update_sanity_values(sanity: int, threshold_index: int) -> void:
+	current_sanity = sanity
+	current_threshold = threshold_index
+	
+	if base_card_data:
+		var new_data = base_card_data.get_version_for_sanity(threshold_index)
+		if new_data != card_data:
+			# Efecto visual de cambio (opcional, por ahora directo)
+			card_data = new_data
+			# Si la carta cambia, lanzamos una pequeña sacudida para avisar
+			shake()
+		else:
+			# Si no cambia de carta pero el umbral es nuevo, refrescamos visuales (para sombras/filtros)
+			_update_visuals()
+
 func _apply_view_mode() -> void:
-	content_layer.visible = true
-	if back_layer: back_layer.visible = false
+	# Por defecto, el contenido es visible y el dorso no
+	content_layer.visible = not is_madness_blocked
+	if back_layer: back_layer.visible = is_madness_blocked
+	
+	# Reset scale and position just in case
+	visual_root.scale = Vector2.ONE
+	visual_root.position = Vector2.ZERO
 
 	# Controlar audio del video según el modo
 	if video_player.is_playing():
 		video_player.volume_db = 0 if view_mode == ViewMode.DETAIL else -80
 
 	match view_mode:
-
 		ViewMode.HAND:
 			custom_minimum_size = Vector2(220, 308) * SCALE_FACTOR
 			size = custom_minimum_size
-			content_layer.add_theme_constant_override("margin_left", 14 * SCALE_FACTOR)
-			content_layer.add_theme_constant_override("margin_right", 14 * SCALE_FACTOR)
-			content_layer.add_theme_constant_override("margin_bottom", 12 * SCALE_FACTOR)
-			name_label.add_theme_font_size_override("font_size", 14 * SCALE_FACTOR)
+			name_label.add_theme_font_size_override("font_size", int(14 * SCALE_FACTOR))
 			transforms_vbox.visible = false
 			transforms_area.visible = true 
 			mouse_filter = Control.MOUSE_FILTER_STOP
+			# Ajustar dorso para mano
+			if back_layer and is_madness_blocked:
+				back_layer.get_node("RuneDeco").add_theme_font_size_override("font_size", 100 * SCALE_FACTOR)
+				back_layer.get_node("Title").add_theme_font_size_override("font_size", 14 * SCALE_FACTOR)
+
+		ViewMode.REWARD:
+			custom_minimum_size = Vector2(220, 308) * SCALE_FACTOR
+			size = custom_minimum_size
+			name_label.add_theme_font_size_override("font_size", int(14 * SCALE_FACTOR))
+			description_label.visible = true
+			flavor_label.visible = false 
+			transforms_vbox.visible = false
+			transforms_area.visible = false
+			mouse_filter = Control.MOUSE_FILTER_STOP
+
 		ViewMode.DETAIL:
 			custom_minimum_size = Vector2(400, 560) * SCALE_FACTOR
 			size = custom_minimum_size
-			content_layer.add_theme_constant_override("margin_left", 28 * SCALE_FACTOR)
-			content_layer.add_theme_constant_override("margin_right", 28 * SCALE_FACTOR)
-			content_layer.add_theme_constant_override("margin_bottom", 20 * SCALE_FACTOR)
-			name_label.add_theme_font_size_override("font_size", 24 * SCALE_FACTOR)
+			name_label.add_theme_font_size_override("font_size", int(24 * SCALE_FACTOR))
 			transforms_vbox.visible = true
 			transforms_area.visible = true
 			mouse_filter = Control.MOUSE_FILTER_IGNORE
+			# Ajustar dorso para detalle
+			if back_layer and is_madness_blocked:
+				back_layer.get_node("RuneDeco").add_theme_font_size_override("font_size", 200 * SCALE_FACTOR)
+				back_layer.get_node("Title").add_theme_font_size_override("font_size", 28 * SCALE_FACTOR)
+
 		ViewMode.GRID:
 			custom_minimum_size = Vector2(220, 308) * SCALE_FACTOR * 0.7
 			size = custom_minimum_size
-			content_layer.add_theme_constant_override("margin_left", 10 * SCALE_FACTOR * 0.7)
-			content_layer.add_theme_constant_override("margin_right", 10 * SCALE_FACTOR * 0.7)
-			content_layer.add_theme_constant_override("margin_bottom", 8 * SCALE_FACTOR * 0.7)
-			name_label.add_theme_font_size_override("font_size", 12 * SCALE_FACTOR * 0.7)
+			name_label.add_theme_font_size_override("font_size", int(12 * SCALE_FACTOR * 0.7))
 			description_label.visible = false
 			flavor_label.visible = false
 			transforms_vbox.visible = false
 			transforms_area.visible = false
 			mouse_filter = Control.MOUSE_FILTER_STOP
+
 		ViewMode.BACK:
+			# Modo forzado para Lore o mazo (Dorso gigante por defecto)
 			custom_minimum_size = Vector2(400, 560) * SCALE_FACTOR
 			size = custom_minimum_size
 			content_layer.visible = false
 			art_texture_node.visible = false
-			if back_layer: back_layer.visible = true
+			if back_layer:
+				back_layer.visible = true
+				back_layer.get_node("RuneDeco").add_theme_font_size_override("font_size", 200 * SCALE_FACTOR)
+				back_layer.get_node("Title").add_theme_font_size_override("font_size", 28 * SCALE_FACTOR)
 			mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	pivot_offset = size / 2
+	if visual_root: visual_root.pivot_offset = size / 2
+	if glow_node: glow_node.pivot_offset = size / 2
+	
+	# Asegurar que los márgenes se actualizan según el modo
+	var margin_val = 14 * SCALE_FACTOR
+	if view_mode == ViewMode.DETAIL: margin_val = 28 * SCALE_FACTOR
+	elif view_mode == ViewMode.GRID: margin_val = 10 * SCALE_FACTOR * 0.7
+	
+	content_layer.add_theme_constant_override("margin_left", int(margin_val))
+	content_layer.add_theme_constant_override("margin_right", int(margin_val))
+	content_layer.add_theme_constant_override("margin_bottom", int(margin_val * 0.85))
+	content_layer.add_theme_constant_override("margin_top", int(margin_val * 0.7))
 
-	if visual_root:
-		visual_root.pivot_offset = size / 2
-	if glow_node:
-		glow_node.pivot_offset = size / 2
 	_update_visuals()
 
 func _setup_hover_events() -> void:
@@ -194,8 +299,19 @@ func shake() -> void:
 	shake_tween.tween_property(visual_root, "position", original_pos, 0.04)
 
 func _gui_input(event: InputEvent) -> void:
-	if is_locked or view_mode != ViewMode.HAND: return
+	if is_locked: return
+	if view_mode != ViewMode.HAND and not is_madness_blocked: return
 	if not card_data: return
+	
+	if is_madness_blocked:
+		if event is InputEventMouseButton and event.pressed:
+			if event.button_index == MOUSE_BUTTON_LEFT:
+				shake()
+				blocked_interaction_requested.emit()
+			elif event.button_index == MOUSE_BUTTON_RIGHT:
+				inspection_requested.emit(self)
+				get_viewport().set_input_as_handled()
+		return
 	
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -349,86 +465,98 @@ func _animate_hover() -> void:
 func _update_visuals() -> void:
 	if not card_data: return
 
+	# Ratio de escalado interno relativo al modo de vista
+	var internal_scale = SCALE_FACTOR
+	if view_mode == ViewMode.DETAIL:
+		internal_scale = SCALE_FACTOR * 1.8 # Ajuste proporcional para la carta grande
+	elif view_mode == ViewMode.GRID:
+		internal_scale = SCALE_FACTOR * 0.7
+
 	# Colores base
 	var c_type = card_data.card_type
 	var type_color = TYPE_COLORS.get(c_type, CLEA_GOLD)
 
 	# Header y Textos base (Dorado brillante)
-	cost_label.text = str(card_data.energy_cost)
-	name_label.text = card_data.card_name
+	var corrupted_cost = _corrupt_text(str(card_data.energy_cost), current_threshold)
+	cost_label.text = corrupted_cost
+	
+	var corrupted_name = _corrupt_text(card_data.card_name, current_threshold)
+	name_label.text = corrupted_name
 	name_label.add_theme_color_override("font_color", CLEA_GOLD)
 	
 	# Escalar dinámicamente el badge de coste
-	cost_badge.custom_minimum_size = Vector2(24, 24) * SCALE_FACTOR
-	cost_label.add_theme_font_size_override("font_size", 13 * SCALE_FACTOR)
+	cost_badge.custom_minimum_size = Vector2(24, 24) * internal_scale
+	cost_label.add_theme_font_size_override("font_size", int(13 * internal_scale))
 
 	# 1. Borde DORADO UNIFORME para todas las cartas (Brillante)
 	var style: StyleBoxFlat = border_panel.get_theme_stylebox("panel").duplicate()
 	
 	if card_data.rarity == CardData.Rarity.LEGENDARY:
 		style.border_color = Color("#FFD700") # Oro Sol
-		style.border_width_left = 4 * SCALE_FACTOR
-		style.border_width_top = 4 * SCALE_FACTOR
-		style.border_width_right = 4 * SCALE_FACTOR
-		style.border_width_bottom = 4 * SCALE_FACTOR
-		# Añadir un brillo extra al marco vía sombra interna/externa si el estilo lo permite
+		style.border_width_left = 4 * internal_scale
+		style.border_width_top = 4 * internal_scale
+		style.border_width_right = 4 * internal_scale
+		style.border_width_bottom = 4 * internal_scale
 		style.shadow_color = Color("#FFD700", 0.4)
-		style.shadow_size = 12 * SCALE_FACTOR
+		style.shadow_size = 12 * internal_scale
 	else:
 		style.border_color = CLEA_GOLD
 		style.border_color.a = 0.9
-		style.border_width_left = 2 * SCALE_FACTOR
-		style.border_width_top = 2 * SCALE_FACTOR
-		style.border_width_right = 2 * SCALE_FACTOR
-		style.border_width_bottom = 2 * SCALE_FACTOR
+		style.border_width_left = 2 * internal_scale
+		style.border_width_top = 2 * internal_scale
+		style.border_width_right = 2 * internal_scale
+		style.border_width_bottom = 2 * internal_scale
 		style.shadow_size = 0
 
-	style.corner_radius_top_left = CARD_RADIUS
-	style.corner_radius_top_right = CARD_RADIUS
-	style.corner_radius_bottom_right = CARD_RADIUS
-	style.corner_radius_bottom_left = CARD_RADIUS
+	style.corner_radius_top_left = 12 * internal_scale
+	style.corner_radius_top_right = 12 * internal_scale
+	style.corner_radius_bottom_right = 12 * internal_scale
+	style.corner_radius_bottom_left = 12 * internal_scale
 	border_panel.add_theme_stylebox_override("panel", style)
 
 	# Fondo uniforme
 	var bg_style: StyleBoxFlat = visual_root.get_theme_stylebox("panel").duplicate()
-	bg_style.corner_radius_top_left = CARD_RADIUS
-	bg_style.corner_radius_top_right = CARD_RADIUS
-	bg_style.corner_radius_bottom_right = CARD_RADIUS
-	bg_style.corner_radius_bottom_left = CARD_RADIUS
+	bg_style.corner_radius_top_left = 12 * internal_scale
+	bg_style.corner_radius_top_right = 12 * internal_scale
+	bg_style.corner_radius_bottom_right = 12 * internal_scale
+	bg_style.corner_radius_bottom_left = 12 * internal_scale
 	visual_root.add_theme_stylebox_override("panel", bg_style)
 
 	# 2. Brillo basado en el personaje (Dorado unificado)
 	if glow_node:
 		var glow_style: StyleBoxFlat = glow_node.get_theme_stylebox("panel").duplicate()
-		glow_style.shadow_color = CLEA_GOLD
-		glow_style.shadow_color.a = 0.8 # Brillo más intenso
-		glow_style.shadow_size = 12 * SCALE_FACTOR
-		glow_style.corner_radius_top_left = CARD_RADIUS
-		glow_style.corner_radius_top_right = CARD_RADIUS
-		glow_style.corner_radius_bottom_right = CARD_RADIUS
-		glow_style.corner_radius_bottom_left = CARD_RADIUS
+		if current_threshold >= 3: glow_style.shadow_color = Color(0.8, 0.0, 0.0, 0.8) 
+		elif current_threshold >= 2: glow_style.shadow_color = Color(0.5, 0.0, 0.5, 0.7)
+		else:
+			glow_style.shadow_color = CLEA_GOLD
+			glow_style.shadow_color.a = 0.8
+			
+		glow_style.shadow_size = 12 * internal_scale
+		glow_style.corner_radius_top_left = 12 * internal_scale
+		glow_style.corner_radius_top_right = 12 * internal_scale
+		glow_style.corner_radius_bottom_right = 12 * internal_scale
+		glow_style.corner_radius_bottom_left = 12 * internal_scale
 		glow_node.add_theme_stylebox_override("panel", glow_style)
-		glow_node.modulate.a = 0.0
+		if not is_hovered: glow_node.modulate.a = 0.0
 
-	# 3. Badge de categoría: Color según tipo con borde dorado sutil
+	# 3. Badge de categoría
 	var badge_container = type_label.get_parent()
 	var badge_style: StyleBoxFlat = badge_container.get_theme_stylebox("panel").duplicate()
 	badge_style.bg_color = type_color
-	badge_style.border_width_left = 1 * SCALE_FACTOR
-	badge_style.border_width_right = 1 * SCALE_FACTOR
-	badge_style.border_width_top = 1 * SCALE_FACTOR
-	badge_style.border_width_bottom = 1 * SCALE_FACTOR
+	badge_style.border_width_left = 1 * internal_scale
+	badge_style.border_width_right = 1 * internal_scale
+	badge_style.border_width_top = 1 * internal_scale
+	badge_style.border_width_bottom = 1 * internal_scale
 	badge_style.border_color = CLEA_GOLD
 	badge_style.border_color.a = 0.5
 	badge_container.add_theme_stylebox_override("panel", badge_style)
 	
 	var badge_text: String = TYPE_NAMES.get(c_type, "CARTA")
-	if card_data.has_tag("sagrado"):
-		badge_text += " · SAGRADO"
+	if card_data.has_tag("sagrado"): badge_text += " · SAGRADO"
 	badge_text += " · CLEA" 
 	type_label.text = badge_text
 	type_label.add_theme_color_override("font_color", Color.WHITE)
-	type_label.add_theme_font_size_override("font_size", 8 * SCALE_FACTOR)
+	type_label.add_theme_font_size_override("font_size", int(8 * internal_scale))
 
 	# Arte y Glifo
 	if not card_data.video_path.is_empty():
@@ -448,53 +576,41 @@ func _update_visuals() -> void:
 		art_texture_node.visible = true
 		video_container.visible = false
 		crosshair_deco.text = "⚔" if c_type == CardData.CardType.ATTACK else "┼"
-		crosshair_deco.add_theme_font_size_override("font_size", 120 * SCALE_FACTOR)
+		crosshair_deco.add_theme_font_size_override("font_size", int(120 * internal_scale))
 		crosshair_deco.visible = true
 
-	# 4. Descripción: ALTA LEGIBILIDAD (Blanco crema/hueso)
+	# 4. Descripción
 	var effective_damage = card_data.damage
-	if effective_damage > 0:
-		effective_damage += current_strength
-
+	if effective_damage > 0: effective_damage += current_strength
 	var effective_block = card_data.block
-	if current_sanity > 75:
-		effective_block += card_data.bonus_block_high_sanity
-	elif current_sanity < 50:
-		effective_block += card_data.bonus_block_low_sanity
+	if current_sanity > 75: effective_block += card_data.bonus_block_high_sanity
+	elif current_sanity < 50: effective_block += card_data.bonus_block_low_sanity
 
 	var display_desc = card_data.description
-
-	# Aplicar resaltado si los valores han cambiado
 	var damage_str = str(effective_damage)
-	if effective_damage != card_data.damage:
-		damage_str = "[b][color=#FF6666]" + damage_str + "[/color][/b]"
-
 	var block_str = str(effective_block)
-	if effective_block != card_data.block:
+	
+	if current_threshold >= 2:
+		damage_str = _corrupt_text(damage_str, current_threshold)
+		block_str = _corrupt_text(block_str, current_threshold)
+
+	if effective_damage != card_data.damage or current_threshold >= 2:
+		damage_str = "[b][color=#FF6666]" + damage_str + "[/color][/b]"
+	if effective_block != card_data.block or current_threshold >= 2:
 		block_str = "[b][color=#66AAFF]" + block_str + "[/color][/b]"
 
-	if card_data.damage > 0:
-		display_desc = display_desc.replace(str(card_data.damage), damage_str)
-	if card_data.block > 0:
-		display_desc = display_desc.replace(str(card_data.block), block_str)
+	if card_data.damage > 0: display_desc = display_desc.replace(str(card_data.damage), damage_str)
+	if card_data.block > 0: display_desc = display_desc.replace(str(card_data.block), block_str)
 
 	description_label.text = "[center]" + display_desc + "[/center]"
 	description_label.add_theme_color_override("default_color", Color("#E8E8E0")) 
 
-	# Ajustar tamaños según el modo de vista
-	var desc_size = 13 # HAND
-	var f_size_val = 11 # HAND
+	var desc_size = 13 if view_mode != ViewMode.DETAIL else 11
+	var f_size_val = 11 if view_mode != ViewMode.DETAIL else 9
+	if view_mode == ViewMode.GRID: desc_size = 8
 	
-	if view_mode == ViewMode.DETAIL:
-		desc_size = 22
-		f_size_val = 14
-	elif view_mode == ViewMode.GRID:
-		desc_size = 8 # Oculto
-		f_size_val = 10 # Pequeño para los tabs
+	description_label.add_theme_font_size_override("normal_font_size", int(desc_size * internal_scale))
 	
-	description_label.add_theme_font_size_override("normal_font_size", desc_size * SCALE_FACTOR)
-	
-	# Control de visibilidad según el modo solicitado
 	if view_mode == ViewMode.GRID:
 		description_label.visible = false
 		flavor_label.visible = not card_data.flavor_text.is_empty()
@@ -502,19 +618,46 @@ func _update_visuals() -> void:
 		description_label.visible = true
 		flavor_label.visible = not card_data.flavor_text.is_empty()
 	
-	# Actualizar texto del flavor si es visible
 	if flavor_label.visible:
-		var f_size_str = str(int(f_size_val * SCALE_FACTOR))
-		flavor_label.text = "[center][font_size=" + f_size_str + "][color=#D4AF37][i]" + card_data.flavor_text + "[/i][/color][/font_size][/center]"
-
+		var f_size_str = str(int(f_size_val * internal_scale))
+		var corrupted_flavor = _corrupt_text(card_data.flavor_text, current_threshold)
+		flavor_label.text = "[center][font_size=" + f_size_str + "][color=#D4AF37][i]" + corrupted_flavor + "[/i][/color][/font_size][/center]"
 
 	var rarity_text = RARITY_NAMES.get(card_data.rarity, "COMÚN")
 	footer_label.text = rarity_text + " · CLEA"
-	if card_data.rarity == CardData.Rarity.LEGENDARY:
-		footer_label.add_theme_color_override("font_color", Color("#FFD700")) # Oro Sol
-	else:
-		footer_label.add_theme_color_override("font_color", CLEA_GOLD.lerp(Color.BLACK, 0.3))
-	footer_label.add_theme_font_size_override("font_size", 7 * SCALE_FACTOR)
+	footer_label.add_theme_font_size_override("font_size", int(7 * internal_scale))
+
+func _corrupt_text(text: String, threshold: int) -> String:
+	if threshold < 2: return text
+	
+	var runes = ["ᚠ", "ᚢ", "ᚦ", "ᚨ", "ᚱ", "ᚲ", "ᚷ", "ᚹ", "ᚺ", "ᚾ", "ᛁ", "ᛃ", "ᛇ", "ᛈ", "ᛉ", "ᛊ", "ᛏ", "ᛒ", "ᛖ", "ᛗ", "ᛚ", "ᛜ", "ᛞ", "ᛟ"]
+	var kanjis = ["死", "狂", "闇", "王", "夢", "兆", "無", "虚"]
+	var result = ""
+	
+	var chance = 0.25 if threshold == 2 else 0.85
+	var is_locura = threshold == 3
+	
+	for i in range(text.length()):
+		var char = text[i]
+		if char == " ":
+			result += " "
+			continue
+			
+		if randf() < chance:
+			var replacement = ""
+			if randf() < 0.1: # 10% de probabilidad de Kanji místico
+				replacement = kanjis.pick_random()
+			else:
+				replacement = runes.pick_random()
+			
+			if is_locura:
+				result += "[color=#FFD700]%s[/color]" % replacement
+			else:
+				result += replacement
+		else:
+			result += char
+	
+	return result
 
 func _setup_video_art(path: String) -> void:
 	if video_player.stream and video_player.stream.resource_path == path:

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_carddata"]
+[ext_resource type="Texture2D" path="res://art/cards/golpe_consagrado.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_carddata")
+card_name = "Golpe Fracturado"
+card_type = 0
+targeting_mode = 1
+energy_cost = 1
+description = "Haz 8 de daño. La fe empieza a agrietarse."
+flavor_text = "La hoja empieza a pesar. La fe empieza a agrietarse."
+tags = Array[String]([])
+art_texture = ExtResource("2_art")
+damage = 8
+bonus_damage_first_card = 0
+block = 0
+bonus_block_high_sanity = 0
+sanity_restore = 0
+draw_count = 0
+duration = 0
+upkeep_cost = 0
+block_per_sacred_card = 0

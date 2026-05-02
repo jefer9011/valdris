@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://art/cards/plegaria_menor.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_script")
+card_name = "Letanía de Cassilda"
+card_type = 3
+targeting_mode = 0
+energy_cost = 1
+description = "Restaura 12 de cordura. Roba 1 carta. Exhaust."
+flavor_text = "¿Habéis visto el Signo Amarillo?"
+tags = Array[String](["sagrado", "exhaust"])
+art_texture = ExtResource("2_art")
+sanity_restore = 12
+draw_count = 1

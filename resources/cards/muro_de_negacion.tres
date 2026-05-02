@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://art/cards/escudo_de_la_fe.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_script")
+card_name = "Muro de Negación"
+card_type = 1
+targeting_mode = 0
+energy_cost = 1
+description = "Gana 12 de bloqueo. Si la cordura es baja (<50%), gana 6 adicionales."
+flavor_text = "Si no lo miro, no puede herirme."
+tags = Array[String]([])
+art_texture = ExtResource("2_art")
+block = 12
+bonus_block_high_sanity = 0
+bonus_block_low_sanity = 6

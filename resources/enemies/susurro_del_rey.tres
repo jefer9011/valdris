@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Texture2D" path="res://icon.svg" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+enemy_name = "Susurro del Rey"
+max_health = 60
+art_texture = ExtResource("1_art")
+intentions = [
+	{
+		"name": "Mirada Amarilla",
+		"type": "SANITY_ATTACK",
+		"value": 12,
+		"description": "Reduce 12 de Cordura.",
+		"murmur": "...solo un vistazo al Signo..."
+	},
+	{
+		"name": "Escalofrío",
+		"type": "DEBUFF_WEAK",
+		"value": 2,
+		"description": "Aplica 2 de DÉBIL.",
+		"murmur": "...tus brazos pesan..."
+	},
+	{
+		"name": "Verdad Insufrida",
+		"type": "SANITY_ATTACK",
+		"value": 18,
+		"description": "Reduce 18 de Cordura.",
+		"murmur": "...la máscara caerá..."
+	},
+	{
+		"name": "Vórtice de Locura",
+		"type": "BUFF",
+		"value": 4,
+		"description": "Gana 4 de Fuerza.",
+		"murmur": "...el Rey se acerca..."
+	}
+]

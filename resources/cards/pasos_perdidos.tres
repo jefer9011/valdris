@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://art/cards/avanzar.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_script")
+card_name = "Pasos Perdidos"
+card_type = 0
+targeting_mode = 1
+energy_cost = 0
+description = "Haz 5 de daño. Roba 1 carta. Exhaust."
+flavor_text = "El camino se bifurca en mil sombras."
+tags = Array[String](["exhaust"])
+art_texture = ExtResource("2_art")
+damage = 5
+draw_count = 1

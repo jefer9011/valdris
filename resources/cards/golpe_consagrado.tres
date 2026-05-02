@@ -1,7 +1,10 @@
 [gd_resource type="Resource" script_class="CardData" format=3 uid="uid://blofpksx2n72t"]
 
 [ext_resource type="Script" uid="uid://1qr7ate4qxtp" path="res://scripts/data/card_data.gd" id="1_carddata"]
-[ext_resource type="Texture2D" path="res://art/cards/golpe_consagrado.png" id="2_art"]
+[ext_resource type="Resource" path="res://resources/cards/golpe_fracturado.tres" id="2_murmullos"]
+[ext_resource type="Resource" path="res://resources/cards/golpe_ciego.tres" id="3_rabia"]
+[ext_resource type="Resource" path="res://resources/cards/golpe_abismal.tres" id="4_locura"]
+[ext_resource type="Texture2D" path="res://art/cards/golpe_consagrado.png" id="5_art"]
 
 [resource]
 script = ExtResource("1_carddata")
@@ -12,7 +15,10 @@ energy_cost = 1
 description = "Haz 6 de daño. Si es la primera carta jugada este turno, haz 10."
 flavor_text = "El primer golpe es fe. El segundo es duda..."
 tags = Array[String](["sagrado"])
-art_texture = ExtResource("2_art")
+art_texture = ExtResource("5_art")
+version_murmullos = ExtResource("2_murmullos")
+version_rabia = ExtResource("3_rabia")
+version_locura = ExtResource("4_locura")
 damage = 6
 bonus_damage_first_card = 4
 block = 0

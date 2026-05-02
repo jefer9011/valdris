@@ -15,6 +15,7 @@ signal closed
 @onready var close_button: Button = %CloseButton
 @onready var title_label: Label = %TitleLabel
 @onready var tab_container: HBoxContainer = %TabHeader
+@onready var search_input: LineEdit = %SearchInput
 
 var current_mode: String = "info"
 var inspection_card: CardVisual
@@ -26,6 +27,9 @@ var piles: Dictionary = {
 	"AGOTADAS": []
 }
 var current_tab: String = "MAZO"
+var current_sanity: int = 100
+var current_threshold: int = 0
+var current_strength: int = 0
 
 const CLEA_GOLD := Color(0.92, 0.76, 0.35, 1)
 
@@ -35,6 +39,7 @@ func _ready() -> void:
 	main_layout.modulate.a = 0
 	
 	close_button.pressed.connect(close)
+	search_input.text_changed.connect(_on_search_changed)
 	
 	# Conectar botones de pestañas
 	for btn in tab_container.get_children():
@@ -51,12 +56,16 @@ func _input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
 		close()
 
-func open_all_piles(draw: Array[CardData], discard: Array[CardData], exhaust: Array[CardData], mode: String = "info") -> void:
+func open_all_piles(draw: Array[CardData], discard: Array[CardData], exhaust: Array[CardData], sanity: int, threshold: int, strength: int, mode: String = "info") -> void:
 	current_mode = mode
 	piles["MAZO"] = draw
 	piles["DESCARTE"] = discard
 	piles["AGOTADAS"] = exhaust
+	current_sanity = sanity
+	current_threshold = threshold
+	current_strength = strength
 	
+	search_input.text = ""
 	_update_tab_labels()
 	_on_tab_pressed("MAZO") # Abrir por defecto en el mazo
 	
@@ -71,6 +80,8 @@ func open_all_piles(draw: Array[CardData], discard: Array[CardData], exhaust: Ar
 func _show_initial_lore() -> void:
 	inspection_card.visible = true
 	inspection_card.view_mode = CardVisual.ViewMode.BACK
+	inspection_card.current_strength = current_strength
+	inspection_card.update_sanity_values(current_sanity, current_threshold)
 	inspection_type.text = "LORE"
 	inspection_type.add_theme_color_override("font_color", CLEA_GOLD)
 	
@@ -104,17 +115,51 @@ func _add_empty_lore_message() -> void:
 	lore_label.add_theme_font_size_override("normal_font_size", 14)
 	keyword_container.add_child(lore_label)
 
-func open(cards: Array[CardData], title: String = "MAZO", mode: String = "info") -> void:
+func open(cards: Array[CardData], sanity: int, threshold: int, strength: int, title: String = "MAZO", mode: String = "info") -> void:
 	# Método de compatibilidad para una sola pila
-	open_all_piles(cards, [], [], mode)
+	open_all_piles(cards, [], [], sanity, threshold, strength, mode)
 	title_label.text = title
 
 func _on_tab_pressed(tab_name: String) -> void:
 	current_tab = tab_name
+	search_input.text = ""
 	_update_tab_visuals()
-	_clear_grid()
-	_populate_grid(piles[tab_name])
+	_update_grid()
 	_show_initial_lore()
+
+func _on_search_changed(_new_text: String) -> void:
+	_update_grid()
+
+func _update_grid() -> void:
+	_clear_grid()
+	var cards_to_show = piles[current_tab]
+	var filter = search_input.text.to_lower()
+	
+	if not filter.is_empty():
+		cards_to_show = cards_to_show.filter(func(card):
+			var name_match = card.card_name.to_lower().contains(filter)
+			var desc_match = card.description.to_lower().contains(filter)
+			var flavor_match = card.flavor_text.to_lower().contains(filter)
+			
+			# Mapeo de tipos para búsqueda por texto
+			var type_str = ""
+			match card.card_type:
+				CardData.CardType.ATTACK: type_str = "ataque"
+				CardData.CardType.SKILL: type_str = "habilidad"
+				CardData.CardType.POWER: type_str = "poder"
+				CardData.CardType.SANITY: type_str = "cordura"
+			
+			var type_match = type_str.contains(filter)
+			var tags_match = false
+			for tag in card.tags:
+				if tag.to_lower().contains(filter):
+					tags_match = true
+					break
+					
+			return name_match or desc_match or flavor_match or type_match or tags_match
+		)
+	
+	_populate_grid(cards_to_show)
 
 func _update_tab_visuals() -> void:
 	for btn in tab_container.get_children():
@@ -152,6 +197,8 @@ func _populate_grid(cards: Array[CardData]) -> void:
 		grid_container.add_child(card_node)
 		card_node.card_data = card_data
 		card_node.view_mode = CardVisual.ViewMode.GRID
+		card_node.current_strength = current_strength
+		card_node.update_sanity_values(current_sanity, current_threshold)
 		
 		# Conectar señales de hover
 		card_node.mouse_entered.connect(_on_card_hovered.bind(card_node))
@@ -167,6 +214,8 @@ func _on_card_hovered(card_node: CardVisual) -> void:
 	inspection_card.visible = true
 	inspection_card.view_mode = CardVisual.ViewMode.DETAIL
 	inspection_card.card_data = card_node.card_data
+	inspection_card.current_strength = current_strength
+	inspection_card.update_sanity_values(current_sanity, current_threshold)
 	
 	# Mostrar el tipo de carta de forma explícita y con color
 	var card_type_text = ""

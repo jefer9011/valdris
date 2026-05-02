@@ -53,9 +53,10 @@ enum Rarity {
 # Bloqueo extra que se aplica solo si la cordura de Clea es menor a 50
 @export var bonus_block_low_sanity: int = 0
 
-# --- Efectos de cordura (cartas de tipo SANITY) ---
+# --- Efectos de cordura y vida ---
 @export var sanity_restore: int = 0
 @export var sanity_loss: int = 0
+@export var self_damage: int = 0
 
 # --- Robar cartas ---
 @export var draw_count: int = 0
@@ -76,7 +77,26 @@ enum Rarity {
 @export var draw_per_turn: int = 0
 
 
+# --- Versiones por Cordura (Transformaciones) ---
+@export_group("Transformaciones")
+@export var version_murmullos: CardData
+@export var version_rabia: CardData
+@export var version_locura: CardData
+
+
 # --- Métodos de utilidad ---
+
+# Devuelve la versión adecuada de la carta según el umbral de cordura
+func get_version_for_sanity(threshold_index: int) -> CardData:
+	match threshold_index:
+		1: # MURMULLOS (50-74%)
+			return version_murmullos if version_murmullos else self
+		2: # RABIA (25-49%)
+			return version_rabia if version_rabia else (version_murmullos if version_murmullos else self)
+		3: # LOCURA (0-24%)
+			return version_locura if version_locura else (version_rabia if version_rabia else (version_murmullos if version_murmullos else self))
+		_: # DORADO (75-100%)
+			return self
 
 # Devuelve true si la carta tiene el tag indicado
 func has_tag(tag: String) -> bool:

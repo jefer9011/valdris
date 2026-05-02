@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/combat/hand_manager.gd" id="5_hand"]
 [ext_resource type="PackedScene" uid="uid://b1v2x3y4z5w6" path="res://scenes/ui/player_visual.tscn" id="6_player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/deck_viewer.tscn" id="7_deck_viewer"]
+[ext_resource type="PackedScene" uid="uid://dg8n6q8n6q8n6" path="res://scenes/ui/combat_results_ui.tscn" id="8_results"]
+[ext_resource type="PackedScene" uid="uid://df7n8q8n6q8n7" path="res://scenes/ui/debug_menu.tscn" id="9_debug"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_end_turn_normal"]
 bg_color = Color(0.588, 0.439, 0.173, 1)
@@ -74,6 +76,30 @@ corner_radius_bottom_left = 40
 shadow_color = Color(0, 0, 0, 0.5)
 shadow_size = 4
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_energy"]
+bg_color = Color(0.101961, 0.0784314, 0.0313726, 0.8)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.921569, 0.760784, 0.34902, 1)
+corner_radius_top_left = 50
+corner_radius_top_right = 50
+corner_radius_bottom_right = 50
+corner_radius_bottom_left = 50
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pile"]
+bg_color = Color(0.1, 0.08, 0.06, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.92, 0.76, 0.35, 0.4)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [node name="CombatPrototype" type="Node2D"]
 script = ExtResource("1_script")
 
@@ -100,35 +126,27 @@ offset_top = 400.0
 offset_right = 470.0
 offset_bottom = 550.0
 
-[node name="PlayerUI" type="Control" parent="."]
+[node name="DistortedUILayer" type="CanvasLayer" parent="."]
+layer = 5
+
+[node name="DistortedUI" type="Control" parent="DistortedUILayer"]
 layout_mode = 3
-anchors_preset = 0
-offset_right = 1920.0
-offset_bottom = 1080.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 
-[node name="Hand" type="Control" parent="PlayerUI"]
-layout_mode = 1
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_top = -100.0
-offset_bottom = -100.0
-grow_horizontal = 2
-grow_vertical = 0
-script = ExtResource("5_hand")
-vertical_offset = -285.0
-
-[node name="EnergyContainer" type="Panel" parent="PlayerUI"]
+[node name="EnergyContainer" type="Panel" parent="DistortedUILayer/DistortedUI"]
 layout_mode = 0
 offset_left = 100.0
 offset_top = 850.0
 offset_right = 350.0
 offset_bottom = 930.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_energy")
 
-[node name="EnergyLabel" type="Label" parent="PlayerUI/EnergyContainer"]
+[node name="EnergyLabel" type="Label" parent="DistortedUILayer/DistortedUI/EnergyContainer"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -140,56 +158,7 @@ text = "Energía: 3 / 3"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="PlayerStats" type="Panel" parent="PlayerUI"]
-layout_mode = 0
-offset_left = 100.0
-offset_top = 700.0
-offset_right = 400.0
-offset_bottom = 830.0
-
-[node name="HealthLabel" type="Label" parent="PlayerUI/PlayerStats"]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_bottom = 40.0
-grow_horizontal = 2
-theme_override_font_sizes/font_size = 20
-text = "Clea: 50 / 50"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="BlockLabel" type="Label" parent="PlayerUI/PlayerStats"]
-layout_mode = 1
-anchors_preset = 14
-anchor_top = 0.5
-anchor_right = 1.0
-anchor_bottom = 0.5
-offset_top = -20.0
-offset_bottom = 20.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_colors/font_color = Color(0.25, 0.5, 0.88, 1)
-theme_override_font_sizes/font_size = 18
-text = "Bloqueo: 0"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="SanityLabel" type="Label" parent="PlayerUI/PlayerStats"]
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = -40.0
-grow_horizontal = 2
-grow_vertical = 0
-theme_override_colors/font_color = Color(0.85, 0.8, 0.3, 1)
-theme_override_font_sizes/font_size = 18
-text = "Cordura: 100% (Dorado)"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="EndTurnButton" type="Button" parent="PlayerUI"]
+[node name="EndTurnButton" type="Button" parent="DistortedUILayer/DistortedUI"]
 layout_mode = 1
 anchors_preset = 6
 anchor_left = 1.0
@@ -213,14 +182,15 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_end_turn_pressed")
 theme_override_styles/disabled = SubResource("StyleBoxFlat_end_turn_disabled")
 text = "TERMINAR TURNO"
 
-[node name="DrawPileContainer" type="Panel" parent="PlayerUI"]
+[node name="DrawPileContainer" type="Panel" parent="DistortedUILayer/DistortedUI"]
 layout_mode = 0
 offset_left = 100.0
 offset_top = 950.0
 offset_right = 350.0
 offset_bottom = 1030.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_pile")
 
-[node name="DrawCountLabel" type="Label" parent="PlayerUI/DrawPileContainer"]
+[node name="DrawCountLabel" type="Label" parent="DistortedUILayer/DistortedUI/DrawPileContainer"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -232,14 +202,15 @@ text = "Mazo: 0"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="DiscardPileContainer" type="Panel" parent="PlayerUI"]
+[node name="DiscardPileContainer" type="Panel" parent="DistortedUILayer/DistortedUI"]
 layout_mode = 0
 offset_left = 1570.0
 offset_top = 950.0
 offset_right = 1820.0
 offset_bottom = 1030.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_pile")
 
-[node name="DiscardCountLabel" type="Label" parent="PlayerUI/DiscardPileContainer"]
+[node name="DiscardCountLabel" type="Label" parent="DistortedUILayer/DistortedUI/DiscardPileContainer"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -251,7 +222,7 @@ text = "Descarte: 0"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="StatusLabel" type="Label" parent="PlayerUI"]
+[node name="StatusLabel" type="Label" parent="DistortedUILayer/DistortedUI"]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -267,7 +238,91 @@ text = "TU TURNO"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="TooltipLayer" type="Control" parent="PlayerUI"]
+[node name="DeckViewerButton" type="Button" parent="DistortedUILayer/DistortedUI"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -180.0
+offset_top = 40.0
+offset_right = -60.0
+offset_bottom = 120.0
+grow_horizontal = 0
+theme_override_colors/font_color = Color(0.921569, 0.760784, 0.34902, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_circular_gold")
+theme_override_styles/hover = SubResource("StyleBoxFlat_circular_gold")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_circular_gold")
+text = "MAZO"
+
+[node name="ToggleLogBtn" type="Button" parent="DistortedUILayer/DistortedUI"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -310.0
+offset_top = 40.0
+offset_right = -190.0
+offset_bottom = 120.0
+grow_horizontal = 0
+theme_override_colors/font_color = Color(0.921569, 0.760784, 0.34902, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_circular_gold")
+theme_override_styles/hover = SubResource("StyleBoxFlat_circular_gold")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_circular_gold")
+text = "LOG"
+
+[node name="PostProcessLayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="SanityEffectRect" type="ColorRect" parent="PostProcessLayer"]
+unique_name_in_owner = true
+mouse_filter = 2
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MurmurContainer" type="Control" parent="PostProcessLayer"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="UILayer" type="CanvasLayer" parent="."]
+layer = 20
+
+[node name="PlayerUI" type="Control" parent="UILayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Hand" type="Control" parent="UILayer/PlayerUI"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_top = -100.0
+offset_bottom = -100.0
+grow_horizontal = 2
+grow_vertical = 0
+script = ExtResource("5_hand")
+vertical_offset = -285.0
+
+[node name="TooltipLayer" type="Control" parent="UILayer/PlayerUI"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -276,9 +331,12 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="DetailOverlay" type="ColorRect" parent="PlayerUI"]
+[node name="DetailLayer" type="CanvasLayer" parent="."]
+layer = 120
+
+[node name="DetailOverlay" type="ColorRect" parent="DetailLayer"]
+unique_name_in_owner = true
 visible = false
-layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -286,7 +344,7 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0.784314)
 
-[node name="CenterContainer" type="CenterContainer" parent="PlayerUI/DetailOverlay"]
+[node name="CenterContainer" type="CenterContainer" parent="DetailLayer/DetailOverlay"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -295,7 +353,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="PrevButton" type="Button" parent="PlayerUI/DetailOverlay"]
+[node name="PrevButton" type="Button" parent="DetailLayer/DetailOverlay"]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -315,7 +373,7 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_circular_gold")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_circular_gold")
 text = "<"
 
-[node name="NextButton" type="Button" parent="PlayerUI/DetailOverlay"]
+[node name="NextButton" type="Button" parent="DetailLayer/DetailOverlay"]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -335,7 +393,7 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_circular_gold")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_circular_gold")
 text = ">"
 
-[node name="CloseLabel" type="Label" parent="PlayerUI/DetailOverlay"]
+[node name="CloseLabel" type="Label" parent="DetailLayer/DetailOverlay"]
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
@@ -353,25 +411,71 @@ theme_override_font_sizes/font_size = 24
 text = "Haz clic en cualquier lugar para cerrar"
 horizontal_alignment = 1
 
-[node name="DeckViewerButton" type="Button" parent="PlayerUI"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -180.0
-offset_top = 40.0
-offset_right = -60.0
-offset_bottom = 120.0
-grow_horizontal = 0
-theme_override_colors/font_color = Color(0.921569, 0.760784, 0.34902, 1)
-theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("StyleBoxFlat_circular_gold")
-theme_override_styles/hover = SubResource("StyleBoxFlat_circular_gold")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_circular_gold")
-text = "MAZO"
-
 [node name="DeckViewer" parent="." instance=ExtResource("7_deck_viewer")]
 unique_name_in_owner = true
 visible = false
 
+[node name="ResultsLayer" type="CanvasLayer" parent="."]
+layer = 110
+
+[node name="CombatResultsUI" parent="ResultsLayer" instance=ExtResource("8_results")]
+unique_name_in_owner = true
+visible = false
+
+[node name="DebugMenu" parent="." instance=ExtResource("9_debug")]
+
+[node name="LogLayer" type="CanvasLayer" parent="."]
+layer = 5
+
+[node name="LogPanel" type="Panel" parent="LogLayer"]
+unique_name_in_owner = true
+visible = false
+offset_left = 20.0
+offset_top = 100.0
+offset_right = 370.0
+offset_bottom = 350.0
+mouse_filter = 2
+
+[node name="VBox" type="VBoxContainer" parent="LogLayer/LogPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 5.0
+offset_top = 5.0
+offset_right = -5.0
+offset_bottom = -5.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Header" type="HBoxContainer" parent="LogLayer/LogPanel/VBox"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="LogLayer/LogPanel/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.921569, 0.760784, 0.34902, 1)
+theme_override_font_sizes/font_size = 14
+text = " REGISTRO DE COMBATE"
+
+[node name="ClearLogBtn" type="Button" parent="LogLayer/LogPanel/VBox/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = " LIMPIAR "
+
+[node name="CombatLogScroll" type="ScrollContainer" parent="LogLayer/LogPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 3
+
+[node name="CombatLog" type="VBoxContainer" parent="LogLayer/LogPanel/VBox/CombatLogScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 2

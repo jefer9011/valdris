@@ -8,6 +8,7 @@ var player_current_sanity: int = 100
 var player_max_sanity: int = 100
 var current_deck: Array[CardData] = []
 var current_map: MapData
+var current_enemy_path: String = "" # Path to the enemy assigned from the map
 
 ## Saves the combat state back into the run state.
 func save_to_run_state(current_health: int, current_sanity: int, deck: Array[CardData]) -> void:

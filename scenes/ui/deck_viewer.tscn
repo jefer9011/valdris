@@ -113,6 +113,23 @@ flat = true
 layout_mode = 2
 size_flags_horizontal = 3
 
+[node name="SearchContainer" type="HBoxContainer" parent="MainLayout/HBox/LeftVBox/Header"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SearchLabel" type="Label" parent="MainLayout/HBox/LeftVBox/Header/SearchContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.921569, 0.760784, 0.34902, 0.6)
+text = "🔍"
+
+[node name="SearchInput" type="LineEdit" parent="MainLayout/HBox/LeftVBox/Header/SearchContainer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+placeholder_text = "Filtrar cartas..."
+alignment = 1
+clear_button_enabled = true
+
 [node name="CloseButton" type="Button" parent="MainLayout/HBox/LeftVBox/Header"]
 unique_name_in_owner = true
 layout_mode = 2

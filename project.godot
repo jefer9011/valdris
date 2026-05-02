@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Valdris"
-run/main_scene="res://scenes/cards/test_golpe_consagrado.tscn"
+run/main_scene="res://scenes/map/map.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"
 

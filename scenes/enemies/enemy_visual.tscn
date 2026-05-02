@@ -1,30 +1,92 @@
-[gd_scene format=3 uid="uid://cx6q8n6q8n6q8"]
+[gd_scene load_steps=10 format=3 uid="uid://cx6q8n6q8n6q8"]
 
 [ext_resource type="Script" path="res://scripts/enemies/enemy_visual.gd" id="1_script"]
+[ext_resource type="PackedScene" uid="uid://c8n6q8n6q8n6q" path="res://scenes/ui/health_bar.tscn" id="2_healthbar"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
-bg_color = Color(0.047, 0.039, 0.031, 0.8)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
+[sub_resource type="Animation" id="Animation_idle"]
+resource_name = "idle"
+length = 2.4
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("VisualVBox/SpriteContainer/Sprite:scale")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1.2, 2.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(1, 1), Vector2(1.05, 0.95), Vector2(1, 1)]
+}
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fill"]
-bg_color = Color(0.8, 0.2, 0.2, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.1, 0, 0, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
+[sub_resource type="Animation" id="Animation_attack"]
+resource_name = "attack"
+length = 0.4
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("VisualVBox/SpriteContainer/Sprite:position:x")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.4),
+"transitions": PackedFloat32Array(1, 0.5, 1),
+"update": 0,
+"values": [0.0, -50.0, 0.0]
+}
 
-[sub_resource type="LabelSettings" id="LabelSettings_health"]
-font_size = 14
-outline_size = 4
-outline_color = Color(0, 0, 0, 1)
+[sub_resource type="Animation" id="Animation_hurt"]
+resource_name = "hurt"
+length = 0.3
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("VisualVBox/SpriteContainer/Sprite:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.3),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.0, 15.0, -15.0, 10.0, -10.0, 0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("VisualVBox/SpriteContainer/Sprite:modulate")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.3),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 0.3, 0.3, 1), Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_buff"]
+resource_name = "buff"
+length = 0.6
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("VisualVBox/SpriteContainer/Sprite:scale")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.6),
+"transitions": PackedFloat32Array(1, 0.5, 1),
+"update": 0,
+"values": [Vector2(1, 1), Vector2(1.2, 1.2), Vector2(1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_enemy"]
+_data = {
+"attack": SubResource("Animation_attack"),
+"buff": SubResource("Animation_buff"),
+"hurt": SubResource("Animation_hurt"),
+"idle": SubResource("Animation_idle")
+}
 
 [sub_resource type="LabelSettings" id="LabelSettings_murmur"]
 font_size = 18
@@ -43,6 +105,11 @@ anchors_preset = 0
 offset_right = 300.0
 offset_bottom = 400.0
 script = ExtResource("1_script")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_enemy")
+}
 
 [node name="IntentContainer" type="HBoxContainer" parent="."]
 layout_mode = 1
@@ -91,33 +158,24 @@ mouse_filter = 2
 
 [node name="Sprite" type="TextureRect" parent="VisualVBox/SpriteContainer"]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -100.0
+offset_top = -100.0
+offset_right = 100.0
+offset_bottom = 100.0
 grow_horizontal = 2
 grow_vertical = 2
+pivot_offset = Vector2(100, 100)
 expand_mode = 1
 stretch_mode = 5
 
-[node name="HealthBar" type="ProgressBar" parent="VisualVBox"]
-custom_minimum_size = Vector2(0, 20)
+[node name="HealthBarUI" parent="VisualVBox" instance=ExtResource("2_healthbar")]
+custom_minimum_size = Vector2(150, 18)
 layout_mode = 2
-theme_override_styles/background = SubResource("StyleBoxFlat_bg")
-theme_override_styles/fill = SubResource("StyleBoxFlat_fill")
-value = 50.0
-show_percentage = false
-
-[node name="HealthLabel" type="Label" parent="VisualVBox/HealthBar"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-text = "45 / 45"
-label_settings = SubResource("LabelSettings_health")
-horizontal_alignment = 1
-vertical_alignment = 1
 
 [node name="StatusContainer" type="HBoxContainer" parent="VisualVBox"]
 unique_name_in_owner = true

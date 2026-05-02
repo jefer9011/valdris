@@ -1,0 +1,92 @@
+[gd_scene format=3 uid="uid://df7n8q8n6q8n7"]
+
+[ext_resource type="Script" path="res://scripts/ui/debug_menu.gd" id="1_script"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_debug"]
+bg_color = Color(0.1, 0.1, 0.1, 0.9)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.8, 0, 0, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="DebugMenu" type="CanvasLayer"]
+layer = 125
+script = ExtResource("1_script")
+
+[node name="ToggleDebugBtn" type="Button" parent="."]
+unique_name_in_owner = true
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 140.0
+offset_bottom = 60.0
+theme_override_colors/font_color = Color(1, 0, 0, 1)
+text = "DEVELOPER"
+
+[node name="DebugPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+offset_left = 20.0
+offset_top = 70.0
+offset_right = 220.0
+offset_bottom = 400.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_debug")
+
+[node name="Margin" type="MarginContainer" parent="DebugPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="DebugPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Label" type="Label" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+text = "DEBUG TOOLS"
+horizontal_alignment = 1
+
+[node name="HSeparator" type="HSeparator" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="Sanity100" type="Button" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+text = "Sanity 100% (Dorado)"
+
+[node name="Sanity70" type="Button" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+text = "Sanity 70% (Murmur)"
+
+[node name="Sanity45" type="Button" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+text = "Sanity 45% (Rabia)"
+
+[node name="Sanity20" type="Button" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+text = "Sanity 20% (Locura)"
+
+[node name="AddEnergy" type="Button" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+text = "+3 Energy"
+
+[node name="KillEnemy" type="Button" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+text = "Kill Enemy"
+
+[node name="ForceTransformations" type="Button" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+text = "Force Transformations"
+
+[connection signal="pressed" from="ToggleDebugBtn" to="." method="_on_toggle_debug_btn_pressed"]
+[connection signal="pressed" from="DebugPanel/Margin/VBox/Sanity100" to="." method="_on_sanity_100_pressed"]
+[connection signal="pressed" from="DebugPanel/Margin/VBox/Sanity70" to="." method="_on_sanity_70_pressed"]
+[connection signal="pressed" from="DebugPanel/Margin/VBox/Sanity45" to="." method="_on_sanity_45_pressed"]
+[connection signal="pressed" from="DebugPanel/Margin/VBox/Sanity20" to="." method="_on_sanity_20_pressed"]
+[connection signal="pressed" from="DebugPanel/Margin/VBox/AddEnergy" to="." method="_on_add_energy_pressed"]
+[connection signal="pressed" from="DebugPanel/Margin/VBox/KillEnemy" to="." method="_on_kill_enemy_pressed"]
+[connection signal="pressed" from="DebugPanel/Margin/VBox/ForceTransformations" to="." method="_on_force_transformations_pressed"]

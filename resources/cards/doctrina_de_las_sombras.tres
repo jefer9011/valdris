@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://art/cards/doctrina_palida.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_script")
+card_name = "Doctrina de las Sombras"
+card_type = 2
+targeting_mode = 0
+energy_cost = 2
+description = "Al inicio de cada turno gana 3 de bloqueo por cada carta sagrada en mano. Dura 4 turnos."
+flavor_text = "Las palabras se vuelven susurros, y los susurros se vuelven verdad."
+tags = Array[String](["sagrado"])
+art_texture = ExtResource("2_art")
+duration = 4
+upkeep_cost = 1
+block_per_sacred_card = 3

@@ -1,10 +1,13 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Texture2D" path="res://art/cards/avanzar.png" id="1_art"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_script"]
+[ext_resource type="Resource" path="res://resources/cards/pasos_perdidos.tres" id="1_murmullos"]
+[ext_resource type="Resource" path="res://resources/cards/carga_de_rabia.tres" id="2_rabia"]
+[ext_resource type="Resource" path="res://resources/cards/asalto_al_trono.tres" id="3_locura"]
+[ext_resource type="Texture2D" path="res://art/cards/avanzar.png" id="4_art"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="5_script"]
 
 [resource]
-script = ExtResource("2_script")
+script = ExtResource("5_script")
 card_name = "Avanzar"
 card_type = 0
 targeting_mode = 1
@@ -12,5 +15,8 @@ energy_cost = 0
 description = "Haz 3 de daño. Exhaust."
 flavor_text = "Hacia adelante, donde la sombra es más densa."
 tags = Array[String](["exhaust"])
-art_texture = ExtResource("1_art")
+art_texture = ExtResource("4_art")
+version_murmullos = ExtResource("1_murmullos")
+version_rabia = ExtResource("2_rabia")
+version_locura = ExtResource("3_locura")
 damage = 3

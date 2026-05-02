@@ -1,6 +1,7 @@
 [gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://scripts/map/map_ui.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/deck_viewer.tscn" id="2_deck_viewer"]
 
 [node name="Map" type="Control"]
 layout_mode = 3
@@ -42,3 +43,48 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+
+[node name="TransitionLayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="FadeRect" type="ColorRect" parent="TransitionLayer"]
+modulate = Color(1, 1, 1, 0)
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="UILayer" type="CanvasLayer" parent="."]
+
+[node name="TopRightUI" type="HBoxContainer" parent="UILayer"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -450.0
+offset_top = 30.0
+offset_right = -30.0
+offset_bottom = 80.0
+grow_horizontal = 0
+theme_override_constants/separation = 20
+alignment = 2
+
+[node name="RegenButton" type="Button" parent="UILayer/TopRightUI"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.784314, 0.658824, 0.294118, 1)
+text = "DEV: REGENERAR"
+
+[node name="DeckButton" type="Button" parent="UILayer/TopRightUI"]
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+text = "MAZO"
+
+[node name="DeckViewer" parent="UILayer" instance=ExtResource("2_deck_viewer")]
+unique_name_in_owner = true
+visible = false
+
+[connection signal="pressed" from="UILayer/TopRightUI/RegenButton" to="." method="_on_regen_button_pressed"]
+[connection signal="pressed" from="UILayer/TopRightUI/DeckButton" to="." method="_on_deck_button_pressed"]

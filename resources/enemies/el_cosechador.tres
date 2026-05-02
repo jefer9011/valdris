@@ -13,15 +13,8 @@ intentions = [
 		"name": "Segar",
 		"type": "ATTACK",
 		"value": 8,
-		"description": "8 de daño",
+		"description": "Hace 8 de daño",
 		"murmur": "...la cosecha estaba lista..."
-	},
-	{
-		"name": "Susurros",
-		"type": "SANITY_ATTACK",
-		"value": 15,
-		"description": "Pierdes 15 de Cordura",
-		"murmur": "...¿oyes la canción?..."
 	},
 	{
 		"name": "Atar",
@@ -34,14 +27,14 @@ intentions = [
 		"name": "Cosechar",
 		"type": "ATTACK",
 		"value": 14,
-		"description": "14 de daño",
+		"description": "Hace 14 de daño (20 si estás vulnerable)",
 		"murmur": "...buena cosecha este año..."
 	},
 	{
 		"name": "Preparar",
 		"type": "BUFF",
 		"value": 3,
-		"description": "Gana 3 de Fuerza",
+		"description": "Gana 3 de fuerza permanente",
 		"murmur": "...limpiando la hoz..."
 	}
 ]
