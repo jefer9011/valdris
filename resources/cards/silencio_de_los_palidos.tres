@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "silencio_de_los_palidos"
+is_initially_locked = true
 card_name = "Silencio de los Pálidos"
 card_type = 1
 targeting_mode = 1

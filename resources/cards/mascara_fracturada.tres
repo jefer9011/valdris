@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "mascara_fracturada"
+is_initially_locked = true
 card_name = "Máscara Fracturada"
 card_type = 3
 rarity = 1

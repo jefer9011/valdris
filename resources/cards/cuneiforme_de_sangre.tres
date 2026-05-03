@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "cuneiforme_de_sangre"
+is_initially_locked = true
 card_name = "Cuneiforme de Sangre"
 card_type = 0
 rarity = 1

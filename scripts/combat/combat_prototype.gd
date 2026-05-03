@@ -2,25 +2,27 @@ extends Node2D
 
 @onready var enemy: EnemyVisual = $EnemyContainer/EnemyVisual
 @onready var player_visual: PlayerVisual = $PlayerVisual
-@onready var hand_container: Control = $UILayer/PlayerUI/Hand
-@onready var energy_container: Panel = $DistortedUILayer/DistortedUI/EnergyContainer
-@onready var energy_label: Label = $DistortedUILayer/DistortedUI/EnergyContainer/EnergyLabel
-@onready var turn_button: Button = $DistortedUILayer/DistortedUI/EndTurnButton
-@onready var status_label: Label = $DistortedUILayer/DistortedUI/StatusLabel
-@onready var tooltip_layer: Control = $UILayer/PlayerUI/TooltipLayer
-@onready var detail_overlay: ColorRect = %DetailOverlay
-@onready var detail_prev_btn: Button = %DetailOverlay/PrevButton
-@onready var detail_next_btn: Button = %DetailOverlay/NextButton
-@onready var draw_count_label: Label = $DistortedUILayer/DistortedUI/DrawPileContainer/DrawCountLabel
-@onready var discard_count_label: Label = $DistortedUILayer/DistortedUI/DiscardPileContainer/DiscardCountLabel
-@onready var deck_viewer_button: Button = %DeckViewerButton
-@onready var toggle_log_btn: Button = %ToggleLogBtn
-@onready var log_panel: Panel = %LogPanel
-@onready var clear_log_btn: Button = %ClearLogBtn
+@onready var combat_ui: CombatUI = $CombatUI
+@onready var effect_handler: CardEffectHandler = $CardEffectHandler
+@onready var deck_manager: DeckManager = $DeckManager
+@onready var fsm: CombatStateMachine = $CombatStateMachine
+
 @onready var deck_viewer: DeckViewer = %DeckViewer
 @onready var results_ui: CombatResultsUI = %CombatResultsUI
 @onready var debug_menu: DebugMenuUI = $DebugMenu
-@onready var combat_log: VBoxContainer = %CombatLog
+@onready var _rescue_summary_node: RescueSummaryUI = %RescueSummaryUI
+@onready var sanity_rect: ColorRect = %SanityEffectRect
+@onready var murmur_container: Control = %MurmurContainer
+
+func _show_rescue_summary() -> void:
+	if not is_instance_valid(_rescue_summary_node):
+		push_warning("CRÍTICO: RescueSummaryUI no encontrado en la escena!")
+		return
+		
+	if not ProgressionManager.session_achievements.is_empty():
+		_rescue_summary_node.show_summary(ProgressionManager.session_achievements)
+		await _rescue_summary_node.closed
+		ProgressionManager.reset_session()
 
 var card_scene = preload("res://scenes/cards/card_visual.tscn")
 var targeting_line_scene = preload("res://scenes/ui/targeting_line.tscn")
@@ -33,76 +35,21 @@ var targeting_line: TargetingLine
 var current_target: Node = null
 var active_tooltips: Array[Tooltip] = []
 var active_powers: Array[Dictionary] = [] # [{ "data": CardData, "duration": int }]
+var delayed_effects: Array[Dictionary] = [] # [{ "type": String, "amount": int, "source": String }]
 var current_inspection_index: int = -1
 var current_inspection_list: Array[CardData] = []
-var madness_card_blocked_this_turn: bool = false
 var _skip_intro_callable: Callable
+var codex_ui: CodexUI = null
 
 var starting_deck: Array[CardData] = [
 	preload("res://resources/cards/golpe_consagrado.tres"),
+	preload("res://resources/cards/golpe_consagrado.tres"),
 	preload("res://resources/cards/escudo_de_la_fe.tres"),
-	preload("res://resources/cards/doctrina_palida.tres"),
+	preload("res://resources/cards/escudo_de_la_fe.tres"),
 	preload("res://resources/cards/plegaria_menor.tres"),
 	preload("res://resources/cards/avanzar.tres"),
-	preload("res://resources/cards/viento_sagrado.tres"),
-	preload("res://resources/cards/cenizas_de_ur.tres"),
-	preload("res://resources/cards/ojo_del_zigurat.tres"),
-	preload("res://resources/cards/sigila_de_barro.tres"),
-	preload("res://resources/cards/susurros_de_casilda.tres"),
-	preload("res://resources/cards/velo_del_desierto.tres"),
-	preload("res://resources/cards/sentencia_de_bronce.tres"),
-	preload("res://resources/cards/cosecha_de_giramecia.tres"),
-	preload("res://resources/cards/extasis_del_luciente.tres"),
-	preload("res://resources/cards/azote_de_cadenas.tres"),
-	preload("res://resources/cards/mantra_del_sol.tres"),
-	preload("res://resources/cards/ofrenda_de_sangre_dorada.tres"),
-	preload("res://resources/cards/pilar_de_los_caidos.tres"),
-	preload("res://resources/cards/susurros_de_la_mascara.tres"),
-	preload("res://resources/cards/relicario_de_ur.tres"),
-	preload("res://resources/cards/ultima_plegaria.tres"),
-	preload("res://resources/cards/inquisicion_de_oro.tres"),
-	preload("res://resources/cards/hoz_de_la_sacerdotisa.tres"),
-	preload("res://resources/cards/vaticinio_de_hali.tres"),
-	preload("res://resources/cards/tablilla_de_la_verdad_blanca.tres"),
-	preload("res://resources/cards/cadenas_de_giramecia.tres"),
-	preload("res://resources/cards/ofrenda_al_sol_palido.tres"),
-	preload("res://resources/cards/egida_del_rey_traicionado.tres"),
-	preload("res://resources/cards/voz_de_la_cripta.tres"),
-	preload("res://resources/cards/caliz_de_los_palidos.tres"),
-	preload("res://resources/cards/despertar_de_la_cosecha.tres"),
-	preload("res://resources/cards/silencio_de_los_palidos.tres"),
-	preload("res://resources/cards/martirio_de_bronce.tres"),
-	preload("res://resources/cards/eclipse_de_valdris.tres"),
-	preload("res://resources/cards/tablilla_del_olvido.tres"),
-	preload("res://resources/cards/mirada_del_rey.tres"),
-	preload("res://resources/cards/cosecha_roja.tres"),
-	preload("res://resources/cards/aliento_de_hali.tres"),
-	preload("res://resources/cards/sello_de_karuun.tres"),
-	preload("res://resources/cards/voces_del_ziggurat.tres"),
-	preload("res://resources/cards/cera_de_los_palidos.tres"),
-	preload("res://resources/cards/signo_amarillo.tres"),
-	preload("res://resources/cards/fragmento_de_carcosa.tres"),
-	preload("res://resources/cards/cuneiforme_de_sangre.tres"),
-	preload("res://resources/cards/ritual_de_la_mascara.tres"),
-	preload("res://resources/cards/mazo_de_karuun.tres"),
-	preload("res://resources/cards/vision_de_los_dos_soles.tres"),
-	preload("res://resources/cards/cenizas_de_giramecia.tres"),
-	preload("res://resources/cards/guardia_de_zigurats.tres"),
-	preload("res://resources/cards/murmullos_del_trono.tres"),
-	preload("res://resources/cards/trascendencia_amarilla.tres"),
-	preload("res://resources/cards/mascara_fracturada.tres"),
-	preload("res://resources/cards/cosecha_del_atardecer.tres"),
-	preload("res://resources/cards/unguento_del_olvido.tres"),
-	preload("res://resources/cards/ecos_de_giramecia.tres"),
-	preload("res://resources/cards/pilares_de_la_cordura.tres"),
-	preload("res://resources/cards/ofrenda_del_luciente.tres"),
-	preload("res://resources/cards/tablilla_del_destino_ciego.tres"),
-	preload("res://resources/cards/reliquia_sangrante.tres")
+	preload("res://resources/cards/cenizas_de_ur.tres")
 ]
-
-var draw_pile: Array[CardData] = []
-var discard_pile: Array[CardData] = []
-var exhaust_pile: Array[CardData] = []
 
 var energy: int = 3
 var player_max_health: int = 50
@@ -111,7 +58,7 @@ var player_block: int = 0
 var player_strength: int = 0
 var player_vulnerable_turns: int = 0
 var player_weak_turns: int = 0
-var turn_count: int = 1
+var turn_count: int = 0
 var cards_played_this_turn: int = 0
 var sanity_manager: SanityManager
 var is_player_turn: bool = true
@@ -141,155 +88,32 @@ var status_descriptions: Dictionary = {
 }
 
 
-@onready var sanity_rect: ColorRect = %SanityEffectRect
-@onready var murmur_container: Control = %MurmurContainer
-
 var sanity_material: ShaderMaterial
 var murmur_timer: Timer
 
 func _ready() -> void:
+	_cache_codex_ui()
+
 	# 1. Resolver el enemigo de inmediato para tener sus datos
-	var enemy_res = null
+	var enemy_res: EnemyData = null
 	if not RunState.current_enemy_path.is_empty():
 		enemy_res = load(RunState.current_enemy_path)
 	
 	if not enemy_res:
-		var enemies_pool = [
+		var enemies_pool: Array[String] = [
 			"res://resources/enemies/el_cosechador.tres",
 			"res://resources/enemies/heraldo_menor.tres",
-			"res://resources/enemies/susurro_del_rey.tres"
+			"res://resources/enemies/susurro_del_rey.tres",
+			"res://resources/enemies/los_acolitos_divididos.tres"
 		]
 		enemy_res = load(enemies_pool.pick_random())
 		
-	var e_name = enemy_res.enemy_name if enemy_res else "Ente Desconocido"
+	var e_name: String = enemy_res.enemy_name if enemy_res else "Ente Desconocido"
 
-	# 2. Intro Cinematográfica (Rápida e Interrumpible)
-	is_player_turn = true # PERMITIR INTERACCIÓN DE INMEDIATO
-	
-	var intro_layer = CanvasLayer.new()
-	intro_layer.layer = 100
-	add_child(intro_layer)
-	
-	# Contenedor raíz para que las anclas funcionen correctamente
-	var intro_root = Control.new()
-	intro_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	intro_root.mouse_filter = Control.MOUSE_FILTER_PASS # Dejar pasar clics a las cartas
-	intro_layer.add_child(intro_root)
-	
-	var fade_overlay = ColorRect.new()
-	fade_overlay.color = Color.BLACK
-	fade_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	fade_overlay.mouse_filter = Control.MOUSE_FILTER_PASS # Dejar pasar clics a las cartas
-	intro_root.add_child(fade_overlay)
-	
-	# Panel de Título (Perfectamente Centrado)
-	var title_panel = PanelContainer.new()
-	title_panel.custom_minimum_size = Vector2(500, 80)
-	intro_root.add_child(title_panel)
-	# Centrar ahora que tiene un padre Control
-	title_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 80)
-	title_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	
-	var title_style = StyleBoxFlat.new()
-	title_style.bg_color = Color(0.02, 0.02, 0.02, 0.9)
-	title_style.border_width_bottom = 2
-	title_style.border_color = Color("#C8A84B")
-	title_style.shadow_color = Color(0, 0, 0, 0.5)
-	title_style.shadow_size = 15
-	title_style.content_margin_left = 30
-	title_style.content_margin_right = 30
-	title_panel.add_theme_stylebox_override("panel", title_style)
-	
-	var title_label = Label.new()
-	title_label.text = "𒀭  PRUEBA DE SANGRE  𒀭"
-	title_label.add_theme_font_size_override("font_size", 32)
-	title_label.add_theme_color_override("font_color", Color("#C8A84B"))
-	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_panel.add_child(title_label)
-	
-	title_panel.modulate.a = 0
-	
-	# Diálogos sutiles
-	var dialogues = {
-		"El Cosechador": ["La luz no caerá ante una falsa cosecha.", "...tu sangre... abonará la tierra amarilla..."],
-		"Heraldo Menor": ["¡No escucharé las mentiras de Carcosa!", "Las estrellas negras ya han sido trazadas..."],
-		"Susurro del Rey": ["¡Mi fe arderá donde tu rey no puede mirar!", "El manto pálido te cubrirá... tarde o temprano..."]
-	}
-	var current_dialogue = dialogues.get(e_name, ["La luz no temerá a la oscuridad.", "..."])
-	
-	var diag_style = StyleBoxFlat.new()
-	diag_style.bg_color = Color(0, 0, 0, 0.6)
-	diag_style.border_width_bottom = 1
-	diag_style.border_color = Color("#C8A84B", 0.3)
-	diag_style.content_margin_left = 12
-	diag_style.content_margin_right = 12
-	diag_style.content_margin_top = 6
-	diag_style.content_margin_bottom = 6
-	diag_style.corner_radius_top_left = 8
-	diag_style.corner_radius_bottom_right = 8
-
-	# Contenedor Clea (Posición relativa al viewport)
-	var clea_cont = PanelContainer.new()
-	clea_cont.add_theme_stylebox_override("panel", diag_style)
-	var clea_lbl = RichTextLabel.new()
-	clea_lbl.bbcode_enabled = true
-	clea_lbl.text = "[center][i][font_size=16]%s[/font_size][/i][/center]" % current_dialogue[0]
-	clea_lbl.fit_content = true
-	clea_lbl.custom_minimum_size = Vector2(280, 0)
-	clea_lbl.add_theme_color_override("default_color", Color("#EBC259"))
-	clea_cont.add_child(clea_lbl)
-	intro_root.add_child(clea_cont)
-	clea_cont.position = Vector2(350, 500)
-	clea_cont.modulate.a = 0
-	
-	# Contenedor Enemigo
-	var enemy_cont = PanelContainer.new()
-	enemy_cont.add_theme_stylebox_override("panel", diag_style)
-	var enemy_lbl = RichTextLabel.new()
-	enemy_lbl.bbcode_enabled = true
-	enemy_lbl.text = "[center][i][font_size=16]%s[/font_size][/i][/center]" % current_dialogue[1]
-	enemy_lbl.fit_content = true
-	enemy_lbl.custom_minimum_size = Vector2(280, 0)
-	enemy_lbl.add_theme_color_override("default_color", Color("#A53D3D"))
-	enemy_cont.add_child(enemy_lbl)
-	intro_root.add_child(enemy_cont)
-	enemy_cont.position = Vector2(1250, 450)
-	enemy_cont.modulate.a = 0
-
-	# Animación y Funcionalidad de Salto (Skip)
-	var main_tween = create_tween()
-	var ui_tween = create_tween()
-	
-	_skip_intro_callable = func():
-		if main_tween: main_tween.kill()
-		if ui_tween: ui_tween.kill()
-		intro_layer.queue_free()
-		_skip_intro_callable = Callable() # Limpiar para evitar llamadas dobles
-
-	# Detectar clic directo para interrumpir (si no es sobre una carta)
-	intro_root.gui_input.connect(func(event):
-		if event is InputEventMouseButton and event.pressed:
-			_skip_intro_callable.call()
-	)
-
-	# Coreografía Acelerada
-	main_tween.tween_property(fade_overlay, "modulate:a", 0.0, 0.8).set_trans(Tween.TRANS_SINE)
-	
-	ui_tween.tween_interval(0.4)
-	ui_tween.tween_property(title_panel, "modulate:a", 1.0, 0.4)
-	ui_tween.tween_interval(0.8)
-	# Título desaparece RÁPIDO para dejar paso a diálogos
-	ui_tween.tween_property(title_panel, "modulate:a", 0.0, 0.3)
-	
-	ui_tween.tween_property(clea_cont, "modulate:a", 1.0, 0.3)
-	ui_tween.tween_interval(1.2)
-	ui_tween.tween_property(clea_cont, "modulate:a", 0.0, 0.3)
-	
-	ui_tween.tween_property(enemy_cont, "modulate:a", 1.0, 0.3)
-	ui_tween.tween_interval(1.2)
-	ui_tween.tween_property(enemy_cont, "modulate:a", 0.0, 0.3)
-	
-	ui_tween.tween_callback(func(): if _skip_intro_callable.is_valid(): _skip_intro_callable.call())
+	RunState.is_in_combat = true
+	var is_restoring: bool = not RunState.combat_state.is_empty()
+	if not is_restoring:
+		_play_combat_intro(e_name)
 
 	# Inicializar material de shader
 	sanity_material = ShaderMaterial.new()
@@ -341,50 +165,75 @@ func _ready() -> void:
 		player_visual.update_passive_icon(threshold)
 	)
 	
-	_update_energy_ui()
-	player_visual.setup(player_max_health, player_current_health, sanity_manager.max_sanity, sanity_manager.current_sanity)
-	player_visual.update_passive_icon(sanity_manager.get_threshold())
 	player_visual.passive_tooltip_requested.connect(_on_passive_tooltip_requested)
-	_update_player_sanity_ui()
-	_update_piles_ui()
-	_update_turn_ui()
-	_update_sanity_visuals()
-	status_label.text = "TU TURNO"
-	
-	deck_viewer_button.pressed.connect(_on_deck_viewer_button_pressed)
-	toggle_log_btn.pressed.connect(_on_toggle_log_pressed)
-	clear_log_btn.pressed.connect(_on_clear_log_pressed)
-	
+	combat_ui.deck_viewer_button.pressed.connect(_on_deck_viewer_button_pressed)
+	if is_instance_valid(combat_ui.codex_button):
+		combat_ui.codex_button.pressed.connect(_on_codex_button_pressed)
+	combat_ui.toggle_log_btn.pressed.connect(_on_toggle_log_pressed)
+	combat_ui.clear_log_btn.pressed.connect(_on_clear_log_pressed)
+
+	# "Save & Quit" button — placed next to existing UI buttons
+	if is_instance_valid(combat_ui.codex_button):
+		var save_quit_btn := Button.new()
+		save_quit_btn.text = "GUARDAR Y SALIR"
+		save_quit_btn.pressed.connect(_on_save_and_quit_pressed)
+		combat_ui.codex_button.get_parent().add_child(save_quit_btn)
+
 	# Instanciar línea de targeting
 	targeting_line = targeting_line_scene.instantiate()
-	add_child(targeting_line)
-	
-	# Inicializar mazo y robar mano inicial
-	draw_pile = starting_deck.duplicate()
-	print("DECK INICIAL: ", draw_pile.map(func(c): return c.card_name))
-	draw_pile.shuffle()
-	draw_cards(5)
+	var targeting_layer := CanvasLayer.new()
+	targeting_layer.layer = 80
+	targeting_layer.add_child(targeting_line)
+	add_child(targeting_layer)
+
+	# FSM + deck: normal start or restore from save
+	fsm.setup(self)
+	if is_restoring:
+		_inject_combat_state()
+	else:
+		player_visual.setup(player_max_health, player_current_health, sanity_manager.max_sanity, sanity_manager.current_sanity)
+		player_visual.update_passive_icon(sanity_manager.get_threshold())
+		_update_energy_ui()
+		_update_player_sanity_ui()
+		_update_piles_ui()
+		_update_turn_ui()
+		_update_sanity_visuals()
+		combat_ui.set_status_text("TU TURNO")
+		deck_manager.setup(starting_deck)
+		fsm.start_combat()
 	
 	# Conexiones
-	turn_button.pressed.connect(_on_end_turn_pressed)
+	combat_ui.turn_button.pressed.connect(_on_end_turn_pressed)
 	enemy.intent_tooltip_requested.connect(_on_enemy_intent_tooltip)
 	enemy.tooltip_dismissed.connect(_on_card_tooltip_dismissed)
 	enemy.status_tooltip_requested.connect(_on_status_tooltip_requested)
-	enemy.death.connect(_on_victory)
-	
+	enemy.death.connect(func(): 
+		ProgressionManager.add_stat("enemies_killed", 1)
+		fsm.change_state(CombatStateMachine.State.VICTORY)
+	)
+
 	player_visual.status_tooltip_requested.connect(_on_status_tooltip_requested)
 	player_visual.tooltip_dismissed.connect(_on_card_tooltip_dismissed)
 	
+	# Conexiones del Handler de Efectos
+	effect_handler.effect_logged.connect(log_event)
+	effect_handler.status_flashed.connect(_flash_status)
+	effect_handler.player_defeated.connect(_on_defeat)
+	
+	# Conexiones del DeckManager
+	deck_manager.pile_counts_changed.connect(combat_ui.update_pile_counts)
+	deck_manager.card_drawn.connect(_on_card_drawn)
+	deck_manager.shuffle_started.connect(_on_shuffle_started)
+
 	# Click en el overlay para cerrarlo
-	detail_overlay.gui_input.connect(func(event):
+	combat_ui.detail_overlay.gui_input.connect(func(event):
 		if event is InputEventMouseButton and event.pressed:
 			if event.button_index == MOUSE_BUTTON_LEFT:
 				_hide_card_detail()
 	)
-	
-	detail_prev_btn.pressed.connect(_on_detail_prev_pressed)
-	detail_next_btn.pressed.connect(_on_detail_next_pressed)
 
+	combat_ui.detail_prev_btn.pressed.connect(_on_detail_prev_pressed)
+	combat_ui.detail_next_btn.pressed.connect(_on_detail_next_pressed)
 	# Resultados
 	results_ui.continue_pressed.connect(_on_victory_continue)
 	results_ui.restart_pressed.connect(_on_defeat_restart)
@@ -412,10 +261,15 @@ func _ready() -> void:
 		enemy.take_damage(999)
 	)
 
+	debug_menu.fill_codex_requested.connect(func():
+		ProgressionManager.debug_fill_codex()
+		_flash_status("DEBUG: Códice rellenado — todos los logros desbloqueados")
+	)
+
 	debug_menu.force_transformations_requested.connect(func():
 		_flash_status("DEBUG: Forzando mano de transformaciones...")
 		# Limpiar mano actual
-		for child in hand_container.get_children():
+		for child in combat_ui.hand_container.get_children():
 			child.queue_free()
 		
 		# Esperar un frame para que se limpie el container
@@ -435,11 +289,34 @@ func _ready() -> void:
 				_add_card_to_hand(data)
 	)
 
+func _on_codex_button_pressed() -> void:
+	var ui := _get_codex_ui()
+	if is_instance_valid(ui):
+		ui.open()
+	else:
+		push_warning("CodexUI no encontrado en la escena de combate.")
+
+func _cache_codex_ui() -> void:
+	codex_ui = get_node_or_null("%CodexUI") as CodexUI
+	if not is_instance_valid(codex_ui):
+		codex_ui = find_child("CodexUI", true, false) as CodexUI
+
+func _get_codex_ui() -> CodexUI:
+	if not is_instance_valid(codex_ui):
+		_cache_codex_ui()
+	return codex_ui
+
 func _on_deck_viewer_button_pressed() -> void:
-	deck_viewer.open_all_piles(draw_pile, discard_pile, exhaust_pile, sanity_manager.current_sanity, sanity_manager.get_threshold(), player_strength, "info")
+	deck_viewer.open_all_piles(deck_manager.draw_pile, deck_manager.discard_pile, deck_manager.exhaust_pile, sanity_manager.current_sanity, sanity_manager.get_threshold(), player_strength, "info")
+
+func _on_toggle_log_pressed() -> void:
+	combat_ui.toggle_log()
+
+func _on_clear_log_pressed() -> void:
+	combat_ui.clear_log()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not detail_overlay.visible: return
+	if not combat_ui.detail_overlay.visible: return
 	
 	if event.is_action_pressed("ui_left"):
 		_on_detail_prev_pressed()
@@ -463,7 +340,7 @@ func _on_detail_next_pressed() -> void:
 
 func _get_current_hand_data() -> Array[CardData]:
 	var data_list: Array[CardData] = []
-	for child in hand_container.get_children():
+	for child in combat_ui.hand_container.get_children():
 		if child is CardVisual and not child.is_queued_for_deletion():
 			data_list.append(child.card_data)
 	return data_list
@@ -480,17 +357,17 @@ func _show_card_detail(card_node: CardVisual) -> void:
 	current_inspection_index = current_inspection_list.find(card_node.card_data)
 
 	# Mostrar el overlay
-	detail_overlay.visible = true
+	combat_ui.detail_overlay.visible = true
 	_update_detail_card(card_node.card_data, card_node.is_madness_blocked)
 
 	# Animación de entrada
-	detail_overlay.modulate.a = 0
+	combat_ui.detail_overlay.modulate.a = 0
 	var tween = create_tween()
-	tween.tween_property(detail_overlay, "modulate:a", 1.0, 0.2)
+	tween.tween_property(combat_ui.detail_overlay, "modulate:a", 1.0, 0.2)
 
 func _update_detail_card(data: CardData, is_blocked: bool = false) -> void:
 	# Limpiar hijos previos del contenedor de detalle
-	var container = detail_overlay.get_node("CenterContainer")
+	var container = combat_ui.detail_overlay.get_node("CenterContainer")
 	for child in container.get_children():
 		child.queue_free()
 
@@ -506,114 +383,90 @@ func _update_detail_card(data: CardData, is_blocked: bool = false) -> void:
 
 	# Actualizar visibilidad de flechas según el tamaño de la lista actual
 	var list_size = current_inspection_list.size()
-	detail_prev_btn.visible = list_size > 1
-	detail_next_btn.visible = list_size > 1
+	combat_ui.detail_prev_btn.visible = list_size > 1
+	combat_ui.detail_next_btn.visible = list_size > 1
 
 func _hide_card_detail() -> void:
 	var tween = create_tween()
-	tween.tween_property(detail_overlay, "modulate:a", 0.0, 0.2)
+	tween.tween_property(combat_ui.detail_overlay, "modulate:a", 0.0, 0.2)
 	tween.tween_callback(func(): 
-		detail_overlay.visible = false
+		combat_ui.detail_overlay.visible = false
 		# Limpiar la carta de detalle para detener audio
-		var container = detail_overlay.get_node("CenterContainer")
+		var container = combat_ui.detail_overlay.get_node("CenterContainer")
 		for child in container.get_children():
 			child.queue_free()
 	)
 
-## Muestra la pantalla de victoria con recompensas.
-func _on_victory() -> void:
-	is_player_turn = false
-	
-	# Pausa dramática tras la muerte del enemigo
-	await get_tree().create_timer(0.5).timeout
-	
-	# Generar 3 recompensas aleatorias
-	var reward_cards: Array[CardData] = []
-	var pool = starting_deck.duplicate()
-	pool.shuffle()
-	for i in range(min(3, pool.size())):
-		reward_cards.append(pool[i])
-		
-	results_ui.show_victory(reward_cards, sanity_manager.current_sanity, sanity_manager.get_threshold(), player_strength, "Has derrotado al enemigo. Tu cordura aún resiste.")
-	
-	# Conectar las cartas de recompensa al sistema de inspección
-	# Esperamos un frame para que las cartas se instancien en el contenedor
-	await get_tree().process_frame
-	for card_inst in results_ui.cards_container.get_children():
-		if card_inst is CardVisual:
-			card_inst.inspection_requested.connect(_show_card_detail)
+func _on_defeat() -> void:
+	fsm.change_state(CombatStateMachine.State.DEFEAT)
 
 func _on_reward_selected(card: CardData) -> void:
-	# Añadir la carta elegida al mazo persistente
 	RunState.current_deck.append(card)
 	_flash_status("CARTA AÑADIDA: " + card.card_name.to_upper())
 
 func _on_victory_continue() -> void:
-	# Guardar salud y cordura antes de salir
-	RunState.player_current_health = player_current_health
-	RunState.player_current_sanity = sanity_manager.current_sanity
-	# Transition to Map
-	get_tree().change_scene_to_file("res://scenes/map/map.tscn")
-
-func _on_defeat() -> void:
-	is_player_turn = false
-	results_ui.show_defeat("Tu sangre fertiliza las tierras de Valdris.")
+	var is_final_victory = false
+	if RunState.current_map and RunState.last_visited_node_idx != -1:
+		var current_node = RunState.current_map.nodes[RunState.last_visited_node_idx]
+		if current_node.type == MapNodeData.NodeType.BOSS:
+			is_final_victory = true
+	
+	if is_final_victory:
+		ProgressionManager.add_stat("runs_completed", 1)
+		
+		if not ProgressionManager.session_achievements.is_empty():
+			await _show_rescue_summary()
+		
+		RunState.reset_run_state()
+		get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
+	else:
+		# Continuar partida normal: ir al mapa
+		RunState.player_current_health = player_current_health
+		RunState.player_current_sanity = sanity_manager.current_sanity
+		RunState.is_in_combat = false
+		RunState.combat_state = {}
+		get_tree().change_scene_to_file("res://scenes/map/map.tscn")
 
 func _on_defeat_restart() -> void:
-	# Reiniciar el combate (o volver al menu)
-	get_tree().reload_current_scene()
-func draw_cards(count: int) -> void:
-	var threshold = sanity_manager.get_threshold()
-	# Decidir qué carta bloquear por locura antes de empezar a robar
-	# Solo bloqueamos 1 CARTA POR TURNO (no por cada acción de robar)
-	var blocked_idx = -1
-	if threshold == SanityManager.Threshold.LOCURA and not madness_card_blocked_this_turn:
-		blocked_idx = randi() % count
-		madness_card_blocked_this_turn = true
-		_flash_status("LOCURA: UNA CARTA HA SIDO BLOQUEADA")
-
-	for i in range(count):
-		if hand_container.get_child_count() >= MAX_HAND_SIZE:
-			break
-			
-		if draw_pile.is_empty():
-			if discard_pile.is_empty():
-				break
-			
-			# Barajar descarte en el mazo con animación visual
-			await _animate_shuffle()
-			
-			draw_pile = discard_pile.duplicate()
-			discard_pile.clear()
-			draw_pile.shuffle()
-			_update_piles_ui()
-			
-		var card_data = draw_pile.pop_back()
-		var card_inst = _add_card_to_hand(card_data, i)
-		
-		# Aplicar bloqueo si es el índice elegido
-		if i == blocked_idx:
-			card_inst.is_madness_blocked = true
-			
-		# Pequeña pausa entre robos para que se vea la secuencia
-		await get_tree().create_timer(0.15).timeout
+	ProgressionManager.add_stat("runs_failed", 1)
 	
+	if not ProgressionManager.session_achievements.is_empty():
+		await _show_rescue_summary()
+	
+	RunState.reset_run_state()
+	get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
+
+func draw_cards(count: int) -> void:
+	var is_locura = sanity_manager.get_threshold() == SanityManager.Threshold.LOCURA
+	await deck_manager.draw_cards(count, combat_ui.hand_container.get_child_count(), is_locura)
+
 	_update_piles_ui()
 	_update_hand_playability()
 
+func _on_card_drawn(card_data: CardData, index: int, is_blocked: bool) -> void:
+	var card_inst = _add_card_to_hand(card_data, index)
+	if not is_instance_valid(card_inst):
+		return
+
+	if is_blocked:
+		card_inst.is_madness_blocked = true
+		_flash_status("LOCURA: UNA CARTA HA SIDO BLOQUEADA")
+
+func _on_shuffle_started() -> void:
+	await _animate_shuffle()
+
 func _animate_shuffle() -> void:
-	var discard_pos = $DistortedUILayer/DistortedUI/DiscardPileContainer.global_position + $DistortedUILayer/DistortedUI/DiscardPileContainer.size / 2
-	var draw_pos = $DistortedUILayer/DistortedUI/DrawPileContainer.global_position + $DistortedUILayer/DistortedUI/DrawPileContainer.size / 2
-	
+	var discard_pos = combat_ui.discard_pile_container.global_position + combat_ui.discard_pile_container.size / 2
+	var draw_pos = combat_ui.draw_pile_container.global_position + combat_ui.draw_pile_container.size / 2
+
 	# Crear cartas temporales volando del descarte al mazo
-	# Representamos el mazo volando con unas pocas cartas visuales
-	for i in range(min(discard_pile.size(), 8)):
+	for i in range(min(deck_manager.discard_pile.size(), 8)):
 		var temp_card = ColorRect.new()
 		temp_card.size = Vector2(40, 60) # Cartas pequeñas
 		temp_card.color = Color(0.784, 0.659, 0.294, 0.8) # Dorado Clea
 		$DistortedUILayer/DistortedUI.add_child(temp_card)
 		temp_card.global_position = discard_pos - temp_card.size / 2
-		
+
 		var tween = create_tween().set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_QUAD)
 		tween.tween_interval(i * 0.05)
 		# Trayectoria curva (subiendo un poco)
@@ -622,25 +475,43 @@ func _animate_shuffle() -> void:
 		tween.tween_property(temp_card, "global_position", draw_pos - temp_card.size / 2, 0.2)
 		tween.parallel().tween_property(temp_card, "rotation", PI * 2, 0.4)
 		tween.tween_callback(func(): temp_card.queue_free())
-	
+
 	await get_tree().create_timer(0.6).timeout
 
 @warning_ignore("unused_parameter")
-func _add_card_to_hand(card_data: CardData, index: int = 0) -> CardVisual:
-	var card_inst = card_scene.instantiate()
-	hand_container.add_child(card_inst)
-	card_inst.card_data = card_data
+func _add_card_to_hand(card_data: CardData, index: int = 0, is_restoring: bool = false) -> CardVisual:
+	if not is_instance_valid(card_data):
+		push_warning("Intento de añadir una carta inválida a la mano.")
+		return null
 
-	# Inicializar valores dinámicos y transformaciones
+	var card_inst = card_scene.instantiate()
+
+	# Estado dinámico que no depende de nodos internos.
 	card_inst.current_strength = player_strength
-	card_inst.update_sanity_values(sanity_manager.current_sanity, sanity_manager.get_threshold())
-	card_inst._update_visuals()
-	# Posición inicial: el mazo de robo
-	var draw_pos = $DistortedUILayer/DistortedUI/DrawPileContainer.global_position + $DistortedUILayer/DistortedUI/DrawPileContainer.size / 2
-	card_inst.global_position = draw_pos - card_inst.size / 2
+	# Establecer estado inicial ANTES de añadir al árbol para que HandManager anime desde aquí
 	card_inst.scale = Vector2.ZERO
 	card_inst.modulate.a = 0.0
+	card_inst.is_locked = true
 	
+	# Añadir al contenedor (esto dispara reorganize_hand en HandManager)
+	combat_ui.hand_container.add_child(card_inst)
+
+	# Inyectar datos después de entrar al árbol: aquí los @onready del CardVisual ya existen.
+	card_inst.card_data = card_data
+	card_inst.update_sanity_values(sanity_manager.current_sanity, sanity_manager.get_threshold())
+
+	if not is_restoring:
+		# Posición inicial: el mazo de robo (solo si no estamos restaurando)
+		var draw_pos = combat_ui.draw_pile_container.global_position + combat_ui.draw_pile_container.size / 2
+		# Restamos la mitad del tamaño escalado (275x385 / 2 = 137, 192)
+		card_inst.global_position = draw_pos - Vector2(137, 192)
+	else:
+		# Si restauramos, que aparezcan desde el centro de la mano para un efecto más limpio
+		card_inst.global_position = combat_ui.hand_container.global_position - Vector2(137, 192)
+	
+	# Asegurar que los visuales se actualicen (ahora que está en el árbol)
+	card_inst._update_visuals()
+
 	# Conectar señales
 	card_inst.targeting_started.connect(_on_card_targeting_started)
 	card_inst.targeting_ended.connect(_on_card_targeting_ended)
@@ -648,54 +519,43 @@ func _add_card_to_hand(card_data: CardData, index: int = 0) -> CardVisual:
 	card_inst.tooltip_dismissed.connect(_on_card_tooltip_dismissed)
 	card_inst.inspection_requested.connect(_show_card_detail)
 	card_inst.blocked_interaction_requested.connect(_on_blocked_card_interacted)
-	
+
 	return card_inst
 
 func _on_blocked_card_interacted() -> void:
 	_flash_status(madness_quotes.pick_random())
-	
-	# La animación real a la mano la hace HandManager via reorganize_hand, 
-	# pero aquí forzamos la animación inicial desde el mazo
-	# HandManager reorganiza cuando se añade un hijo. 
-	# Para que se vea bien el "vuelo", HandManager debería ser notificado después o dejar que reorganice.
-	# Actualmente HandManager reorganiza en child_order_changed.
 
 func discard_hand() -> void:
 	# Mover todas las cartas de la mano al descarte con animación secuencial
-	var cards = hand_container.get_children().filter(func(c): return c is CardVisual and not c.is_queued_for_deletion())
+	var cards = combat_ui.hand_container.get_children().filter(func(c): return c is CardVisual and not c.is_queued_for_deletion())
 	# Invertir el orden para que salgan de derecha a izquierda
 	cards.reverse()
-	
-	var discard_pos = $DistortedUILayer/DistortedUI/DiscardPileContainer.global_position + $DistortedUILayer/DistortedUI/DiscardPileContainer.size / 2
-	
+
+	var discard_pos = combat_ui.discard_pile_container.global_position + combat_ui.discard_pile_container.size / 2
+
 	for i in range(cards.size()):
 		var card = cards[i]
 		card.is_leaving = true
-		discard_pile.append(card.card_data)
-		
-		# Animación de salida secuencial mejorada: desplazamiento X + rotación + desvanecimiento simultáneos
+		deck_manager.discard_card(card.card_data)
+
+		# Animación de salida secuencial
 		var tween = create_tween().set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		
-		# Destino: El centro del mazo de descarte
 		var target_global_pos = discard_pos - card.size / 2
-		
-		# Todo ocurre al mismo tiempo para un movimiento fluido
+
 		tween.parallel().tween_property(card, "global_position", target_global_pos, 0.4)
 		tween.parallel().tween_property(card, "rotation", card.rotation + PI * 0.5, 0.4)
 		tween.parallel().tween_property(card, "scale", Vector2.ZERO, 0.4)
 		tween.parallel().tween_property(card, "modulate:a", 0.0, 0.3)
-		
+
 		tween.tween_callback(func(): card.queue_free())
-		
-		# Pequeña pausa entre cada carta para el efecto de barrido
+
+		# Pequeña pausa entre cada carta
 		await get_tree().create_timer(0.08).timeout
-	
-	# Esperar un momento final para que la última carta termine su vuelo
+
 	if not cards.is_empty():
 		await get_tree().create_timer(0.3).timeout
-	
-	_update_piles_ui()
 
+	_update_piles_ui()
 func _on_card_tooltip_requested(text: String, _source: String, _width: float, card_node: CardVisual) -> void:
 	_clear_tooltips()
 	
@@ -733,13 +593,13 @@ func _on_status_tooltip_requested(type: String, value: int, pos: Vector2) -> voi
 	
 	# Usamos un tooltip temporal con posición absoluta
 	var tt = tooltip_scene.instantiate()
-	tooltip_layer.add_child(tt)
+	combat_ui.tooltip_layer.add_child(tt)
 	tt.display(data.title, content, pos, data.style, false)
 	active_tooltips.append(tt)
 
 func _add_tooltip(title: String, content: String, style: Tooltip.Style, anchor_node: Control) -> void:
 	var tt = tooltip_scene.instantiate()
-	tooltip_layer.add_child(tt)
+	combat_ui.tooltip_layer.add_child(tt)
 	
 	var anchor_pos = anchor_node.global_position
 	var anchor_size = anchor_node.size
@@ -781,35 +641,42 @@ func _process(_delta: float) -> void:
 	pass # Ya no seguimos al ratón
 
 func _update_energy_ui() -> void:
-	energy_label.text = "Energía: " + str(energy) + " / 3"
+	combat_ui.update_energy(energy, 3)
 	_update_hand_playability()
 
 func _update_hand_playability() -> void:
-	for child in hand_container.get_children():
+	for child in combat_ui.hand_container.get_children():
 		if child is CardVisual and not child.is_queued_for_deletion():
 			var data = child.card_data
+			if not is_instance_valid(data):
+				child.set_playable(false)
+				child.set_conviction_discount(false)
+				continue
+
 			var actual_cost = data.energy_cost
+			var has_conviction_discount := false
 			
 			# Tener en cuenta el descuento de Convicción para la primera carta del turno
 			if cards_played_this_turn == 0 and is_conviccion_active:
 				actual_cost = max(0, actual_cost - 1)
+				has_conviction_discount = actual_cost < data.energy_cost
 			
 			child.set_playable(energy >= actual_cost)
+			child.set_conviction_discount(has_conviction_discount, actual_cost)
 
 func _update_piles_ui() -> void:
-	draw_count_label.text = "Mazo: " + str(draw_pile.size())
-	discard_count_label.text = "Descarte: " + str(discard_pile.size())
+	combat_ui.update_pile_counts(deck_manager.draw_pile.size(), deck_manager.discard_pile.size())
 
 func _update_turn_ui() -> void:
-	if turn_button:
-		turn_button.text = "TERMINAR TURNO (" + str(turn_count) + ")"
+	if combat_ui.turn_button:
+		combat_ui.turn_button.text = "TERMINAR TURNO (" + str(turn_count) + ")"
 
 func _update_player_status_ui() -> void:
 	if player_visual.has_method("update_statuses"):
 		player_visual.update_statuses(player_strength, player_vulnerable_turns, player_weak_turns)
 
 	# Actualizar todas las cartas en mano con los nuevos valores
-	for card in hand_container.get_children():
+	for card in combat_ui.hand_container.get_children():
 		if card is CardVisual:
 			card.current_strength = player_strength
 			card.update_sanity_values(sanity_manager.current_sanity, sanity_manager.get_threshold())
@@ -822,20 +689,23 @@ func _on_card_targeting_started(card_node: CardVisual) -> void:
 
 	if not is_player_turn: return
 	
-	# El punto de origen es el centro visual de la carta
-	var origin = card_node.global_position + card_node.size / 2
-	if card_node.has_node("VisualRoot"):
-		origin += card_node.get_node("VisualRoot").position
+	card_node.set_targeting_active(true)
 		
-	targeting_line.start_targeting(origin)
+	targeting_line.start_targeting(card_node.get_targeting_origin(), _get_target_validator(card_node.card_data))
 
 func _on_card_targeting_ended(card_node: CardVisual) -> void:
+	card_node.set_targeting_active(false)
 	var data = card_node.card_data
+	var invalid_drop := targeting_line.is_over_invalid_target()
 	var target = targeting_line.stop_targeting()
 	
 	# Si la carta es AUTO-TARGET (SELF), y no hay objetivo seleccionado, 
 	# o el objetivo es el campo, la jugamos igual sobre Clea.
 	if data.targeting_mode == CardData.TargetingMode.SELF:
+		if invalid_drop:
+			card_node.shake()
+			_flash_status("OBJETIVO INVÁLIDO")
+			return
 		play_card(card_node, player_visual)
 		return
 
@@ -847,15 +717,22 @@ func _on_card_targeting_ended(card_node: CardVisual) -> void:
 
 	if target:
 		play_card(card_node, target)
+	elif invalid_drop:
+		card_node.shake()
+		_flash_status("OBJETIVO INVÁLIDO")
 	else:
 		# Cancelar: la carta vuelve a su posición original (ya manejado por HandManager)
 		pass
 
-func _on_end_turn_pressed() -> void:
-	if is_player_turn:
-		turn_button.disabled = true
-		await discard_hand()
-		start_enemy_turn()
+func _get_target_validator(data: CardData) -> Callable:
+	return func(candidate: Node) -> bool:
+		match data.targeting_mode:
+			CardData.TargetingMode.SELF:
+				return candidate == player_visual
+			CardData.TargetingMode.SINGLE_ENEMY:
+				return _is_valid_enemy_target(candidate)
+			_:
+				return false
 
 func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false) -> void:
 	# Interrumpir intro si sigue activa
@@ -864,6 +741,9 @@ func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false
 
 	var data = card_node.card_data
 	log_event("Jugada: " + data.card_name, "PLAY")
+	
+	if data.is_sacred():
+		ProgressionManager.add_stat("sacred_cards_played", 1)
 	
 	# Aplicar descuento de Convicción si es la primera carta
 	var actual_cost = data.energy_cost
@@ -886,17 +766,17 @@ func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false
 	# 1. Aplicar efectos a enemigos (Daño principalmente)
 	if data.is_aoe or data.targeting_mode == CardData.TargetingMode.ALL_ENEMIES:
 		for enemy_node in $EnemyContainer.get_children():
-			if enemy_node is EnemyVisual:
+			if _is_valid_enemy_target(enemy_node):
 				_apply_card_effects(data, enemy_node)
 	elif data.targeting_mode == CardData.TargetingMode.SINGLE_ENEMY:
 		var final_target = target
 		# Si es un juego automático por Locura y no hay target, elegimos el primero disponible
 		if is_free and final_target == null:
-			var enemies = $EnemyContainer.get_children().filter(func(node): return node is EnemyVisual)
+			var enemies = $EnemyContainer.get_children().filter(func(node): return _is_valid_enemy_target(node))
 			if not enemies.is_empty():
 				final_target = enemies[0]
 
-		if final_target is EnemyVisual:
+		if _is_valid_enemy_target(final_target):
 			_apply_card_effects(data, final_target)
 		elif not is_free:
 			# Solo devolvemos energía si no era un juego gratuito
@@ -904,20 +784,18 @@ func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false
 			_update_energy_ui()
 			return
 
-			
 	# 2. Aplicar efectos al jugador (Bloqueo, Robo, Cordura, Poderes)
 	# Siempre llamamos con player_visual para los efectos de 'self'
 	_apply_card_effects(data, player_visual)
 	
 	cards_played_this_turn += 1
-	
+	_update_hand_playability()
+		
 	# Gestión de pilas
 	if data.is_exhaust():
-		exhaust_pile.append(data)
+		deck_manager.exhaust_card(data)
 	else:
-		discard_pile.append(data)
-	
-	_update_piles_ui()
+		deck_manager.discard_card(data)
 	
 	# Animación de jugar carta
 	card_node.is_leaving = true
@@ -927,104 +805,83 @@ func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false
 	tween.tween_callback(func(): card_node.queue_free())
 
 func _apply_card_effects(data: CardData, target: Node) -> void:
-	# 1. Daño (Específico de enemigos)
-	if data.damage > 0 and target is EnemyVisual:
-		# Animación del jugador
-		player_visual.play_attack()
-		await get_tree().create_timer(0.15).timeout
+	await effect_handler.apply_effects(data, target, self)
 
-		var final_damage = data.damage + player_strength
-		if player_weak_turns > 0:
-			final_damage = int(final_damage * 0.75)
-		if cards_played_this_turn == 0 and data.bonus_damage_first_card > 0:
-			final_damage += data.bonus_damage_first_card
+func _is_valid_enemy_target(target: Node) -> bool:
+	return is_instance_valid(target) and target is EnemyVisual and not target.is_queued_for_deletion()
 
-		var blocked = min(target.block, final_damage)
-		var actual_damage = final_damage - blocked
+func _start_player_turn_logic() -> void:
+	turn_count += 1
+	log_event("--- TURNO %d (JUGADOR) ---" % turn_count, "INFO")
+	_update_turn_ui()
 
-		target.take_damage(final_damage) # take_damage ya maneja la resta interna y señal
+	energy = 3
+	deck_manager.reset_turn_state()
 
-		if blocked > 0:
-			target.spawn_popup(blocked, PopupType.BLOCK)
-			log_event("Enemigo bloqueó %d de daño" % blocked, "ENEMY")
-		if actual_damage > 0:
-			target.play_hurt()
-			target.spawn_popup(actual_damage, PopupType.DAMAGE)
-			log_event("Enemigo recibió %d de daño" % actual_damage, "DAMAGE")
-		elif final_damage > 0 and actual_damage <= 0:
-			log_event("Ataque totalmente bloqueado", "ENEMY")
+	# Procesar poderes al inicio del turno
+	var draw_bonus = 0
+	for power in active_powers:
+		var p_data = power.data
+		if p_data.draw_per_turn > 0:
+			draw_bonus += p_data.draw_per_turn
 
-	# 2. Aplicar Vulnerable
-	if data.vulnerable_apply > 0 and target is EnemyVisual:
-		target.apply_vulnerable(data.vulnerable_apply)
-		target.spawn_popup(data.vulnerable_apply, PopupType.BUFF)
-		_flash_status("¡OBJETIVO VULNERABLE!")
-		log_event("Enemigo ahora es VULNERABLE (%d turnos)" % data.vulnerable_apply, "INFO")
+	if draw_bonus > 0:
+		_flash_status("PODER: +" + str(draw_bonus) + " CARTAS")
 
-	# 3. Bloqueo (Específico de Clea)
-	if data.block > 0 and target == player_visual:
-		var final_block = data.block
-		if sanity_manager.current_sanity > 75:
-			final_block += data.bonus_block_high_sanity
-		elif sanity_manager.current_sanity < 50:
-			final_block += data.bonus_block_low_sanity
-
-		player_block += final_block
-		player_visual.update_block(player_block)
-		player_visual.play_buff()
-		player_visual.spawn_popup(final_block, PopupType.BLOCK)
-		log_event("Ganaste %d de BLOQUEO" % final_block, "INFO")
-
-	# 4. Cordura y Vida (Específico de Clea)
-	if (data.sanity_restore != 0 or data.sanity_loss != 0 or data.self_damage != 0) and target == player_visual:
-		var change = data.sanity_restore - data.sanity_loss
-		if change != 0:
-			sanity_manager.change_sanity(change)
-			player_visual.spawn_popup(abs(change), PopupType.SANITY)
-			var s_type = "recuperada" if change > 0 else "perdida"
-			log_event("Cordura %s: %d" % [s_type, abs(change)], "SANITY")
-
-		if data.self_damage > 0:
-			player_current_health = max(0, player_current_health - data.self_damage)
-			player_visual.update_health(player_current_health)
-			player_visual.play_hurt()
-			player_visual.spawn_popup(data.self_damage, PopupType.DAMAGE)
-			log_event("Sufriste %d de daño por sacrificio" % data.self_damage, "DAMAGE")
-			if player_current_health <= 0:
-				_on_defeat()
-
-	# 5. Fuerza y otros buffs
-	if data.strength_gain > 0 and target == player_visual:
-		player_strength += data.strength_gain
-		player_visual.play_buff()
-		player_visual.spawn_popup(data.strength_gain, PopupType.BUFF)
-		_update_player_status_ui()
-		log_event("Ganas %d de FUERZA" % data.strength_gain, "INFO")
+	if player_vulnerable_turns > 0:
+		player_vulnerable_turns -= 1
 	
-	# 5. Robo de cartas (Específico de Clea)
-	if data.draw_count > 0 and target == player_visual:
-		log_event("Robas %d cartas" % data.draw_count, "INFO")
-		draw_cards(data.draw_count)
+	if player_weak_turns > 0:
+		player_weak_turns -= 1
 
-	# 6. Ganancia de Energía
-	if data.energy_gain > 0 and target == player_visual:
-		energy += data.energy_gain
-		_update_energy_ui()
-		_flash_status("ENERGÍA: +" + str(data.energy_gain))
-		log_event("Ganas %d de ENERGÍA" % data.energy_gain, "INFO")
+	# El bloqueo se pierde al inicio del turno
+	player_block = 0
+	player_visual.update_block(player_block)
 
-	# 7. Poderes (Específico de Clea)
-	if data.card_type == CardData.CardType.POWER and target == player_visual:
-		_flash_status("PODER ACTIVO: " + data.card_name.to_upper())
-		log_event("Poder activado: " + data.card_name, "MADNESS")
-		active_powers.append({
-			"data": data,
-			"duration": data.duration
-		})
-func start_enemy_turn() -> void:
-	is_player_turn = false
-	turn_button.disabled = true
-	status_label.text = "TURNO DE " + enemy.enemy_data.enemy_name.to_upper() + "..."
+	# Aplicar efectos retrasados (ej: Guardia de Zigurats da bloqueo al inicio del turno)
+	for effect in delayed_effects:
+		if effect.get("type") == "gain_block":
+			var amount: int = effect.get("amount", 0)
+			player_block += amount
+			player_visual.update_block(player_block)
+			player_visual.play_buff()
+			player_visual.spawn_popup(amount, PopupType.BLOCK)
+			_flash_status("BLOQUEO +" + str(amount) + " (" + effect.get("source", "") + ")")
+			log_event("Bloqueo retrasado: +" + str(amount) + " de " + effect.get("source", ""), "INFO")
+	delayed_effects.clear()
+
+	_update_player_status_ui()
+	cards_played_this_turn = 0
+
+	_update_energy_ui()
+	await draw_cards(5 + draw_bonus)
+
+	# Determinar si Convicción está activa para este turno
+	var threshold = sanity_manager.get_threshold()
+	if threshold == SanityManager.Threshold.DORADO:
+		is_conviccion_active = true
+		_flash_status("CONVICCIÓN ACTIVADA")
+		player_visual.pulse_passive_icon()
+		player_visual.play_buff()
+	elif threshold == SanityManager.Threshold.MURMULLOS:
+		is_conviccion_active = randf() > 0.4 # 40% de fallo
+		if is_conviccion_active:
+			player_visual.pulse_passive_icon()
+		if not is_conviccion_active:
+			_flash_status("¡MURMULLOS: CONVICCIÓN FALLA!")
+	else:
+		is_conviccion_active = false
+	_update_hand_playability()
+
+	_apply_powers() # Aplicar efectos de poderes activos
+
+	# Efectos de Locura
+	if threshold == SanityManager.Threshold.LOCURA:
+		await get_tree().create_timer(0.6).timeout # Esperar a que las cartas se posicionen
+		_play_random_card_free()
+
+func _start_enemy_turn_logic() -> void:
+	combat_ui.set_status_text("TURNO DE " + enemy.enemy_data.enemy_name.to_upper() + "...")
 	
 	# Efectos de fin de turno del jugador (Rabia)
 	if sanity_manager.get_threshold() <= SanityManager.Threshold.RABIA:
@@ -1033,18 +890,16 @@ func start_enemy_turn() -> void:
 	
 	# Pausa táctica
 	await get_tree().create_timer(1.0).timeout
-	execute_enemy_action()
 
-func execute_enemy_action() -> void:
+func _execute_enemy_turn_logic() -> void:
 	var intent = enemy.enemy_data.get_intention(enemy.current_intention_index)
 	var e_name = enemy.enemy_data.enemy_name.to_upper()
 	log_event("Enemigo intenta: " + intent.name.to_upper(), "ENEMY")
 
 	match intent.type:
 		"ATTACK", "ATTACK_DEBUFF":
-			# 1. Animación de ataque (envestida)
 			enemy.play_attack()
-			await get_tree().create_timer(0.15).timeout # Punto de impacto
+			await get_tree().create_timer(0.15).timeout
 
 			var base_damage = intent.value
 			if intent.name == "Cosechar" and player_vulnerable_turns > 0:
@@ -1062,7 +917,6 @@ func execute_enemy_action() -> void:
 			player_block -= blocked
 			player_current_health = max(0, player_current_health - actual_damage)
 
-			# 2. Feedback visual en el jugador
 			player_visual.update_health(player_current_health)
 			player_visual.update_block(player_block)
 
@@ -1079,7 +933,7 @@ func execute_enemy_action() -> void:
 			_flash_status("¡" + e_name + " ATACA!")
 
 			if player_current_health <= 0:
-				_on_defeat()
+				fsm.change_state(CombatStateMachine.State.DEFEAT)
 				return
 
 		"SANITY_ATTACK", "SANITY_DAMAGE":
@@ -1126,111 +980,60 @@ func execute_enemy_action() -> void:
 
 	await get_tree().create_timer(1.2).timeout
 	enemy.advance_turn()
-	start_player_turn()
 
-func start_player_turn() -> void:
-	is_player_turn = true
-	turn_count += 1
-	log_event("--- TURNO %d (JUGADOR) ---" % turn_count, "INFO")
-	_update_turn_ui()
+func _on_victory_logic() -> void:
+	# Pausa dramática tras la muerte del enemigo
+	await get_tree().create_timer(0.5).timeout
 
-	energy = 3
-	madness_card_blocked_this_turn = false
+	# Generar recompensas filtradas por el pool de desbloqueadas
+	var reward_cards = CardPoolManager.get_random_unlocked_cards(3)
 
-	# Procesar poderes al inicio del turno
-	var draw_bonus = 0
-	for power in active_powers:
-		var p_data = power.data
-		if p_data.draw_per_turn > 0:
-			draw_bonus += p_data.draw_per_turn
+	var is_final_boss = false
+	if RunState.current_map and RunState.last_visited_node_idx != -1:
+		var current_node = RunState.current_map.nodes[RunState.last_visited_node_idx]
+		if current_node.type == MapNodeData.NodeType.BOSS:
+			is_final_boss = true
 
-	if draw_bonus > 0:
-		_flash_status("PODER: +" + str(draw_bonus) + " CARTAS")
+	results_ui.show_victory(reward_cards, sanity_manager.current_sanity, sanity_manager.get_threshold(), player_strength, "Has derrotado al enemigo. Tu cordura aún resiste.")
 
-	if player_vulnerable_turns > 0:
-		player_vulnerable_turns -= 1
-	
-	if player_weak_turns > 0:
-		player_weak_turns -= 1
-
-	# El bloqueo se pierde al inicio del turno
-	player_block = 0
-	player_visual.update_block(player_block)
-	_update_player_status_ui()
-	cards_played_this_turn = 0
-
-	_update_energy_ui()
-	draw_cards(5 + draw_bonus)
-
-	# Determinar si Convicción está activa para este turno
-	var threshold = sanity_manager.get_threshold()
-	if threshold == SanityManager.Threshold.DORADO:
-		is_conviccion_active = true
-	elif threshold == SanityManager.Threshold.MURMULLOS:
-		is_conviccion_active = randf() > 0.4 # 40% de fallo
-		if not is_conviccion_active:
-			_flash_status("¡MURMULLOS: CONVICCIÓN FALLA!")
+	if is_final_boss:
+		results_ui.continue_btn.text = "FINALIZAR EXPEDICIÓN"
 	else:
-		is_conviccion_active = false
+		results_ui.continue_btn.text = "AÑADIR Y CONTINUAR"
 
-	_apply_powers() # Aplicar efectos de poderes activos
+	await get_tree().process_frame
+	for card_inst in results_ui.cards_container.get_children():
+		if card_inst is CardVisual:
+			card_inst.inspection_requested.connect(_show_card_detail)
 
-	# Efectos de Locura
-	if threshold == SanityManager.Threshold.LOCURA:
-		await get_tree().create_timer(0.6).timeout # Esperar a que las cartas se posicionen
-		# La carta bloqueada ya se decidió en draw_cards() para que vuele boca abajo
-		
-		# 1. Primera carta obligatoria al azar (Efecto existente)
-		_play_random_card_free()
+func _on_defeat_logic() -> void:
+	# No añadimos run_failed aquí, lo hacemos en _on_defeat_restart para dar opción de resumen
+	RunState.is_in_combat = false
+	RunState.combat_state = {}
+	results_ui.show_defeat("Tu sangre fertiliza las tierras de Valdris.")
+	results_ui.restart_btn.text = "TERMINAR PARTIDA"
 
-	turn_button.disabled = false
-	status_label.text = "TU TURNO"
+
+func _on_end_turn_pressed() -> void:
+	if fsm.current_state == CombatStateMachine.State.PLAYER_TURN:
+		await discard_hand()
+		fsm.change_state(CombatStateMachine.State.ENEMY_START)
+
 func _flash_status(msg: String) -> void:
-	status_label.text = msg
-	log_event(msg, "MADNESS")
-	var tween = create_tween()
-	tween.tween_interval(1.5)
-	tween.tween_callback(func(): if is_player_turn: status_label.text = "TU TURNO")
+	combat_ui.flash_status(msg, is_player_turn)
 
 func log_event(text: String, type: String = "INFO") -> void:
-	var label = RichTextLabel.new()
-	label.bbcode_enabled = true
-	label.fit_content = true
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	
-	var color = "#FFFFFF" # INFO
-	match type:
-		"PLAY": color = "#C8A84B" # Dorado
-		"DAMAGE": color = "#FF5555" # Rojo
-		"SANITY": color = "#55FF55" # Verde/Sanity
-		"MADNESS": color = "#AA55FF" # Púrpura
-		"ENEMY": color = "#FF9955" # Naranja
-		
-	label.text = "[color=%s][font_size=12]• %s[/color]" % [color, text]
-	combat_log.add_child(label)
-	
-	# Auto-scroll al final
-	await get_tree().process_frame
-	var scroll = combat_log.get_parent()
-	if scroll is ScrollContainer:
-		scroll.scroll_vertical = int(combat_log.size.y)
+	combat_ui.log_event(text, type)
 
 func _on_passive_tooltip_requested(title: String, desc: String, pos: Vector2) -> void:
 	_on_card_tooltip_dismissed() # Limpiar previos
 	var tt = tooltip_scene.instantiate()
-	tooltip_layer.add_child(tt)
+	combat_ui.add_tooltip(tt)
 	tt.display(title, desc, pos - Vector2(105 * 1.25, 50)) # Ajustar offset base
 	active_tooltips.append(tt)
 
-func _on_toggle_log_pressed() -> void:
-	log_panel.visible = !log_panel.visible
-
-func _on_clear_log_pressed() -> void:
-	for child in combat_log.get_children():
-		child.queue_free()
-
 func _play_random_card_free() -> void:
-	var hand = hand_container.get_children()
+	var hand = combat_ui.hand_container.get_children()
 	if hand.is_empty(): return
 	
 	var random_card = hand.pick_random()
@@ -1360,7 +1163,7 @@ func _apply_powers() -> void:
 	
 	# Contar cartas sagradas actualmente en la mano (ignorando las que se están borrando)
 	var sacred_count = 0
-	for child in hand_container.get_children():
+	for child in combat_ui.hand_container.get_children():
 		if child is CardVisual and not child.is_queued_for_deletion():
 			if child.card_data.is_sacred():
 				sacred_count += 1
@@ -1389,3 +1192,238 @@ func _apply_powers() -> void:
 			_flash_status("PODER EXPIRADO: " + data.card_name.to_upper())
 			
 	active_powers = powers_to_keep
+
+# ─────────────────────────────────────────────────────────────────────────────
+# INTRO
+# ─────────────────────────────────────────────────────────────────────────────
+
+func _play_combat_intro(e_name: String) -> void:
+	is_player_turn = true
+
+	var intro_layer := CanvasLayer.new()
+	intro_layer.layer = 100
+	add_child(intro_layer)
+
+	var intro_root := Control.new()
+	intro_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	intro_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	intro_layer.add_child(intro_root)
+
+	var fade_overlay := ColorRect.new()
+	fade_overlay.color = Color.BLACK
+	fade_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fade_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	intro_root.add_child(fade_overlay)
+
+	var title_panel := PanelContainer.new()
+	title_panel.custom_minimum_size = Vector2(500, 80)
+	title_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	intro_root.add_child(title_panel)
+	title_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 80)
+	title_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var title_style := StyleBoxFlat.new()
+	title_style.bg_color = Color(0.02, 0.02, 0.02, 0.9)
+	title_style.border_width_bottom = 2
+	title_style.border_color = Color("#C8A84B")
+	title_style.shadow_color = Color(0, 0, 0, 0.5)
+	title_style.shadow_size = 15
+	title_style.content_margin_left = 30
+	title_style.content_margin_right = 30
+	title_panel.add_theme_stylebox_override("panel", title_style)
+	var title_label := Label.new()
+	title_label.text = "𒀭  PRUEBA DE SANGRE  𒀭"
+	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_label.add_theme_font_size_override("font_size", 32)
+	title_label.add_theme_color_override("font_color", Color("#C8A84B"))
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_panel.add_child(title_label)
+	title_panel.modulate.a = 0
+
+	var dialogues := {
+		"El Cosechador": ["La luz no caerá ante una falsa cosecha.", "...tu sangre... abonará la tierra amarilla..."],
+		"Heraldo Menor": ["¡No escucharé las mentiras de Carcosa!", "Las estrellas negras ya han sido trazadas..."],
+		"Susurro del Rey": ["¡Mi fe arderá donde tu rey no puede mirar!", "El manto pálido te cubrirá... tarde o temprano..."]
+	}
+	var current_dialogue: Array = dialogues.get(e_name, ["La luz no temerá a la oscuridad.", "..."])
+
+	var diag_style := StyleBoxFlat.new()
+	diag_style.bg_color = Color(0, 0, 0, 0.6)
+	diag_style.border_width_bottom = 1
+	diag_style.border_color = Color("#C8A84B", 0.3)
+	diag_style.content_margin_left = 12
+	diag_style.content_margin_right = 12
+	diag_style.content_margin_top = 6
+	diag_style.content_margin_bottom = 6
+	diag_style.corner_radius_top_left = 8
+	diag_style.corner_radius_bottom_right = 8
+
+	var clea_cont := PanelContainer.new()
+	clea_cont.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clea_cont.add_theme_stylebox_override("panel", diag_style)
+	var clea_lbl := RichTextLabel.new()
+	clea_lbl.bbcode_enabled = true
+	clea_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clea_lbl.text = "[center][i][font_size=16]%s[/font_size][/i][/center]" % current_dialogue[0]
+	clea_lbl.fit_content = true
+	clea_lbl.custom_minimum_size = Vector2(280, 0)
+	clea_lbl.add_theme_color_override("default_color", Color("#EBC259"))
+	clea_cont.add_child(clea_lbl)
+	intro_root.add_child(clea_cont)
+	clea_cont.position = Vector2(350, 500)
+	clea_cont.modulate.a = 0
+
+	var enemy_cont := PanelContainer.new()
+	enemy_cont.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	enemy_cont.add_theme_stylebox_override("panel", diag_style)
+	var enemy_lbl := RichTextLabel.new()
+	enemy_lbl.bbcode_enabled = true
+	enemy_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	enemy_lbl.text = "[center][i][font_size=16]%s[/font_size][/i][/center]" % current_dialogue[1]
+	enemy_lbl.fit_content = true
+	enemy_lbl.custom_minimum_size = Vector2(280, 0)
+	enemy_lbl.add_theme_color_override("default_color", Color("#A53D3D"))
+	enemy_cont.add_child(enemy_lbl)
+	intro_root.add_child(enemy_cont)
+	enemy_cont.position = Vector2(1250, 450)
+	enemy_cont.modulate.a = 0
+
+	var main_tween := create_tween()
+	var ui_tween := create_tween()
+
+	_skip_intro_callable = func():
+		if main_tween: main_tween.kill()
+		if ui_tween: ui_tween.kill()
+		if is_instance_valid(intro_layer):
+			intro_layer.queue_free()
+		_skip_intro_callable = Callable()
+
+	main_tween.tween_property(fade_overlay, "modulate:a", 0.0, 0.8).set_trans(Tween.TRANS_SINE)
+	ui_tween.tween_interval(0.4)
+	ui_tween.tween_property(title_panel, "modulate:a", 1.0, 0.4)
+	ui_tween.tween_interval(0.8)
+	ui_tween.tween_property(title_panel, "modulate:a", 0.0, 0.3)
+	ui_tween.parallel().tween_property(clea_cont, "modulate:a", 1.0, 0.3)
+	ui_tween.parallel().tween_property(enemy_cont, "modulate:a", 1.0, 0.3)
+	ui_tween.tween_interval(1.6)
+	ui_tween.parallel().tween_property(clea_cont, "modulate:a", 0.0, 0.3)
+	ui_tween.parallel().tween_property(enemy_cont, "modulate:a", 0.0, 0.3)
+	ui_tween.tween_callback(func(): if _skip_intro_callable.is_valid(): _skip_intro_callable.call())
+
+# ─────────────────────────────────────────────────────────────────────────────
+# DEEP SAVE
+# ─────────────────────────────────────────────────────────────────────────────
+
+## Serializes the current mid-combat state into RunState.combat_state.
+func save_combat_state() -> void:
+	var hand_cards: Array[CardData] = []
+	for child in combat_ui.hand_container.get_children():
+		if child is CardVisual and not child.is_queued_for_deletion():
+			hand_cards.append(child.card_data)
+
+	RunState.combat_state = {
+		"hand": hand_cards,
+		"draw_pile": deck_manager.draw_pile.duplicate(),
+		"discard_pile": deck_manager.discard_pile.duplicate(),
+		"exhaust_pile": deck_manager.exhaust_pile.duplicate(),
+		"player_hp": player_current_health,
+		"player_block": player_block,
+		"player_strength": player_strength,
+		"player_vulnerable": player_vulnerable_turns,
+		"player_weak": player_weak_turns,
+		"energy": energy,
+		"turn_count": turn_count,
+		"cards_played_this_turn": cards_played_this_turn,
+		"active_powers": active_powers.duplicate(true),
+		"enemy_hp": enemy.current_health,
+		"enemy_block": enemy.block,
+		"enemy_strength": enemy.strength,
+		"enemy_vulnerable": enemy.vulnerable_turns,
+		"enemy_intention_idx": enemy.current_intention_index,
+		"sanity": sanity_manager.current_sanity
+	}
+
+## Injects a previously saved combat snapshot into the live combat state.
+## Called from _ready() when RunState.combat_state is non-empty.
+func _inject_combat_state() -> void:
+	var cs: Dictionary = RunState.combat_state
+
+	# Player
+	player_current_health = cs.get("player_hp", player_current_health)
+	player_block          = cs.get("player_block", 0)
+	player_strength       = cs.get("player_strength", 0)
+	player_vulnerable_turns = cs.get("player_vulnerable", 0)
+	player_weak_turns     = cs.get("player_weak", 0)
+	energy                = cs.get("energy", 3)
+	turn_count            = cs.get("turn_count", 1)
+	cards_played_this_turn = cs.get("cards_played_this_turn", 0)
+	var saved_powers: Array = cs.get("active_powers", [])
+	active_powers = saved_powers.duplicate(true)
+
+	# Sanity — already initialized from RunState; override with combat snapshot
+	if cs.has("sanity"):
+		sanity_manager.current_sanity = cs["sanity"]
+
+	# Enemy — enemy_data setter already called _setup_enemy(); override values
+	if cs.has("enemy_hp"):
+		enemy.current_health = cs["enemy_hp"]
+	if cs.has("enemy_block"):
+		enemy.block = cs["enemy_block"]
+	if cs.has("enemy_strength"):
+		enemy.strength = cs["enemy_strength"]
+	if cs.has("enemy_vulnerable"):
+		enemy.vulnerable_turns = cs["enemy_vulnerable"]
+	if cs.has("enemy_intention_idx"):
+		enemy.current_intention_index = cs["enemy_intention_idx"]
+
+	# Deck piles
+	var draw:    Array[CardData] = []
+	var discard: Array[CardData] = []
+	var exhaust: Array[CardData] = []
+	for c in cs.get("draw_pile", []):
+		if c is CardData: draw.append(c)
+	for c in cs.get("discard_pile", []):
+		if c is CardData: discard.append(c)
+	for c in cs.get("exhaust_pile", []):
+		if c is CardData: exhaust.append(c)
+	deck_manager.restore_piles(draw, discard, exhaust)
+
+	# Hand — recreate card visuals without draw animation
+	for c in cs.get("hand", []):
+		if c is CardData:
+			_add_card_to_hand(c, 0, true)
+
+	# Refresh all UIs with restored values
+	player_visual.setup(player_max_health, player_current_health, sanity_manager.max_sanity, sanity_manager.current_sanity)
+	player_visual.update_passive_icon(sanity_manager.get_threshold())
+	_update_energy_ui()
+	_update_player_status_ui()
+	_update_player_sanity_ui()
+	_update_piles_ui()
+	_update_turn_ui()
+	_update_sanity_visuals()
+	combat_ui.set_status_text("TU TURNO")
+	enemy.refresh_display()
+
+	fsm.resume_combat()
+
+## Saves the current combat state and returns to the main menu.
+## Only valid during the player's turn.
+func _on_save_and_quit_pressed() -> void:
+	if fsm.current_state != CombatStateMachine.State.PLAYER_TURN:
+		_flash_status("Solo puedes guardar durante tu turno.")
+		return
+
+	save_combat_state()
+	RunState.save_run_to_slot(ProgressionManager.current_slot)
+	ProgressionManager.save_progression()
+
+	var fade_overlay := ColorRect.new()
+	fade_overlay.color = Color.BLACK
+	fade_overlay.modulate.a = 0.0
+	fade_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fade_overlay.z_index = 100
+	add_child(fade_overlay)
+
+	var tween := create_tween().set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(fade_overlay, "modulate:a", 1.0, 0.6)
+	tween.tween_callback(func(): get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn"))

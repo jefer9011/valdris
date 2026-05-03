@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "ecos_de_giramecia"
+is_initially_locked = true
 card_name = "Ecos de Giramecia"
 card_type = 1
 rarity = 1

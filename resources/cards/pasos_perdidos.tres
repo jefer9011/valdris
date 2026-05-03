@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("1_script")
+id = "pasos_perdidos"
+is_initially_locked = true
 card_name = "Pasos Perdidos"
 card_type = 0
 targeting_mode = 1

@@ -15,6 +15,7 @@ signal tooltip_dismissed
 @onready var anim_player: AnimationPlayer = $AnimationPlayer
 @onready var passive_icon: Panel = %PassiveIcon
 @onready var passive_label: Label = %PassiveIcon/PassiveLabel
+@onready var passive_hover_area: Control = %PassiveHoverArea
 
 const STATUS_ICON_SCENE = preload("res://scenes/ui/components/status_icon.tscn")
 const POPUP_SCENE = preload("res://scenes/ui/components/damage_popup.tscn")
@@ -28,15 +29,15 @@ func setup(max_hp: int, current_hp: int, max_sanity: int, current_sanity: int) -
 
 func _ready() -> void:
 	play_idle()
-	passive_icon.mouse_entered.connect(_on_passive_hovered)
-	passive_icon.mouse_exited.connect(_on_passive_unhovered)
+	passive_hover_area.mouse_entered.connect(_on_passive_hovered)
+	passive_hover_area.mouse_exited.connect(_on_passive_unhovered)
 
 func update_passive_icon(threshold: int) -> void:
 	match threshold:
 		0: # DORADO
 			passive_label.text = "◈"
 			current_passive_title = "CONVICCIÓN"
-			current_passive_desc = "La fe de Clea es inquebrantable. Las cartas Sagradas otorgan +2 de bloqueo adicional."
+			current_passive_desc = "La primera carta que juegas cada turno cuesta 1 de energía menos."
 			passive_label.modulate = Color(0.92, 0.76, 0.35)
 		1: # MURMULLOS
 			passive_label.text = "◇"
@@ -54,8 +55,17 @@ func update_passive_icon(threshold: int) -> void:
 			current_passive_desc = "Impulso Ciego: Juegas una carta gratis al azar por turno.\nMente Fracturada: Una carta de tu mano se bloquea."
 			passive_label.modulate = Color(0.6, 0.4, 0.8)
 
+func pulse_passive_icon() -> void:
+	if not is_instance_valid(passive_icon):
+		return
+	var tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	passive_icon.scale = Vector2(1.18, 1.18)
+	passive_icon.self_modulate = Color(1.35, 1.25, 0.75)
+	tween.parallel().tween_property(passive_icon, "scale", Vector2.ONE, 0.35)
+	tween.parallel().tween_property(passive_icon, "self_modulate", Color.WHITE, 0.35)
+
 func _on_passive_hovered() -> void:
-	var pos = passive_icon.global_position + Vector2(passive_icon.size.x / 2, -10)
+	var pos = passive_hover_area.global_position + Vector2(passive_hover_area.size.x / 2, -10)
 	passive_tooltip_requested.emit(current_passive_title, current_passive_desc, pos)
 
 func _on_passive_unhovered() -> void:
@@ -95,6 +105,15 @@ func _highlight(enabled: bool) -> void:
 	if enabled:
 		tween.tween_property(panel, "modulate", Color(1.5, 1.5, 1.5), 0.1)
 		tween.parallel().tween_property(panel, "scale", Vector2(1.05, 1.05), 0.1)
+	else:
+		tween.tween_property(panel, "modulate", Color.WHITE, 0.1)
+		tween.parallel().tween_property(panel, "scale", Vector2.ONE, 0.1)
+
+func _highlight_invalid(enabled: bool) -> void:
+	var tween = create_tween()
+	if enabled:
+		tween.tween_property(panel, "modulate", Color(1.7, 0.25, 0.2), 0.1)
+		tween.parallel().tween_property(panel, "scale", Vector2(0.97, 0.97), 0.1)
 	else:
 		tween.tween_property(panel, "modulate", Color.WHITE, 0.1)
 		tween.parallel().tween_property(panel, "scale", Vector2.ONE, 0.1)

@@ -8,7 +8,10 @@
 
 [resource]
 script = ExtResource("5_script")
+id = "avanzar"
+is_initially_locked = false
 card_name = "Avanzar"
+
 card_type = 0
 targeting_mode = 1
 energy_cost = 0

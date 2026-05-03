@@ -14,6 +14,12 @@ var start_pos: Vector2 = Vector2.ZERO
 var target_pos: Vector2 = Vector2.ZERO
 var is_active: bool = false
 var current_target: Node = null
+var current_hover_target: Node = null
+var current_hover_is_valid: bool = false
+var target_validator: Callable
+
+const VALID_COLOR := Color(0.95, 0.76, 0.28, 0.95)
+const INVALID_COLOR := Color(1.0, 0.18, 0.12, 0.95)
 
 func _ready() -> void:
 	visible = false
@@ -36,7 +42,7 @@ func _check_for_targets() -> void:
 	query.collision_mask = target_mask
 	
 	var results = space_state.intersect_point(query)
-	var new_target = null
+	var new_hover_target = null
 	
 	if not results.is_empty():
 		# Buscamos el objeto visual que contiene esta área
@@ -45,33 +51,55 @@ func _check_for_targets() -> void:
 			var potential_target = collider.get_parent()
 			# Verificamos si es un objetivo válido (Enemigo o Jugador)
 			if potential_target.has_signal("targeted"):
-				new_target = potential_target
+				new_hover_target = potential_target
 	
-	if new_target != current_target:
-		if current_target and current_target.has_method("_highlight"):
-			current_target._highlight(false)
+	var new_hover_is_valid := false
+	if is_instance_valid(new_hover_target):
+		new_hover_is_valid = true
+		if target_validator.is_valid():
+			new_hover_is_valid = target_validator.call(new_hover_target)
+	var new_target = new_hover_target if new_hover_is_valid else null
+
+	if new_hover_target != current_hover_target or new_hover_is_valid != current_hover_is_valid:
+		_clear_hover_feedback()
 		
+		current_hover_target = new_hover_target
+		current_hover_is_valid = new_hover_is_valid
 		current_target = new_target
 		target_changed.emit(current_target)
 		
-		if current_target and current_target.has_method("_highlight"):
-			current_target._highlight(true)
+		if is_instance_valid(current_hover_target):
+			if current_hover_is_valid and current_hover_target.has_method("_highlight"):
+				current_hover_target._highlight(true)
+			elif not current_hover_is_valid and current_hover_target.has_method("_highlight_invalid"):
+				current_hover_target._highlight_invalid(true)
+	
+	_update_color()
 
-func start_targeting(from_pos: Vector2) -> void:
+func start_targeting(from_pos: Vector2, validator: Callable = Callable()) -> void:
 	start_pos = from_pos
 	global_position = Vector2.ZERO
+	target_validator = validator
 	is_active = true
 	visible = true
 	current_target = null
+	current_hover_target = null
+	current_hover_is_valid = false
+	_update_color()
 
 func stop_targeting() -> Node:
 	var final_target = current_target
 	is_active = false
 	visible = false
-	if current_target and current_target.has_method("_highlight"):
-		current_target._highlight(false)
+	_clear_hover_feedback()
 	current_target = null
+	current_hover_target = null
+	current_hover_is_valid = false
+	target_validator = Callable()
 	return final_target
+
+func is_over_invalid_target() -> bool:
+	return is_instance_valid(current_hover_target) and not current_hover_is_valid
 
 func update_curve() -> void:
 	var mid_point = (start_pos + target_pos) / 2.0
@@ -95,3 +123,14 @@ func update_curve() -> void:
 	if points_count >= 2:
 		var last_dir = (target_pos - line.get_point_position(points_count - 2)).normalized()
 		head.rotation = last_dir.angle() + PI/2
+
+func _clear_hover_feedback() -> void:
+	if current_hover_is_valid and is_instance_valid(current_hover_target) and current_hover_target.has_method("_highlight"):
+		current_hover_target._highlight(false)
+	elif not current_hover_is_valid and is_instance_valid(current_hover_target) and current_hover_target.has_method("_highlight_invalid"):
+		current_hover_target._highlight_invalid(false)
+
+func _update_color() -> void:
+	var color := INVALID_COLOR if is_over_invalid_target() else VALID_COLOR
+	line.default_color = color
+	head.color = Color(color.r, color.g, color.b, 1.0)

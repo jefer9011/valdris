@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "pilar_de_los_caidos"
+is_initially_locked = true
 card_name = "Pilar de los Caídos"
 card_type = 1
 targeting_mode = 0

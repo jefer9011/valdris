@@ -1,0 +1,91 @@
+class_name CombatUI
+extends Node
+## Gestor de la interfaz de usuario de combate.
+##
+## Centraliza las referencias y actualizaciones de los elementos visuales del combate.
+
+# === Nodos de UI ===
+@onready var hand_container: Control = $"../UILayer/PlayerUI/Hand"
+@onready var energy_container: Panel = $"../DistortedUILayer/DistortedUI/EnergyContainer"
+@onready var energy_label: Label = $"../DistortedUILayer/DistortedUI/EnergyContainer/EnergyLabel"
+@onready var turn_button: Button = $"../DistortedUILayer/DistortedUI/EndTurnButton"
+@onready var status_label: Label = $"../DistortedUILayer/DistortedUI/StatusLabel"
+@onready var tooltip_layer: Control = $"../UILayer/PlayerUI/TooltipLayer"
+@onready var draw_pile_container: Panel = $"../DistortedUILayer/DistortedUI/DrawPileContainer"
+@onready var discard_pile_container: Panel = $"../DistortedUILayer/DistortedUI/DiscardPileContainer"
+@onready var draw_count_label: Label = $"../DistortedUILayer/DistortedUI/DrawPileContainer/DrawCountLabel"
+@onready var discard_count_label: Label = $"../DistortedUILayer/DistortedUI/DiscardPileContainer/DiscardCountLabel"
+
+@onready var deck_viewer_button: Button = %DeckViewerButton
+@onready var codex_button: Button = %CodexButton
+@onready var toggle_log_btn: Button = %ToggleLogBtn
+@onready var log_panel: Panel = %LogPanel
+@onready var clear_log_btn: Button = %ClearLogBtn
+@onready var detail_overlay: ColorRect = %DetailOverlay
+@onready var detail_prev_btn: Button = %DetailOverlay/PrevButton
+@onready var detail_next_btn: Button = %DetailOverlay/NextButton
+@onready var combat_log: VBoxContainer = %CombatLog
+
+# === Métodos de Actualización ===
+
+func update_energy(current: int, max_val: int) -> void:
+	if not is_instance_valid(energy_label): return
+	energy_label.text = "Energía: " + str(current) + " / " + str(max_val)
+
+func update_pile_counts(draw_size: int, discard_size: int) -> void:
+	if not is_instance_valid(draw_count_label) or not is_instance_valid(discard_count_label): return
+	draw_count_label.text = "Mazo: " + str(draw_size)
+	discard_count_label.text = "Descarte: " + str(discard_size)
+
+func set_status_text(msg: String) -> void:
+	if not is_instance_valid(status_label): return
+	status_label.text = msg
+
+func set_turn_button_enabled(enabled: bool) -> void:
+	turn_button.disabled = !enabled
+
+func set_turn_button_text(text: String) -> void:
+	turn_button.text = text
+
+func add_tooltip(tooltip: Node) -> void:
+	tooltip_layer.add_child(tooltip)
+
+func log_event(text: String, type: String = "INFO") -> void:
+	var label = RichTextLabel.new()
+	label.bbcode_enabled = true
+	label.fit_content = true
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var color = "#FFFFFF" # INFO
+	match type:
+		"PLAY": color = "#C8A84B" # Dorado
+		"DAMAGE": color = "#FF5555" # Rojo
+		"SANITY": color = "#55FF55" # Verde/Sanity
+		"MADNESS": color = "#AA55FF" # Púrpura
+		"ENEMY": color = "#FF9955" # Naranja
+
+	label.text = "[color=%s][font_size=12]• %s[/color]" % [color, text]
+	combat_log.add_child(label)
+	
+	# Auto-scroll
+	var scroll = combat_log.get_parent()
+	if scroll is ScrollContainer:
+		await get_tree().process_frame
+		scroll.scroll_vertical = int(combat_log.size.y)
+
+func clear_log() -> void:
+	for child in combat_log.get_children():
+		child.queue_free()
+
+func toggle_log() -> void:
+	log_panel.visible = !log_panel.visible
+
+func flash_status(msg: String, is_player_turn: bool) -> void:
+	if not is_instance_valid(status_label): return
+	status_label.text = msg
+	var tween = create_tween()
+	tween.tween_interval(1.5)
+	tween.tween_callback(func():
+		if is_player_turn and is_instance_valid(status_label):
+			status_label.text = "TU TURNO"
+	)

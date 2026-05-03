@@ -8,7 +8,10 @@
 
 [resource]
 script = ExtResource("5_script")
+id = "doctrina_palida"
+is_initially_locked = true
 card_name = "Doctrina Pálida"
+
 card_type = 2
 targeting_mode = 0
 energy_cost = 2

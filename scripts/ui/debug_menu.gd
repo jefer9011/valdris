@@ -7,6 +7,7 @@ signal set_sanity_requested(value: int)
 signal add_energy_requested(amount: int)
 signal kill_enemy_requested
 signal force_transformations_requested
+signal fill_codex_requested
 
 @onready var panel: PanelContainer = %DebugPanel
 @onready var toggle_btn: Button = %ToggleDebugBtn
@@ -37,3 +38,6 @@ func _on_kill_enemy_pressed() -> void:
 
 func _on_force_transformations_pressed() -> void:
 	force_transformations_requested.emit()
+
+func _on_fill_codex_pressed() -> void:
+	fill_codex_requested.emit()

@@ -5,7 +5,10 @@
 
 [resource]
 script = ExtResource("1_script")
+id = "muro_de_negacion"
+is_initially_locked = true
 card_name = "Muro de Negación"
+
 card_type = 1
 targeting_mode = 0
 energy_cost = 1

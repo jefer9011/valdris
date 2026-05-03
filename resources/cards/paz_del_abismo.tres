@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("1_script")
+id = "paz_del_abismo"
+is_initially_locked = true
 card_name = "Paz del Abismo"
 card_type = 1
 targeting_mode = 0

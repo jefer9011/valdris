@@ -20,6 +20,9 @@ var current_block: int = 0
 var _catchup_tween: Tween
 
 func _ready() -> void:
+	for child in find_children("*", "Control", true, false):
+		if child != self:
+			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Asegurarnos de que el pivot esté bien para la animación de escala del escudo
 	block_container.pivot_offset = block_container.size / 2
 	_update_visuals(true) # Forzar actualización inmediata al inicio

@@ -11,13 +11,15 @@ config_version=5
 [application]
 
 config/name="Valdris"
-run/main_scene="res://scenes/map/map.tscn"
+run/main_scene="res://scenes/ui/main_menu.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"
 
 [autoload]
 
 RunState="*res://scripts/data/run_state.gd"
+ProgressionManager="*res://scripts/data/progression_manager.gd"
+CardPoolManager="*res://scripts/data/card_pool_manager.gd"
 
 [display]
 

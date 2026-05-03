@@ -1,6 +1,20 @@
-[gd_scene format=3 uid="uid://c8n6q8n6q8n6q"]
+[gd_scene load_steps=3 format=3 uid="uid://c8n6q8n6q8n6q"]
 
 [ext_resource type="Script" path="res://scripts/ui/health_bar.gd" id="1_script"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_block_badge"]
+bg_color = Color(0.06, 0.16, 0.34, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.45, 0.72, 1, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+shadow_color = Color(0.1, 0.35, 1, 0.45)
+shadow_size = 6
 
 [node name="HealthBarUI" type="Control"]
 custom_minimum_size = Vector2(200, 24)
@@ -68,41 +82,54 @@ layout_mode = 1
 anchors_preset = 4
 anchor_top = 0.5
 anchor_bottom = 0.5
-offset_left = -15.0
-offset_top = -15.0
-offset_right = 15.0
-offset_bottom = 15.0
+offset_left = -20.0
+offset_top = -13.0
+offset_right = 20.0
+offset_bottom = 13.0
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Icon" type="Label" parent="BlockIconContainer"]
+[node name="BadgeBG" type="Panel" parent="BlockIconContainer"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_font_sizes/font_size = 20
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_block_badge")
+
+[node name="Icon" type="Label" parent="BlockIconContainer"]
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 1.0
+offset_left = 2.0
+offset_top = -13.0
+offset_right = 20.0
+offset_bottom = 13.0
+grow_vertical = 2
+theme_override_font_sizes/font_size = 15
 text = "🛡️"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="BlockText" type="Label" parent="BlockIconContainer"]
 layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
+anchors_preset = 6
+anchor_left = 1.0
 anchor_top = 0.5
-anchor_right = 0.5
+anchor_right = 1.0
 anchor_bottom = 0.5
-offset_left = -15.0
+offset_left = -22.0
 offset_top = -10.0
-offset_right = 15.0
+offset_right = -1.0
 offset_bottom = 10.0
-grow_horizontal = 2
+grow_horizontal = 0
 grow_vertical = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 12
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 13
 text = "10"
 horizontal_alignment = 1
 vertical_alignment = 1

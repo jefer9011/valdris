@@ -17,6 +17,10 @@ enum ViewMode { HAND, DETAIL, GRID, BACK, REWARD }
 # --- Paleta de Clea ---
 const CLEA_GOLD := Color(0.92, 0.76, 0.35, 1)    # #EBC259 - Oro más brillante y vibrante
 const CLEA_BG   := Color(0.047, 0.039, 0.031, 1) # #0C0A08 - Casi negro
+const DAMAGE_COLOR := "#FF6666"
+const BLOCK_COLOR := "#66AAFF"
+const SANITY_COLOR := "#B36DFF"
+const ENERGY_COLOR := "#EBC259"
 
 # Radios de esquina uniformes (limpios y consistentes)
 const SCALE_FACTOR := 1.25
@@ -61,7 +65,7 @@ var current_sanity: int = 100
 var current_threshold: int = 0
 var is_hovered: bool = false
 var is_leaving: bool = false # Flag para ignorar esta carta en la reorganización de la mano
-var is_locked: bool = true   # Bloquea interacciones durante animaciones críticas
+var is_locked: bool = false   # Por defecto NO bloqueado
 var _tween: Tween
 var _tooltip_timer: SceneTreeTimer
 
@@ -72,6 +76,7 @@ var _tooltip_timer: SceneTreeTimer
 @onready var name_label: Label           = $VisualRoot/ContentLayer/MainVBox/HeaderHBox/NameLabel
 @onready var cost_badge: Container       = $VisualRoot/ContentLayer/MainVBox/HeaderHBox/CostBadge
 @onready var cost_label: Label           = $VisualRoot/ContentLayer/MainVBox/HeaderHBox/CostBadge/CostLabel
+@onready var conviction_discount_label: Label = $VisualRoot/ContentLayer/MainVBox/HeaderHBox/ConvictionDiscountLabel
 @onready var type_label: Label           = $VisualRoot/ContentLayer/MainVBox/TypeBadge/TypeLabel
 @onready var art_texture_node: TextureRect = $VisualRoot/BackgroundLayer/ArtTexture
 @onready var art_madness_overlay: ColorRect = %ArtMadnessOverlay
@@ -194,7 +199,8 @@ func update_sanity_values(sanity: int, threshold_index: int) -> void:
 			shake()
 		else:
 			# Si no cambia de carta pero el umbral es nuevo, refrescamos visuales (para sombras/filtros)
-			_update_visuals()
+			if is_node_ready():
+				_update_visuals()
 
 func _apply_view_mode() -> void:
 	# Por defecto, el contenido es visible y el dorso no
@@ -219,8 +225,8 @@ func _apply_view_mode() -> void:
 			mouse_filter = Control.MOUSE_FILTER_STOP
 			# Ajustar dorso para mano
 			if back_layer and is_madness_blocked:
-				back_layer.get_node("RuneDeco").add_theme_font_size_override("font_size", 100 * SCALE_FACTOR)
-				back_layer.get_node("Title").add_theme_font_size_override("font_size", 14 * SCALE_FACTOR)
+				back_layer.get_node("RuneDeco").add_theme_font_size_override("font_size", int(100 * SCALE_FACTOR))
+				back_layer.get_node("Title").add_theme_font_size_override("font_size", int(14 * SCALE_FACTOR))
 
 		ViewMode.REWARD:
 			custom_minimum_size = Vector2(220, 308) * SCALE_FACTOR
@@ -241,8 +247,8 @@ func _apply_view_mode() -> void:
 			mouse_filter = Control.MOUSE_FILTER_IGNORE
 			# Ajustar dorso para detalle
 			if back_layer and is_madness_blocked:
-				back_layer.get_node("RuneDeco").add_theme_font_size_override("font_size", 200 * SCALE_FACTOR)
-				back_layer.get_node("Title").add_theme_font_size_override("font_size", 28 * SCALE_FACTOR)
+				back_layer.get_node("RuneDeco").add_theme_font_size_override("font_size", int(200 * SCALE_FACTOR))
+				back_layer.get_node("Title").add_theme_font_size_override("font_size", int(28 * SCALE_FACTOR))
 
 		ViewMode.GRID:
 			custom_minimum_size = Vector2(220, 308) * SCALE_FACTOR * 0.7
@@ -262,8 +268,8 @@ func _apply_view_mode() -> void:
 			art_texture_node.visible = false
 			if back_layer:
 				back_layer.visible = true
-				back_layer.get_node("RuneDeco").add_theme_font_size_override("font_size", 200 * SCALE_FACTOR)
-				back_layer.get_node("Title").add_theme_font_size_override("font_size", 28 * SCALE_FACTOR)
+				back_layer.get_node("RuneDeco").add_theme_font_size_override("font_size", int(200 * SCALE_FACTOR))
+				back_layer.get_node("Title").add_theme_font_size_override("font_size", int(28 * SCALE_FACTOR))
 			mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	pivot_offset = size / 2
@@ -288,6 +294,7 @@ func _setup_hover_events() -> void:
 	mouse_exited.connect(_on_mouse_exited)
 
 var is_dragging: bool = false
+var is_targeting_active: bool = false
 
 func shake() -> void:
 	var shake_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -300,8 +307,14 @@ func shake() -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if is_locked: return
-	if view_mode != ViewMode.HAND and not is_madness_blocked: return
 	if not card_data: return
+
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		inspection_requested.emit(self)
+		get_viewport().set_input_as_handled()
+		return
+
+	if view_mode != ViewMode.HAND and not is_madness_blocked: return
 	
 	if is_madness_blocked:
 		if event is InputEventMouseButton and event.pressed:
@@ -329,14 +342,34 @@ func _gui_input(event: InputEvent) -> void:
 				if is_dragging:
 					is_dragging = false
 					targeting_ended.emit(self)
+
+func get_targeting_origin() -> Vector2:
+	if is_instance_valid(visual_root):
+		return visual_root.get_global_rect().get_center()
+	return get_global_rect().get_center()
+
+func set_targeting_active(active: bool) -> void:
+	is_targeting_active = active
+	if not is_node_ready():
+		return
+	if active:
+		is_hovered = true
+		z_index = 30
+		_tooltip_timer = null
+		tooltip_dismissed.emit()
+		_animate_hover()
+		_apply_targeting_visuals(true)
+	else:
+		is_hovered = get_global_rect().has_point(get_global_mouse_position())
+		z_index = 10 if is_hovered else 0
+		_animate_hover()
+		_apply_targeting_visuals(false)
 		
-		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-			inspection_requested.emit(self)
-			get_viewport().set_input_as_handled()
-
-# --- Estado de Jugabilidad ---
+	# --- Estado de Jugabilidad ---
 var is_playable: bool = true
-
+var _conviction_discount_active: bool = false
+var _conviction_discount_cost: int = 0
+	
 func set_playable(value: bool) -> void:
 	is_playable = value
 	if not is_node_ready(): return
@@ -354,10 +387,38 @@ func set_playable(value: bool) -> void:
 		cost_label.add_theme_color_override("font_color", Color.RED) # Coste en rojo
 		cost_badge.modulate = Color(2.0, 0.3, 0.3) # Círculo rojo vibrante
 
+	_apply_conviction_discount_visuals()
+
+func set_conviction_discount(active: bool, discounted_cost: int = 0) -> void:
+	_conviction_discount_active = active
+	_conviction_discount_cost = max(0, discounted_cost)
+	if is_node_ready():
+		_apply_conviction_discount_visuals()
+
+static var _currently_hovered_card: CardVisual = null
+
 func _on_mouse_entered() -> void:
-	if is_locked or view_mode == ViewMode.DETAIL: return
-	if view_mode == ViewMode.GRID: return
+	if view_mode == ViewMode.DETAIL: return
+	
 	is_hovered = true
+	
+	if _currently_hovered_card and _currently_hovered_card != self:
+		_currently_hovered_card._on_mouse_exited()
+	_currently_hovered_card = self
+	
+	if view_mode == ViewMode.GRID:
+		_animate_grid_hover(true)
+		return
+
+	if view_mode == ViewMode.REWARD:
+		z_index = 10
+		if glow_node and is_playable:
+			var reward_g_tween = create_tween()
+			reward_g_tween.tween_property(glow_node, "modulate:a", 1.0, 0.2)
+		return
+
+	if is_locked: return
+
 	z_index = 10
 	_animate_hover()
 
@@ -390,9 +451,31 @@ func _request_tooltips() -> void:
 		transforms_tooltip_requested.emit(_transforms_provisional, visual_width)
 
 func _on_mouse_exited() -> void:
-	if is_locked or view_mode == ViewMode.DETAIL: return
-	if view_mode == ViewMode.GRID: return
+	if view_mode == ViewMode.DETAIL: return
+	if is_targeting_active:
+		_tooltip_timer = null
+		tooltip_dismissed.emit()
+		return
+	
 	is_hovered = false
+	if _currently_hovered_card == self:
+		_currently_hovered_card = null
+	
+	if view_mode == ViewMode.GRID:
+		_animate_grid_hover(false)
+		return
+
+	if view_mode == ViewMode.REWARD:
+		z_index = 0
+		if glow_node:
+			var reward_g_tween = create_tween()
+			reward_g_tween.tween_property(glow_node, "modulate:a", 0.0, 0.2)
+		_tooltip_timer = null
+		tooltip_dismissed.emit()
+		return
+
+	if is_locked: return
+
 	z_index = 0
 	_animate_hover()
 	
@@ -404,6 +487,14 @@ func _on_mouse_exited() -> void:
 	# Limpiar temporizador y ocultar tooltips inmediatamente
 	_tooltip_timer = null
 	tooltip_dismissed.emit()
+
+func _animate_grid_hover(hover: bool) -> void:
+	var t = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	if hover:
+		t.tween_property(self, "rotation_degrees", 2.0, 0.1)
+		t.tween_property(self, "rotation_degrees", 0.0, 0.1)
+	else:
+		t.tween_property(self, "rotation_degrees", 0.0, 0.2)
 
 func animate_to_position(pos: Vector2, rot: float, delay: float = 0.0) -> void:
 	target_pos = pos
@@ -438,7 +529,12 @@ func animate_to_position(pos: Vector2, rot: float, delay: float = 0.0) -> void:
 		_tween.parallel().tween_property(glow_node, "rotation", -target_rot, 0.4)
 		_tween.parallel().tween_property(glow_node, "scale", Vector2(1.1, 1.1), 0.4)
 	
-	_tween.tween_callback(func(): is_locked = false)
+	_tween.tween_callback(_unlock_after_motion)
+
+func _unlock_after_motion() -> void:
+	is_locked = false
+	if view_mode == ViewMode.HAND and get_global_rect().has_point(get_global_mouse_position()):
+		_on_mouse_entered()
 
 func _animate_hover() -> void:
 	if _tween: _tween.kill()
@@ -462,8 +558,35 @@ func _animate_hover() -> void:
 		_tween.parallel().tween_property(glow_node, "rotation", 0.0, 0.2)
 		_tween.parallel().tween_property(glow_node, "scale", Vector2.ONE, 0.2)
 
+func _apply_targeting_visuals(active: bool) -> void:
+	if not is_instance_valid(border_panel):
+		return
+
+	if active:
+		var style: StyleBoxFlat = border_panel.get_theme_stylebox("panel").duplicate()
+		style.border_color = Color("#FFD76A")
+		style.border_width_left = 4
+		style.border_width_top = 4
+		style.border_width_right = 4
+		style.border_width_bottom = 4
+		style.shadow_color = Color("#FFD76A", 0.75)
+		style.shadow_size = 18
+		border_panel.add_theme_stylebox_override("panel", style)
+
+		if is_instance_valid(glow_node):
+			var glow_style: StyleBoxFlat = glow_node.get_theme_stylebox("panel").duplicate()
+			glow_style.shadow_color = Color("#FFD76A", 0.9)
+			glow_style.shadow_size = 18
+			glow_node.add_theme_stylebox_override("panel", glow_style)
+			glow_node.modulate.a = 1.0
+	else:
+		_update_visuals()
+		if is_instance_valid(glow_node):
+			glow_node.modulate.a = 1.0 if is_hovered else 0.0
+
 func _update_visuals() -> void:
 	if not card_data: return
+	if not _can_update_visuals(): return
 
 	# Ratio de escalado interno relativo al modo de vista
 	var internal_scale = SCALE_FACTOR
@@ -477,7 +600,7 @@ func _update_visuals() -> void:
 	var type_color = TYPE_COLORS.get(c_type, CLEA_GOLD)
 
 	# Header y Textos base (Dorado brillante)
-	var corrupted_cost = _corrupt_text(str(card_data.energy_cost), current_threshold)
+	var corrupted_cost = _get_safe_cost_text(card_data)
 	cost_label.text = corrupted_cost
 	
 	var corrupted_name = _corrupt_text(card_data.card_name, current_threshold)
@@ -493,49 +616,49 @@ func _update_visuals() -> void:
 	
 	if card_data.rarity == CardData.Rarity.LEGENDARY:
 		style.border_color = Color("#FFD700") # Oro Sol
-		style.border_width_left = 4 * internal_scale
-		style.border_width_top = 4 * internal_scale
-		style.border_width_right = 4 * internal_scale
-		style.border_width_bottom = 4 * internal_scale
+		style.border_width_left = int(4 * internal_scale)
+		style.border_width_top = int(4 * internal_scale)
+		style.border_width_right = int(4 * internal_scale)
+		style.border_width_bottom = int(4 * internal_scale)
 		style.shadow_color = Color("#FFD700", 0.4)
-		style.shadow_size = 12 * internal_scale
+		style.shadow_size = int(12 * internal_scale)
 	else:
 		style.border_color = CLEA_GOLD
 		style.border_color.a = 0.9
-		style.border_width_left = 2 * internal_scale
-		style.border_width_top = 2 * internal_scale
-		style.border_width_right = 2 * internal_scale
-		style.border_width_bottom = 2 * internal_scale
+		style.border_width_left = int(2 * internal_scale)
+		style.border_width_top = int(2 * internal_scale)
+		style.border_width_right = int(2 * internal_scale)
+		style.border_width_bottom = int(2 * internal_scale)
 		style.shadow_size = 0
 
-	style.corner_radius_top_left = 12 * internal_scale
-	style.corner_radius_top_right = 12 * internal_scale
-	style.corner_radius_bottom_right = 12 * internal_scale
-	style.corner_radius_bottom_left = 12 * internal_scale
+	style.corner_radius_top_left = int(12 * internal_scale)
+	style.corner_radius_top_right = int(12 * internal_scale)
+	style.corner_radius_bottom_right = int(12 * internal_scale)
+	style.corner_radius_bottom_left = int(12 * internal_scale)
 	border_panel.add_theme_stylebox_override("panel", style)
 
 	# Fondo uniforme
 	var bg_style: StyleBoxFlat = visual_root.get_theme_stylebox("panel").duplicate()
-	bg_style.corner_radius_top_left = 12 * internal_scale
-	bg_style.corner_radius_top_right = 12 * internal_scale
-	bg_style.corner_radius_bottom_right = 12 * internal_scale
-	bg_style.corner_radius_bottom_left = 12 * internal_scale
+	bg_style.corner_radius_top_left = int(12 * internal_scale)
+	bg_style.corner_radius_top_right = int(12 * internal_scale)
+	bg_style.corner_radius_bottom_right = int(12 * internal_scale)
+	bg_style.corner_radius_bottom_left = int(12 * internal_scale)
 	visual_root.add_theme_stylebox_override("panel", bg_style)
 
 	# 2. Brillo basado en el personaje (Dorado unificado)
 	if glow_node:
 		var glow_style: StyleBoxFlat = glow_node.get_theme_stylebox("panel").duplicate()
-		if current_threshold >= 3: glow_style.shadow_color = Color(0.8, 0.0, 0.0, 0.8) 
+		if current_threshold >= 3: glow_style.shadow_color = Color(0.8, 0.0, 0.0, 0.8)
 		elif current_threshold >= 2: glow_style.shadow_color = Color(0.5, 0.0, 0.5, 0.7)
 		else:
 			glow_style.shadow_color = CLEA_GOLD
 			glow_style.shadow_color.a = 0.8
-			
-		glow_style.shadow_size = 12 * internal_scale
-		glow_style.corner_radius_top_left = 12 * internal_scale
-		glow_style.corner_radius_top_right = 12 * internal_scale
-		glow_style.corner_radius_bottom_right = 12 * internal_scale
-		glow_style.corner_radius_bottom_left = 12 * internal_scale
+
+		glow_style.shadow_size = int(12 * internal_scale)
+		glow_style.corner_radius_top_left = int(12 * internal_scale)
+		glow_style.corner_radius_top_right = int(12 * internal_scale)
+		glow_style.corner_radius_bottom_right = int(12 * internal_scale)
+		glow_style.corner_radius_bottom_left = int(12 * internal_scale)
 		glow_node.add_theme_stylebox_override("panel", glow_style)
 		if not is_hovered: glow_node.modulate.a = 0.0
 
@@ -543,10 +666,10 @@ func _update_visuals() -> void:
 	var badge_container = type_label.get_parent()
 	var badge_style: StyleBoxFlat = badge_container.get_theme_stylebox("panel").duplicate()
 	badge_style.bg_color = type_color
-	badge_style.border_width_left = 1 * internal_scale
-	badge_style.border_width_right = 1 * internal_scale
-	badge_style.border_width_top = 1 * internal_scale
-	badge_style.border_width_bottom = 1 * internal_scale
+	badge_style.border_width_left = int(1 * internal_scale)
+	badge_style.border_width_right = int(1 * internal_scale)
+	badge_style.border_width_top = int(1 * internal_scale)
+	badge_style.border_width_bottom = int(1 * internal_scale)
 	badge_style.border_color = CLEA_GOLD
 	badge_style.border_color.a = 0.5
 	badge_container.add_theme_stylebox_override("panel", badge_style)
@@ -591,16 +714,28 @@ func _update_visuals() -> void:
 	var block_str = str(effective_block)
 	
 	if current_threshold >= 2:
-		damage_str = _corrupt_text(damage_str, current_threshold)
-		block_str = _corrupt_text(block_str, current_threshold)
+		damage_str = _corrupt_text(damage_str, current_threshold, true)
+		block_str = _corrupt_text(block_str, current_threshold, true)
 
 	if effective_damage != card_data.damage or current_threshold >= 2:
-		damage_str = "[b][color=#FF6666]" + damage_str + "[/color][/b]"
+		damage_str = _wrap_metric(damage_str, DAMAGE_COLOR)
 	if effective_block != card_data.block or current_threshold >= 2:
-		block_str = "[b][color=#66AAFF]" + block_str + "[/color][/b]"
+		block_str = _wrap_metric(block_str, BLOCK_COLOR)
 
 	if card_data.damage > 0: display_desc = display_desc.replace(str(card_data.damage), damage_str)
 	if card_data.block > 0: display_desc = display_desc.replace(str(card_data.block), block_str)
+	if card_data.sanity_restore > 0:
+		display_desc = _highlight_metric_value(display_desc, card_data.sanity_restore, SANITY_COLOR, current_threshold)
+	if card_data.sanity_loss > 0:
+		display_desc = _highlight_metric_value(display_desc, card_data.sanity_loss, SANITY_COLOR, current_threshold)
+	if card_data.self_damage > 0:
+		display_desc = _highlight_metric_value(display_desc, card_data.self_damage, DAMAGE_COLOR, current_threshold)
+	if card_data.energy_gain > 0:
+		display_desc = _highlight_metric_value(display_desc, card_data.energy_gain, ENERGY_COLOR, current_threshold)
+	if card_data.draw_count > 0:
+		display_desc = _highlight_metric_value(display_desc, card_data.draw_count, "#C8E76A", current_threshold)
+
+	display_desc = _highlight_metric_keywords(display_desc)
 
 	description_label.text = "[center]" + display_desc + "[/center]"
 	description_label.add_theme_color_override("default_color", Color("#E8E8E0")) 
@@ -620,14 +755,72 @@ func _update_visuals() -> void:
 	
 	if flavor_label.visible:
 		var f_size_str = str(int(f_size_val * internal_scale))
-		var corrupted_flavor = _corrupt_text(card_data.flavor_text, current_threshold)
+		var corrupted_flavor = _corrupt_text(card_data.flavor_text, current_threshold, true)
 		flavor_label.text = "[center][font_size=" + f_size_str + "][color=#D4AF37][i]" + corrupted_flavor + "[/i][/color][/font_size][/center]"
 
 	var rarity_text = RARITY_NAMES.get(card_data.rarity, "COMÚN")
 	footer_label.text = rarity_text + " · CLEA"
 	footer_label.add_theme_font_size_override("font_size", int(7 * internal_scale))
+	_apply_conviction_discount_visuals()
 
-func _corrupt_text(text: String, threshold: int) -> String:
+func _can_update_visuals() -> bool:
+	return is_node_ready() and \
+		is_instance_valid(cost_label) and \
+		is_instance_valid(name_label) and \
+		is_instance_valid(cost_badge) and \
+		is_instance_valid(border_panel)
+
+func _get_safe_cost_text(data: CardData) -> String:
+	if not is_instance_valid(data):
+		push_warning("CardVisual recibió CardData inválido al pintar el coste.")
+		return "?"
+
+	if data.energy_cost < 0:
+		push_warning("CardData '%s' tiene coste negativo: %d" % [data.resource_path, data.energy_cost])
+		return "?"
+
+	return _corrupt_text(str(data.energy_cost), current_threshold)
+
+func _apply_conviction_discount_visuals() -> void:
+	if not is_node_ready(): return
+	if not is_instance_valid(conviction_discount_label): return
+
+	conviction_discount_label.visible = _conviction_discount_active
+	if not _conviction_discount_active:
+		if is_instance_valid(cost_label) and is_instance_valid(card_data):
+			cost_label.text = _get_safe_cost_text(card_data)
+		return
+
+	conviction_discount_label.text = "-1"
+	cost_label.text = _corrupt_text(str(_conviction_discount_cost), current_threshold)
+	cost_label.add_theme_color_override("font_color", Color("#0C0A08"))
+	cost_badge.modulate = Color(1.35, 1.2, 0.65)
+
+func _wrap_metric(text: String, color_hex: String) -> String:
+	return "[color=%s]%s[/color]" % [color_hex, text]
+
+func _highlight_metric_value(text: String, value: int, color_hex: String, threshold: int) -> String:
+	if value <= 0:
+		return text
+	var raw_value = str(value)
+	var display_value = raw_value
+	if threshold >= 2:
+		display_value = _corrupt_text(display_value, threshold, true)
+	return text.replace(raw_value, _wrap_metric(display_value, color_hex))
+
+func _highlight_metric_keywords(text: String) -> String:
+	var result = text
+	for keyword in ["daño", "Daño"]:
+		result = result.replace(keyword, _wrap_metric(keyword, DAMAGE_COLOR))
+	for keyword in ["bloqueo", "Bloqueo"]:
+		result = result.replace(keyword, _wrap_metric(keyword, BLOCK_COLOR))
+	for keyword in ["cordura", "Cordura"]:
+		result = result.replace(keyword, _wrap_metric(keyword, SANITY_COLOR))
+	for keyword in ["energía", "Energía", "energia", "Energia"]:
+		result = result.replace(keyword, _wrap_metric(keyword, ENERGY_COLOR))
+	return result
+
+func _corrupt_text(text: String, threshold: int, allow_bbcode: bool = false) -> String:
 	if threshold < 2: return text
 	
 	var runes = ["ᚠ", "ᚢ", "ᚦ", "ᚨ", "ᚱ", "ᚲ", "ᚷ", "ᚹ", "ᚺ", "ᚾ", "ᛁ", "ᛃ", "ᛇ", "ᛈ", "ᛉ", "ᛊ", "ᛏ", "ᛒ", "ᛖ", "ᛗ", "ᛚ", "ᛜ", "ᛞ", "ᛟ"]
@@ -650,7 +843,7 @@ func _corrupt_text(text: String, threshold: int) -> String:
 			else:
 				replacement = runes.pick_random()
 			
-			if is_locura:
+			if is_locura and allow_bbcode:
 				result += "[color=#FFD700]%s[/color]" % replacement
 			else:
 				result += replacement

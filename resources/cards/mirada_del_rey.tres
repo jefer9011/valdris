@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "mirada_del_rey"
+is_initially_locked = true
 card_name = "Mirada del Rey"
 card_type = 0
 targeting_mode = 1

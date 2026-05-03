@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "tablilla_del_olvido"
+is_initially_locked = true
 card_name = "Tablilla del Olvido"
 card_type = 3
 targeting_mode = 0

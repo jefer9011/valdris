@@ -14,7 +14,8 @@ const TOP_MARGIN = 200.0
 const ENEMY_POOL = [
 	"res://resources/enemies/el_cosechador.tres",
 	"res://resources/enemies/heraldo_menor.tres",
-	"res://resources/enemies/susurro_del_rey.tres"
+	"res://resources/enemies/susurro_del_rey.tres",
+	"res://resources/enemies/los_acolitos_divididos.tres"
 ]
 
 ## Main entry point for map generation.
@@ -22,11 +23,10 @@ static func generate_map() -> MapData:
 	var map_data = MapData.new()
 	
 	# Temporal grid [level][x_pos]
-	var grid: Array = []
+	var grid: Array[Array] = []
 	for l in range(LEVELS):
-		var level_array = []
+		var level_array: Array[MapNodeData] = []
 		level_array.resize(MAX_WIDTH)
-		level_array.fill(null)
 		grid.append(level_array)
 	
 	var num_paths = randi_range(3, 5)
@@ -121,19 +121,21 @@ static func generate_map() -> MapData:
 				var x_pos: float
 				if l == LEVELS - 1:
 					# Force Boss to be exactly at center
-					x_pos = 960 
+					x_pos = 960
 				else:
 					x_pos = r * X_SPACING + 960 - center_x # Centered around screen mid
-				
+
 				var y_pos = total_height - (l * Y_SPACING + BOTTOM_MARGIN)
-				
+
 				# Carcosa Noise (Chaos)
 				var jitter_x = randf_range(-60.0, 60.0)
 				var jitter_y = randf_range(-40.0, 40.0)
 				if l == 0 or l == LEVELS - 1 or l == LEVELS - 2:
 					jitter_x *= 0.1
 					jitter_y *= 0.1
-					
+
+				node.column = l
+				node.row = r
 				node.position = Vector2(x_pos + jitter_x, y_pos + jitter_y)
 				flattened.append(node)
 	

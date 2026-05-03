@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "unguento_del_olvido"
+is_initially_locked = true
 card_name = "Ungüento del Olvido"
 card_type = 1
 rarity = 1

@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "fragmento_de_carcosa"
+is_initially_locked = true
 card_name = "Fragmento de Carcosa"
 card_type = 2
 rarity = 1

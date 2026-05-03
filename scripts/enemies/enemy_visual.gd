@@ -13,12 +13,14 @@ signal status_tooltip_requested(type: String, value: int, pos: Vector2)
 # --- Referencias a nodos ---
 @onready var intent_container: HBoxContainer = $IntentContainer
 @onready var sprite: TextureRect = $VisualVBox/SpriteContainer/Sprite
+@onready var sprite_container: Control = $VisualVBox/SpriteContainer
 @onready var intent_icon: Label = $IntentContainer/IntentIcon
 @onready var intent_value: Label = $IntentContainer/IntentValue
 @onready var murmur_label: Label = $MurmurLabel
 @onready var detection_area: Area2D = $DetectionArea
 @onready var status_container: HBoxContainer = %StatusContainer
 @onready var health_bar_ui: HealthBarUI = $VisualVBox/HealthBarUI
+@onready var enemy_name_label: Label = $EnemyNameLabel
 @onready var anim_player: AnimationPlayer = $AnimationPlayer
 
 const STATUS_ICON_SCENE = preload("res://scenes/ui/components/status_icon.tscn")
@@ -38,6 +40,8 @@ var vulnerable_turns: int = 0
 var weak_turns: int = 0
 var strength: int = 0
 var block: int = 0
+var _name_hover_count: int = 0
+var _name_tween: Tween
 
 # --- Métodos de Ciclo de Vida ---
 
@@ -46,6 +50,7 @@ func _ready() -> void:
 		_setup_enemy()
 	murmur_label.modulate.a = 0 # Oculto por defecto
 	_setup_intent_hover()
+	_setup_health_hover()
 	play_idle()
 
 # --- Métodos de Animación y Feedback ---
@@ -81,11 +86,51 @@ func _highlight(enabled: bool) -> void:
 		tween.tween_property(sprite, "modulate", Color.WHITE, 0.1)
 		tween.parallel().tween_property(sprite, "scale", Vector2.ONE, 0.1)
 
+func _highlight_invalid(enabled: bool) -> void:
+	var tween = create_tween()
+	if enabled:
+		tween.tween_property(sprite, "modulate", Color(1.7, 0.25, 0.2), 0.1)
+		tween.parallel().tween_property(sprite, "scale", Vector2(0.97, 0.97), 0.1)
+	else:
+		tween.tween_property(sprite, "modulate", Color.WHITE, 0.1)
+		tween.parallel().tween_property(sprite, "scale", Vector2.ONE, 0.1)
+
 # --- Métodos de Interacción ---
 
 func _setup_intent_hover() -> void:
 	intent_container.mouse_entered.connect(_on_intent_mouse_entered)
 	intent_container.mouse_exited.connect(_on_intent_mouse_exited)
+
+func _setup_health_hover() -> void:
+	health_bar_ui.mouse_filter = Control.MOUSE_FILTER_STOP
+	sprite_container.mouse_filter = Control.MOUSE_FILTER_STOP
+	health_bar_ui.mouse_entered.connect(_on_name_hover_entered)
+	health_bar_ui.mouse_exited.connect(_on_name_hover_exited)
+	sprite_container.mouse_entered.connect(_on_name_hover_entered)
+	sprite_container.mouse_exited.connect(_on_name_hover_exited)
+
+func _on_name_hover_entered() -> void:
+	_name_hover_count += 1
+	_show_enemy_name(true)
+
+func _on_name_hover_exited() -> void:
+	_name_hover_count = max(0, _name_hover_count - 1)
+	if _name_hover_count == 0:
+		_show_enemy_name(false)
+
+func _show_enemy_name(show: bool) -> void:
+	if is_instance_valid(_name_tween):
+		_name_tween.kill()
+	_name_tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	if show:
+		enemy_name_label.visible = true
+		enemy_name_label.position.y = 320.0
+		_name_tween.parallel().tween_property(enemy_name_label, "modulate:a", 1.0, 0.16)
+		_name_tween.parallel().tween_property(enemy_name_label, "position:y", 314.0, 0.16)
+	else:
+		_name_tween.parallel().tween_property(enemy_name_label, "modulate:a", 0.0, 0.14)
+		_name_tween.parallel().tween_property(enemy_name_label, "position:y", 320.0, 0.14)
+		_name_tween.tween_callback(func(): enemy_name_label.visible = false)
 
 func _on_intent_mouse_entered() -> void:
 	var intent = enemy_data.get_intention(current_intention_index)
@@ -105,6 +150,9 @@ func _on_intent_mouse_exited() -> void:
 func _setup_enemy() -> void:
 	current_health = enemy_data.max_health
 	health_bar_ui.setup(current_health, enemy_data.max_health, 0)
+	enemy_name_label.text = enemy_data.enemy_name.to_upper()
+	enemy_name_label.visible = false
+	enemy_name_label.modulate.a = 0.0
 	_update_intention_ui()
 	_update_status_ui()
 	if enemy_data.art_texture:
@@ -233,3 +281,20 @@ func advance_turn() -> void:
 	_update_status_ui()
 	current_intention_index += 1
 	_update_intention_ui()
+
+## Refreshes the intent and status displays without changing any state.
+## Called after directly setting state variables during a combat restore.
+func refresh_display() -> void:
+	sprite.position = Vector2.ZERO
+	health_bar_ui.position = Vector2.ZERO
+	intent_container.show()
+	status_container.show()
+	health_bar_ui.show()
+	_name_hover_count = 0
+	enemy_name_label.visible = false
+	enemy_name_label.modulate.a = 0.0
+	enemy_name_label.position.y = 314.0
+	health_bar_ui.update_health(current_health)
+	health_bar_ui.update_block(block)
+	_update_intention_ui()
+	_update_status_ui()

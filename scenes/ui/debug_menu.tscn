@@ -82,6 +82,14 @@ text = "Kill Enemy"
 layout_mode = 2
 text = "Force Transformations"
 
+[node name="HSeparator2" type="HSeparator" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="FillCodex" type="Button" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 0.8, 1, 1)
+text = "Fill Codex (DEV)"
+
 [connection signal="pressed" from="ToggleDebugBtn" to="." method="_on_toggle_debug_btn_pressed"]
 [connection signal="pressed" from="DebugPanel/Margin/VBox/Sanity100" to="." method="_on_sanity_100_pressed"]
 [connection signal="pressed" from="DebugPanel/Margin/VBox/Sanity70" to="." method="_on_sanity_70_pressed"]
@@ -90,3 +98,4 @@ text = "Force Transformations"
 [connection signal="pressed" from="DebugPanel/Margin/VBox/AddEnergy" to="." method="_on_add_energy_pressed"]
 [connection signal="pressed" from="DebugPanel/Margin/VBox/KillEnemy" to="." method="_on_kill_enemy_pressed"]
 [connection signal="pressed" from="DebugPanel/Margin/VBox/ForceTransformations" to="." method="_on_force_transformations_pressed"]
+[connection signal="pressed" from="DebugPanel/Margin/VBox/FillCodex" to="." method="_on_fill_codex_pressed"]

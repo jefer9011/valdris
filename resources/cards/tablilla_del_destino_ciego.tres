@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "tablilla_del_destino_ciego"
+is_initially_locked = true
 card_name = "Tablilla del Destino Ciego"
 card_type = 2
 rarity = 2

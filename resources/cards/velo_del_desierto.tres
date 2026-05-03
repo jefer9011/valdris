@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "velo_del_desierto"
+is_initially_locked = true
 card_name = "Velo del Desierto"
 card_type = 1
 targeting_mode = 0

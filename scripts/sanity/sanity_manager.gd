@@ -24,13 +24,19 @@ enum Threshold {
 		var new_threshold = get_threshold()
 		if old_threshold != new_threshold:
 			threshold_changed.emit(new_threshold)
+			if new_threshold == Threshold.LOCURA:
+				ProgressionManager.add_stat("times_insane", 1)
+
+const THRESHOLD_DORADO = 75
+const THRESHOLD_MURMULLOS = 50
+const THRESHOLD_RABIA = 25
 
 func get_threshold() -> Threshold:
-	if current_sanity >= 75:
+	if current_sanity >= THRESHOLD_DORADO:
 		return Threshold.DORADO
-	elif current_sanity >= 50:
+	elif current_sanity >= THRESHOLD_MURMULLOS:
 		return Threshold.MURMULLOS
-	elif current_sanity >= 25:
+	elif current_sanity >= THRESHOLD_RABIA:
 		return Threshold.RABIA
 	else:
 		return Threshold.LOCURA

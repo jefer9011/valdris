@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "ofrenda_sangre_dorada"
+is_initially_locked = true
 card_name = "Ofrenda de Sangre Dorada"
 card_type = 1
 targeting_mode = 0

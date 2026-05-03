@@ -1,7 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/map/map_ui.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/ui/deck_viewer.tscn" id="2_deck_viewer"]
+[ext_resource type="PackedScene" path="res://scenes/ui/codex_ui.tscn" id="3_codex"]
 
 [node name="Map" type="Control"]
 layout_mode = 3
@@ -82,9 +83,24 @@ custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
 text = "MAZO"
 
+[node name="CodexButton" type="Button" parent="UILayer/TopRightUI"]
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+text = "CÓDICE"
+
+[node name="BackToMenuButton" type="Button" parent="UILayer/TopRightUI"]
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+text = "GUARDAR Y SALIR"
+
 [node name="DeckViewer" parent="UILayer" instance=ExtResource("2_deck_viewer")]
+unique_name_in_owner = true
+visible = false
+
+[node name="CodexUI" parent="UILayer" instance=ExtResource("3_codex")]
 unique_name_in_owner = true
 visible = false
 
 [connection signal="pressed" from="UILayer/TopRightUI/RegenButton" to="." method="_on_regen_button_pressed"]
 [connection signal="pressed" from="UILayer/TopRightUI/DeckButton" to="." method="_on_deck_button_pressed"]
+[connection signal="pressed" from="UILayer/TopRightUI/CodexButton" to="." method="_on_codex_button_pressed"]

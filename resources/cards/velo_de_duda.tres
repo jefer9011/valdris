@@ -5,7 +5,10 @@
 
 [resource]
 script = ExtResource("1_script")
+id = "velo_de_duda"
+is_initially_locked = false
 card_name = "Velo de Duda"
+
 card_type = 1
 targeting_mode = 0
 energy_cost = 1

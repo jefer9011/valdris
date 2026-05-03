@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "susurros_de_casilda"
+is_initially_locked = true
 card_name = "Susurros de Casilda"
 card_type = 3
 targeting_mode = 0

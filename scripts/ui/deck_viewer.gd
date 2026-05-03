@@ -200,6 +200,12 @@ func _populate_grid(cards: Array[CardData]) -> void:
 		card_node.current_strength = current_strength
 		card_node.update_sanity_values(current_sanity, current_threshold)
 		
+		# Asegurar visibilidad (por si CardVisual tiene valores iniciales de 0)
+		card_node.scale = Vector2.ONE
+		card_node.modulate.a = 1.0
+		if card_node.has_method("_update_visuals"):
+			card_node._update_visuals()
+		
 		# Conectar señales de hover
 		card_node.mouse_entered.connect(_on_card_hovered.bind(card_node))
 		card_node.mouse_exited.connect(_on_card_unhovered.bind(card_node))
@@ -247,11 +253,6 @@ func _on_card_hovered(card_node: CardVisual) -> void:
 	var i_tween = create_tween().set_parallel(true)
 	i_tween.tween_property(inspection_card, "modulate:a", 1.0, 0.2)
 	i_tween.tween_property(inspection_card, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	
-	# Efecto de brillo/tilt suave en la carta del grid
-	var tween = create_tween()
-	tween.tween_property(card_node, "rotation_degrees", 2.0, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card_node, "rotation_degrees", 0.0, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 func _update_keywords(card_data: CardData) -> void:
 	# Limpiar keywords anteriores
@@ -317,8 +318,7 @@ func _update_keywords(card_data: CardData) -> void:
 		keyword_container.add_child(kw_vbox)
 
 func _on_card_unhovered(card_node: CardVisual) -> void:
-	var tween = create_tween()
-	tween.tween_property(card_node, "rotation_degrees", 0.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	pass
 
 func _on_card_gui_input(event: InputEvent, card_node: CardVisual) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:

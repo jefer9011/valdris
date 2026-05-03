@@ -5,7 +5,10 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "trascendencia_amarilla"
+is_initially_locked = true
 card_name = "Trascendencia Amarilla"
+
 card_type = 2
 rarity = 3
 targeting_mode = 0

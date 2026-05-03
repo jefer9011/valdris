@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/enemies/el_cosechador.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+enemy_name = "Los Acólitos Divididos"
+max_health = 72
+art_texture = ExtResource("1_art")
+intentions = [
+	{
+		"name": "Cuchillo del Primero",
+		"type": "ATTACK",
+		"value": 7,
+		"description": "El primer acólito hace 7 de daño.",
+		"murmur": "...uno corta la carne..."
+	},
+	{
+		"name": "Salmo del Segundo",
+		"type": "SANITY_DAMAGE",
+		"value": 6,
+		"description": "El segundo acólito reduce 6 de Cordura.",
+		"murmur": "...el otro abre la voz..."
+	},
+	{
+		"name": "Rito Cruzado",
+		"type": "ATTACK",
+		"value": 12,
+		"description": "Ambos acólitos atacan juntos y hacen 12 de daño.",
+		"murmur": "...dos sombras, una herida..."
+	},
+	{
+		"name": "Rezo de Barro",
+		"type": "BLOCK",
+		"value": 14,
+		"description": "Los acólitos ganan 14 de Bloqueo.",
+		"murmur": "...arrodíllate bajo el polvo..."
+	},
+	{
+		"name": "Cántico Desigual",
+		"type": "DEBUFF_WEAK",
+		"value": 2,
+		"description": "Aplica 2 de DÉBIL.",
+		"murmur": "...tu brazo ya no te pertenece..."
+	}
+]

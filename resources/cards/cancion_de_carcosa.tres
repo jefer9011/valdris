@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("1_script")
+id = "cancion_de_carcosa"
+is_initially_locked = true
 card_name = "Canción de Carcosa"
 card_type = 3
 targeting_mode = 0

@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "vaticinio_de_hali"
+is_initially_locked = true
 card_name = "Vaticinio de Hali"
 card_type = 1
 targeting_mode = 0

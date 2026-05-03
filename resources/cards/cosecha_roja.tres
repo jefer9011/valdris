@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "cosecha_roja"
+is_initially_locked = true
 card_name = "Cosecha Roja"
 card_type = 0
 targeting_mode = 1

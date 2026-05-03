@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "signo_amarillo"
+is_initially_locked = true
 card_name = "El Signo Amarillo"
 card_type = 0
 rarity = 3

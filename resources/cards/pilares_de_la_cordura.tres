@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "pilares_de_la_cordura"
+is_initially_locked = true
 card_name = "Pilares de la Cordura"
 card_type = 2
 rarity = 2

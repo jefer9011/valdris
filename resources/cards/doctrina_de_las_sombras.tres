@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("1_script")
+id = "doctrina_de_las_sombras"
+is_initially_locked = true
 card_name = "Doctrina de las Sombras"
 card_type = 2
 targeting_mode = 0

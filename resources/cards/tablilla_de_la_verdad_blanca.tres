@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "tablilla_de_la_verdad_blanca"
+is_initially_locked = true
 card_name = "Tablilla de la Verdad Blanca"
 card_type = 2
 targeting_mode = 0

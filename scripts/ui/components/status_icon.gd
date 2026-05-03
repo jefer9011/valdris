@@ -15,6 +15,7 @@ var status_type: String = ""
 var current_value: int = 0
 
 func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_entered.connect(_on_mouse_entered)
 	mouse_exited.connect(_on_mouse_exited)
 

@@ -25,6 +25,8 @@ enum Rarity {
 }
 
 # --- Identificación y presentación ---
+@export var id: String = ""
+@export var is_initially_locked: bool = false
 @export var card_name: String = ""
 @export var card_type: CardType = CardType.ATTACK
 @export var rarity: Rarity = Rarity.COMMON

@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("2_script")
+id = "mazo_de_karuun"
+is_initially_locked = true
 card_name = "Mazo de Karuun"
 card_type = 0
 rarity = 1

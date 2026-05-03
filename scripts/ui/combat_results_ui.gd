@@ -62,13 +62,10 @@ func show_victory(rewards: Array[CardData], sanity: int, threshold: int, strengt
 
 func _on_card_hovered(card_node: CardVisual, is_hover: bool) -> void:
 	if selected_card: return
-	
-	var t = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		
 	if is_hover:
-		t.tween_property(card_node, "scale", Vector2(1.1, 1.1), 0.2)
 		card_node.z_index = 10
 	else:
-		t.tween_property(card_node, "scale", Vector2.ONE, 0.2)
 		card_node.z_index = 0
 
 func _on_card_gui_input(event: InputEvent, card_node: CardVisual) -> void:
@@ -84,11 +81,9 @@ func _on_card_gui_input(event: InputEvent, card_node: CardVisual) -> void:
 			for other in cards_container.get_children():
 				if other != card_node:
 					t.tween_property(other, "modulate:a", 0.05, 0.4)
-					t.tween_property(other, "scale", Vector2(0.6, 0.6), 0.4)
 					other.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-			# Zoom más moderado y desplazamiento hacia abajo para no tapar el título
-			t.tween_property(card_node, "scale", Vector2(1.05, 1.05), 0.4)
+			# Desplazamiento hacia abajo para no tapar el título
 			t.tween_property(card_node, "position:y", card_node.position.y + 20, 0.4)
 			t.tween_property(card_node, "modulate", Color(1.4, 1.4, 1.4), 0.4)
 			continue_btn.visible = true
