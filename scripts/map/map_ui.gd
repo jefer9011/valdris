@@ -36,6 +36,14 @@ func _ready() -> void:
 
 	render_map()
 	_position_scroll_auto()
+	
+	var debug_menu = get_node_or_null("DebugMenu")
+	if debug_menu:
+		debug_menu.add_all_cards_requested.connect(func():
+			RunState.add_all_cards_to_deck()
+			# No visual flash in map currently, but we could add one if needed
+			print("DEBUG: All cards added to deck from Map")
+		)
 
 # --- Public Methods ---
 

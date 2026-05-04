@@ -266,6 +266,17 @@ func _ready() -> void:
 		_flash_status("DEBUG: Códice rellenado — todos los logros desbloqueados")
 	)
 
+	debug_menu.add_all_cards_requested.connect(func():
+		RunState.add_all_cards_to_deck()
+		# In combat, we also want them available in the draw pile immediately
+		var pool = get_node_or_null("/root/CardPoolManager")
+		if pool:
+			for id in pool.all_cards.keys():
+				deck_manager.draw_pile.append(pool.all_cards[id])
+			deck_manager.draw_pile.shuffle()
+		_flash_status("DEBUG: Todas las cartas añadidas al mazo y pila de robo")
+	)
+
 	debug_menu.force_transformations_requested.connect(func():
 		_flash_status("DEBUG: Forzando mano de transformaciones...")
 		# Limpiar mano actual

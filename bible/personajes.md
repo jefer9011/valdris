@@ -1,16 +1,15 @@
-# BIBLIA NARRATIVA - PERSONAJES
+# CLEA, LA EJECUTORA DEL DESIERTO
 
-## CLEA (La Protagonista Activa)
-**Arquetipo:** La Devota Caída.
-**Trasfondo:** Era una sacerdotisa de un culto solar local antes de la llegada de la Obra. Su fe es su armadura, pero también su mayor vulnerabilidad: para ella, la corrupción de Hastur es una prueba divina que no puede ganar.
+## Identidad Visual (Referencia para Arte)
+- **Estilo Artístico:** Óleo sobre lienzo (Canvas style), texturizado, pinceladas visibles. Horror gótico y sacro.
+- **Rostro:** Rasgos finos y bellos, pero expresión de "grito divino" (rabia/éxtasis).
+- **Ojos:** Destello dorado fundido (molten gold), intensos y brillantes.
+- **Cabello:** Negro, liso, partido a la mitad. Tres puntas largas características: dos laterales enmarcando el rostro y una tercera punta larga en la nuca.
+- **Cabeza:** Diadema de protección de oro pálido con filigrana fina.
+- **Armadura:** Placas ligeras detalladas con grabados rúnicos, color blanco hueso y oro mate.
+- **Hombro Izquierdo:** Hombrera integrada (no voluminosa) con el rostro de una mujer gritando (Máscara Pálida en agonía/éxtasis).
+- **Equipo:** Mazo de piedra monumental, escudo de lágrima (kite shield) colgado a la espalda o al brazo, y espada ritual envuelta en la cintura.
 
-**Evolución por Cordura:**
-- **Alta (75-100%):** Mantiene su porte regio. Sus oraciones son claras y su luz es dorada.
-- **Media (50-74%):** Empieza a cuestionar si la luz que invoca proviene del sol o de la Sigila. Su voz tiembla.
-- **Baja (25-49%):** La fe se convierte en rabia. Ya no pide protección, exige venganza contra la realidad misma.
-- **Mínima (0-24%):** Se ha convertido en un recipiente. Sus ataques son automáticos, movidos por una voluntad que no es la suya.
-
-## OTROS PERSONAJES (Menciones)
-- **Darys:** El erudito que buscó el conocimiento prohibido y encontró solo silencio.
-- **Aradav:** El guerrero que cree que puede cortar el velo con acero.
-- **Varen:** El Custodio que guarda los secretos que nadie debería conocer.
+## Notas de Diseño
+- Clea no es una guerrera de fuerza bruta, es una ejecutora de precisión divina cuya fuerza proviene de su convicción (o su locura).
+- Su presencia debe evocar calma antes de la tormenta, una elegancia melancólica.

@@ -8,6 +8,7 @@ signal add_energy_requested(amount: int)
 signal kill_enemy_requested
 signal force_transformations_requested
 signal fill_codex_requested
+signal add_all_cards_requested
 
 @onready var panel: PanelContainer = %DebugPanel
 @onready var toggle_btn: Button = %ToggleDebugBtn
@@ -41,3 +42,6 @@ func _on_force_transformations_pressed() -> void:
 
 func _on_fill_codex_pressed() -> void:
 	fill_codex_requested.emit()
+
+func _on_add_all_cards_pressed() -> void:
+	add_all_cards_requested.emit()

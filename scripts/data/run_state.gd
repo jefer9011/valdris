@@ -87,3 +87,14 @@ func load_run_from_slot(slot_idx: int) -> bool:
 		if data.has("combat_state"): combat_state = data["combat_state"]
 		return true
 	return false
+
+## Adds all registered cards in CardPoolManager to the current deck.
+func add_all_cards_to_deck() -> void:
+	var pool = get_node_or_null("/root/CardPoolManager")
+	if not pool: return
+	
+	for card_id in pool.all_cards.keys():
+		var card_res = pool.all_cards[card_id]
+		current_deck.append(card_res)
+	
+	print("DEBUG: Added all cards to deck. Total: ", current_deck.size())
