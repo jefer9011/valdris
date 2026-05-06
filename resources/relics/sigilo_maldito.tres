@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RelicData" format=3 uid="uid://valdris_relic_sigilo"]
+
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1_rdscript"]
+[ext_resource type="Script" path="res://scripts/relics/effect_sigilo_maldito.gd" id="2_effect"]
+
+[sub_resource type="Resource" id="Effect_sigilo"]
+script = ExtResource("2_effect")
+
+[resource]
+script = ExtResource("1_rdscript")
+id = "sigilo_maldito"
+relic_name = "Sigilo Maldito"
+description = "+2 Fuerza al inicio del combate.\nMaldición: Se destruye y pierde sus efectos cuando la cordura cae a Locura (0-24%)."
+flavor_text = "\"El sello mantiene la cordura. El sello la drena también.\""
+rarity = 2
+is_cursed = true
+effect = SubResource("Effect_sigilo")

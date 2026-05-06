@@ -1,4 +1,4 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=2 format=3 uid="uid://dg3b8q8n6q8n6"]
 
 [ext_resource type="Script" path="res://scripts/ui/rescue_summary_ui.gd" id="1_script"]
 
@@ -8,7 +8,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0, 0, 0, 0.85)
+color = Color(0, 0, 0, 0.92)
 script = ExtResource("1_script")
 
 [node name="CenterContainer" type="CenterContainer" parent="."]
@@ -21,33 +21,61 @@ grow_vertical = 2
 
 [node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer"]
 layout_mode = 2
-theme_override_constants/separation = 40
+theme_override_constants/separation = 30
 alignment = 1
 
-[node name="Title" type="Label" parent="CenterContainer/VBoxContainer"]
+[node name="MainTitle" type="Label" parent="CenterContainer/VBoxContainer"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.784314, 0.658824, 0.294118, 1)
-theme_override_font_sizes/font_size = 48
-text = "CARTAS RESCATADAS"
+theme_override_font_sizes/font_size = 54
+text = "DESBLOQUEO DE LOGRO"
 horizontal_alignment = 1
 
-[node name="AchievementsList" type="VBoxContainer" parent="CenterContainer/VBoxContainer"]
+[node name="HSeparator" type="HSeparator" parent="CenterContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="AchievementInfo" type="VBoxContainer" parent="CenterContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="AchievementTitle" type="Label" parent="CenterContainer/VBoxContainer/AchievementInfo"]
 unique_name_in_owner = true
 layout_mode = 2
-alignment = 1
+theme_override_colors/font_color = Color(0.92, 0.76, 0.35, 1)
+theme_override_font_sizes/font_size = 32
+text = "TÍTULO DEL LOGRO"
+horizontal_alignment = 1
+
+[node name="AchievementFeat" type="RichTextLabel" parent="CenterContainer/VBoxContainer/AchievementInfo"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(800, 0)
+layout_mode = 2
+theme_override_font_sizes/normal_font_size = 20
+bbcode_enabled = true
+text = "[center][i]Has realizado una hazaña increíble...[/i][/center]"
+fit_content = true
+
+[node name="FutureNote" type="Label" parent="CenterContainer/VBoxContainer/AchievementInfo"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.6, 0.5, 1)
+theme_override_font_sizes/font_size = 14
+text = "Estas cartas ahora aparecerán en tus futuras expediciones."
+horizontal_alignment = 1
 
 [node name="RescuedCards" type="HBoxContainer" parent="CenterContainer/VBoxContainer"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 350)
+custom_minimum_size = Vector2(0, 450)
 layout_mode = 2
-theme_override_constants/separation = 20
+theme_override_constants/separation = 50
 alignment = 1
 
 [node name="CloseButton" type="Button" parent="CenterContainer/VBoxContainer"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(200, 60)
+custom_minimum_size = Vector2(250, 60)
 layout_mode = 2
 size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 24
 text = "CONTINUAR"
 
 [connection signal="pressed" from="CenterContainer/VBoxContainer/CloseButton" to="." method="_on_close_button_pressed"]

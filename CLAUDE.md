@@ -321,6 +321,30 @@ Enemigo de rango medio, aparece en nodos de combate del mapa procedural.
 ### SUSURRO DEL REY (`susurro_del_rey.tres`)
 Enemigo de rango medio-alto, aparece en nodos de combate del mapa procedural.
 
+### LA CONGREGACIÓN (`la_congregacion.tres`)
+**Boss del Anillo Verde** (Nivel 14). Exclusivo del nodo BOSS.
+**Vida:** 125 HP — **Fase 2 al <50% HP (Desesperación)**
+
+Mecánica de invocación:
+- Puede invocar 2 minions: **El Que Golpea** (25 HP, ataque 8/turno) y **El Que Llora** (25 HP, -8 cordura/turno).
+- Si los minions ya existen, gana 8 de Bloqueo en su lugar.
+- **Fase 2 (<65 HP):** Daño y cordura aumentan +50%. Minions más agresivos (+30%).
+
+Ciclo de 5 intenciones:
+1. **Rogar** — SANITY_ATTACK 12
+2. **Aplastar** — ATTACK 14
+3. **Congregarse** — SUMMON_AND_BLOCK (Invoca minions + 8 Bloqueo)
+4. **Gritar al Cielo** — SANITY_ATTACK 10 + aplica 2 DÉBIL
+5. **Sepultar** — ATTACK_IGNORE_BLOCK 18 (Ignora bloqueo completamente)
+
+**Minions:**
+- `minion_golpeador.tres`: 25 HP. "Golpear" (Attack 8).
+- `minion_susurrador.tres`: 25 HP. "Llorar" (Sanity Attack 8).
+
+**Soporte multi-enemigo:**
+- `combat_prototype.gd` ahora maneja un array `active_minions` y ejecuta turnos para todos los enemigos.
+- La victoria se otorga solo cuando el boss Y todos los minions están muertos.
+
 ---
 
 ## Estados de combate

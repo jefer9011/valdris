@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_script")
 id = "velo_de_duda"
-is_initially_locked = false
+is_initially_locked = true
 card_name = "Velo de Duda"
 
 card_type = 1

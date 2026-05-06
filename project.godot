@@ -17,9 +17,12 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+SaveManager="*res://scripts/data/save_manager.gd"
 RunState="*res://scripts/data/run_state.gd"
 ProgressionManager="*res://scripts/data/progression_manager.gd"
 CardPoolManager="*res://scripts/data/card_pool_manager.gd"
+RelicManager="*res://scripts/data/relic_manager.gd"
+RelicPoolManager="*res://scripts/data/relic_pool_manager.gd"
 
 [display]
 

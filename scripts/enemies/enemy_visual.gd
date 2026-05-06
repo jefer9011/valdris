@@ -30,7 +30,7 @@ const POPUP_SCENE = preload("res://scenes/ui/components/damage_popup.tscn")
 @export var enemy_data: EnemyData:
 	set(value):
 		enemy_data = value
-		if is_node_ready():
+		if is_inside_tree() and enemy_data != null:
 			_setup_enemy()
 
 var current_health: int
@@ -148,16 +148,21 @@ func _on_intent_mouse_exited() -> void:
 # --- Lógica de Combate ---
 
 func _setup_enemy() -> void:
+	if not is_instance_valid(health_bar_ui) or not is_instance_valid(enemy_name_label):
+		await get_tree().process_frame
+	
 	current_health = enemy_data.max_health
-	health_bar_ui.setup(current_health, enemy_data.max_health, 0)
-	enemy_name_label.text = enemy_data.enemy_name.to_upper()
-	enemy_name_label.visible = false
-	enemy_name_label.modulate.a = 0.0
+	if is_instance_valid(health_bar_ui):
+		health_bar_ui.setup(current_health, enemy_data.max_health, 0)
+	if is_instance_valid(enemy_name_label):
+		enemy_name_label.text = enemy_data.enemy_name.to_upper()
+		enemy_name_label.visible = false
+		enemy_name_label.modulate.a = 0.0
 	_update_intention_ui()
 	_update_status_ui()
-	if enemy_data.art_texture:
+	if enemy_data.art_texture and is_instance_valid(sprite):
 		sprite.texture = enemy_data.art_texture
-	else:
+	elif is_instance_valid(sprite):
 		sprite.texture = null
 		sprite.self_modulate = Color(0.4, 0.2, 0.2)
 

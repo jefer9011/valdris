@@ -192,13 +192,17 @@ func update_sanity_values(sanity: int, threshold_index: int) -> void:
 	
 	if base_card_data:
 		var new_data = base_card_data.get_version_for_sanity(threshold_index)
+		# Verificar si la transformación está desbloqueada
 		if new_data != card_data:
-			# Efecto visual de cambio (opcional, por ahora directo)
+			if new_data != base_card_data and new_data.is_initially_locked:
+				if not ProgressionManager.is_card_unlocked(new_data.id):
+					# La transformación está bloqueada, no aplicar
+					return
+		
+			# Efecto visual de cambio
 			card_data = new_data
-			# Si la carta cambia, lanzamos una pequeña sacudida para avisar
 			shake()
 		else:
-			# Si no cambia de carta pero el umbral es nuevo, refrescamos visuales (para sombras/filtros)
 			if is_node_ready():
 				_update_visuals()
 

@@ -9,6 +9,8 @@ signal kill_enemy_requested
 signal force_transformations_requested
 signal fill_codex_requested
 signal add_all_cards_requested
+signal force_boss_fight_requested
+signal reset_progression_requested
 
 @onready var panel: PanelContainer = %DebugPanel
 @onready var toggle_btn: Button = %ToggleDebugBtn
@@ -45,3 +47,9 @@ func _on_fill_codex_pressed() -> void:
 
 func _on_add_all_cards_pressed() -> void:
 	add_all_cards_requested.emit()
+
+func _on_force_boss_pressed() -> void:
+	force_boss_fight_requested.emit()
+
+func _on_reset_progression_pressed() -> void:
+	reset_progression_requested.emit()

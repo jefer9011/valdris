@@ -42,17 +42,13 @@ func _update_slot_labels() -> void:
 			var select_btn = slot_box.get_node("SelectButton")
 			var delete_btn = slot_box.get_node("DeleteButton")
 			
-			var run_path = RunState.get_run_save_path(i)
-			var progression_path = ProgressionManager.get_save_path()
+			var has_run = SaveManager.has_run_save(i)
+			# Progression is always there once created, but we can check if file exists
+			var has_progression = FileAccess.file_exists(SaveManager.get_progression_path(i))
 			
-			# We need to temporarily set the slot to check if the file exists
-			var original_slot = ProgressionManager.current_slot
-			ProgressionManager.current_slot = i
-			progression_path = ProgressionManager.get_save_path()
-			var file_exists = FileAccess.file_exists(run_path) or FileAccess.file_exists(progression_path)
-			ProgressionManager.current_slot = original_slot
+			var exists = has_run or has_progression
 
-			if file_exists:
+			if exists:
 				select_btn.text = "EXPEDICIÓN %d (ACTIVA)" % (i + 1)
 				select_btn.modulate = Color.WHITE
 				delete_btn.modulate.a = 1.0
@@ -64,18 +60,11 @@ func _update_slot_labels() -> void:
 				delete_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _on_delete_slot_pressed(slot_idx: int) -> void:
-	var run_path = RunState.get_run_save_path(slot_idx)
-	
-	var original_slot = ProgressionManager.current_slot
-	ProgressionManager.current_slot = slot_idx
-	var progression_path = ProgressionManager.get_save_path()
-	ProgressionManager.current_slot = original_slot
-	
-	if FileAccess.file_exists(run_path):
-		DirAccess.remove_absolute(run_path)
-	
-	if FileAccess.file_exists(progression_path):
-		DirAccess.remove_absolute(progression_path)
+	SaveManager.delete_run(slot_idx)
+	# Also delete progression if we want a full wipe for that slot
+	var prog_path = SaveManager.get_progression_path(slot_idx)
+	if FileAccess.file_exists(prog_path):
+		DirAccess.remove_absolute(prog_path)
 		
 	_update_slot_labels()
 

@@ -44,6 +44,9 @@ func setup(data: MapNodeData) -> void:
 		MapNodeData.NodeType.BOSS:
 			icon_label.text = "💀"
 			tooltip_label.text = "El Rey de Amarillo"
+		MapNodeData.NodeType.ELITE:
+			icon_label.text = "✦"
+			tooltip_label.text = "Élite: Reliquia Garantizada"
 	
 	update_visuals()
 

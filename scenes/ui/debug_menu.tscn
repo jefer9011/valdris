@@ -20,19 +20,19 @@ script = ExtResource("1_script")
 
 [node name="ToggleDebugBtn" type="Button" parent="."]
 unique_name_in_owner = true
-offset_left = 20.0
-offset_top = 20.0
-offset_right = 140.0
-offset_bottom = 60.0
-theme_override_colors/font_color = Color(1, 0, 0, 1)
-text = "DEVELOPER"
+offset_left = 1742.0
+offset_top = 128.0
+offset_right = 1858.0
+offset_bottom = 156.0
+theme_override_colors/font_color = Color(0.7, 0.2, 0.2, 0.7)
+text = "DEV"
 
 [node name="DebugPanel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
-offset_left = 20.0
-offset_top = 70.0
-offset_right = 220.0
-offset_bottom = 400.0
+offset_left = 1540.0
+offset_top = 160.0
+offset_right = 1870.0
+offset_bottom = 580.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_debug")
 
 [node name="Margin" type="MarginContainer" parent="DebugPanel"]
@@ -95,6 +95,16 @@ layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.8, 0.4, 1)
 text = "Add All Cards (DEV)"
 
+[node name="ForceBossFight" type="Button" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.2, 0.2, 1)
+text = "Force Boss Fight (La Congregación)"
+
+[node name="ResetProgression" type="Button" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.5, 0.5, 1)
+text = "RESET ALL PROGRESSION (DEV)"
+
 [connection signal="pressed" from="ToggleDebugBtn" to="." method="_on_toggle_debug_btn_pressed"]
 [connection signal="pressed" from="DebugPanel/Margin/VBox/Sanity100" to="." method="_on_sanity_100_pressed"]
 [connection signal="pressed" from="DebugPanel/Margin/VBox/Sanity70" to="." method="_on_sanity_70_pressed"]
@@ -105,3 +115,5 @@ text = "Add All Cards (DEV)"
 [connection signal="pressed" from="DebugPanel/Margin/VBox/ForceTransformations" to="." method="_on_force_transformations_pressed"]
 [connection signal="pressed" from="DebugPanel/Margin/VBox/FillCodex" to="." method="_on_fill_codex_pressed"]
 [connection signal="pressed" from="DebugPanel/Margin/VBox/AddAllCards" to="." method="_on_add_all_cards_pressed"]
+[connection signal="pressed" from="DebugPanel/Margin/VBox/ForceBossFight" to="." method="_on_force_boss_pressed"]
+[connection signal="pressed" from="DebugPanel/Margin/VBox/ResetProgression" to="." method="_on_reset_progression_pressed"]

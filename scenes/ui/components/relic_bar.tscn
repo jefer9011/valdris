@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3 uid="uid://valdris_relic_bar"]
+
+[ext_resource type="Script" path="res://scripts/ui/components/relic_bar.gd" id="1_rbscript"]
+
+[node name="RelicBar" type="HBoxContainer"]
+script = ExtResource("1_rbscript")
+separation = 6

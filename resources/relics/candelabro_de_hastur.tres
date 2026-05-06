@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RelicData" format=3 uid="uid://valdris_relic_candelabro"]
+
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1_rdscript"]
+[ext_resource type="Script" path="res://scripts/relics/effect_candelabro_de_hastur.gd" id="2_effect"]
+
+[sub_resource type="Resource" id="Effect_candelabro"]
+script = ExtResource("2_effect")
+
+[resource]
+script = ExtResource("1_rdscript")
+id = "candelabro_de_hastur"
+relic_name = "Candelabro de Hastur"
+description = "Al inicio de cada combate, gana 1 de Fuerza permanente.\nLa llama de Carcosa ilumina tus golpes."
+flavor_text = "\"La llama no alumbra. Revela.\""
+rarity = 1
+is_cursed = false
+effect = SubResource("Effect_candelabro")

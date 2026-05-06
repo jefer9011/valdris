@@ -7,7 +7,8 @@ enum NodeType {
 	COMBAT,   # Batalla normal
 	EVENT,    # Sala de Augurios (Eventos)
 	REST,     # Choza de Descanso (Curación)
-	BOSS      # Jefe final de zona
+	BOSS,     # Jefe final de zona
+	ELITE      # Enemigo élite (reliquia garantizada)
 }
 
 @export var type: NodeType = NodeType.COMBAT

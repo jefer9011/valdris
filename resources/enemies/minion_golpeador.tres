@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3 uid="uid://minion_golpeador_v1"]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+enemy_name = "El Que Golpea"
+max_health = 25
+art_texture = null
+intentions = [
+	{
+		"name": "Golpear",
+		"type": "ATTACK",
+		"value": 8,
+		"description": "Hace 8 de daño",
+		"murmur": "..."
+	}
+]

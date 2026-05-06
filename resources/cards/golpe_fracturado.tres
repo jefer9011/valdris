@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_carddata")
 id = "golpe_fracturado"
-is_initially_locked = false
+is_initially_locked = true
 card_name = "Golpe Fracturado"
 card_type = 0
 targeting_mode = 1

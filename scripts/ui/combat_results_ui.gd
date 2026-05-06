@@ -6,6 +6,7 @@ extends ColorRect
 signal continue_pressed
 signal restart_pressed
 signal reward_selected(card: CardData)
+signal relic_reward_selected(relic: RelicData)
 signal skip_pressed
 
 @onready var title_label: Label = %TitleLabel
@@ -21,6 +22,7 @@ signal skip_pressed
 const CARD_SCENE = preload("res://scenes/cards/card_visual.tscn")
 
 var selected_card: CardData = null
+var _relic_panel: Control = null
 
 func _ready() -> void:
 	visible = false
@@ -29,7 +31,8 @@ func _ready() -> void:
 		material.set_shader_parameter("blur_amount", 0.0)
 
 ## Muestra la pantalla de Victoria con selección de cartas.
-func show_victory(rewards: Array[CardData], sanity: int, threshold: int, strength: int, message: String = "Has sobrevivido.") -> void:
+## Si 'boss_relic' no es null, añade un panel de recompensa de reliquia (combate BOSS).
+func show_victory(rewards: Array[CardData], sanity: int, threshold: int, strength: int, message: String = "Has sobrevivido.", boss_relic: RelicData = null) -> void:
 	title_label.text = "¡VICTORIA!"
 	title_label.add_theme_color_override("font_color", Color("#C8A84B"))
 	message_label.text = message
@@ -58,6 +61,9 @@ func show_victory(rewards: Array[CardData], sanity: int, threshold: int, strengt
 		card_inst.mouse_entered.connect(_on_card_hovered.bind(card_inst, true))
 		card_inst.mouse_exited.connect(_on_card_hovered.bind(card_inst, false))
 	
+	if boss_relic:
+		_build_relic_reward_panel(boss_relic)
+
 	_show()
 
 func _on_card_hovered(card_node: CardVisual, is_hover: bool) -> void:
@@ -136,3 +142,101 @@ func _on_continue_button_pressed() -> void:
 
 func _on_restart_button_pressed() -> void:
 	restart_pressed.emit()
+
+## Construye el panel de reliquia de jefe y lo añade bajo las cartas de recompensa.
+func _build_relic_reward_panel(relic: RelicData) -> void:
+	if is_instance_valid(_relic_panel):
+		_relic_panel.queue_free()
+
+	var separator = HSeparator.new()
+	separator.custom_minimum_size = Vector2(0, 12)
+	rewards_vbox.add_child(separator)
+
+	var row = HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 24)
+	rewards_vbox.add_child(row)
+	_relic_panel = row
+
+	# Icono / placeholder 96×96
+	var icon_panel = Panel.new()
+	icon_panel.custom_minimum_size = Vector2(96, 96)
+	row.add_child(icon_panel)
+
+	if relic.icon:
+		var tex = TextureRect.new()
+		tex.texture = relic.icon
+		tex.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex.set_anchors_preset(Control.PRESET_FULL_RECT)
+		icon_panel.add_child(tex)
+	else:
+		var placeholder = ColorRect.new()
+		placeholder.color = _rarity_color(relic.rarity)
+		placeholder.set_anchors_preset(Control.PRESET_FULL_RECT)
+		icon_panel.add_child(placeholder)
+		var abbr = Label.new()
+		abbr.text = relic.relic_name.left(3).to_upper()
+		abbr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		abbr.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		abbr.set_anchors_preset(Control.PRESET_FULL_RECT)
+		icon_panel.add_child(abbr)
+
+	# Texto informativo
+	var info_col = VBoxContainer.new()
+	info_col.custom_minimum_size = Vector2(320, 0)
+	row.add_child(info_col)
+
+	var name_lbl = Label.new()
+	name_lbl.text = relic.relic_name
+	name_lbl.add_theme_font_size_override("font_size", 20)
+	info_col.add_child(name_lbl)
+
+	var rarity_lbl = Label.new()
+	rarity_lbl.text = _rarity_label_text(relic.rarity) + (" — MALDITA" if relic.is_cursed else "")
+	rarity_lbl.add_theme_color_override("font_color", _rarity_color(relic.rarity))
+	rarity_lbl.add_theme_font_size_override("font_size", 13)
+	info_col.add_child(rarity_lbl)
+
+	var desc_lbl = Label.new()
+	desc_lbl.text = relic.description
+	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_lbl.add_theme_font_size_override("font_size", 14)
+	info_col.add_child(desc_lbl)
+
+	if relic.flavor_text != "":
+		var flavor_lbl = Label.new()
+		flavor_lbl.text = relic.flavor_text
+		flavor_lbl.add_theme_color_override("font_color", Color(0.65, 0.60, 0.50))
+		flavor_lbl.add_theme_font_size_override("font_size", 12)
+		flavor_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info_col.add_child(flavor_lbl)
+
+	# Botón de recogida
+	var collect_btn = Button.new()
+	collect_btn.text = "RECOGER RELIQUIA"
+	collect_btn.custom_minimum_size = Vector2(200, 48)
+	collect_btn.pressed.connect(func():
+		relic_reward_selected.emit(relic)
+		collect_btn.disabled = true
+		collect_btn.text = "RELIQUIA RECOGIDA"
+	)
+	row.add_child(collect_btn)
+
+func _rarity_color(rarity: int) -> Color:
+	match rarity:
+		RelicData.Rarity.COMUN:      return Color(0.55, 0.53, 0.50)
+		RelicData.Rarity.POCO_COMUN: return Color(0.15, 0.55, 0.20)
+		RelicData.Rarity.RARA:       return Color(0.15, 0.30, 0.75)
+		RelicData.Rarity.JEFE:       return Color(0.60, 0.05, 0.65)
+		RelicData.Rarity.TIENDA:     return Color(0.70, 0.60, 0.10)
+	return Color(0.3, 0.3, 0.3)
+
+func _rarity_label_text(rarity: int) -> String:
+	match rarity:
+		RelicData.Rarity.COMUN:      return "Común"
+		RelicData.Rarity.POCO_COMUN: return "Poco Común"
+		RelicData.Rarity.RARA:       return "Rara"
+		RelicData.Rarity.JEFE:       return "Jefe"
+		RelicData.Rarity.TIENDA:     return "Tienda"
+	return ""

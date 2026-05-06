@@ -1,6 +1,7 @@
-[gd_scene load_steps=12 format=3 uid="uid://be4j8q8n6q8n6"]
+[gd_scene load_steps=15 format=3 uid="uid://be4j8q8n6q8n6"]
 
 [ext_resource type="Script" path="res://scripts/combat/combat_prototype.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/madness_eye_procedural.tscn" id="madness_eye_proc"]
 [ext_resource type="PackedScene" uid="uid://cx6q8n6q8n6q8" path="res://scenes/enemies/enemy_visual.tscn" id="2_enemy"]
 [ext_resource type="PackedScene" uid="uid://xqop748pa360" path="res://scenes/cards/card_visual.tscn" id="3_card"]
 [ext_resource type="Resource" uid="uid://cm3p0n1b6x5u1" path="res://resources/enemies/el_cosechador.tres" id="4_data"]
@@ -128,14 +129,19 @@ offset_right = 1920.0
 offset_bottom = 1080.0
 color = Color(0.047, 0.039, 0.031, 1)
 
-[node name="EnemyContainer" type="CenterContainer" parent="."]
-offset_left = 1100.0
-offset_top = 200.0
-offset_right = 1600.0
-offset_bottom = 700.0
+[node name="MadnessEyeProc" parent="." instance=ExtResource("madness_eye_proc")]
+unique_name_in_owner = true
+
+[node name="EnemyContainer" type="Control" parent="."]
+offset_left = 800.0
+offset_top = 150.0
+offset_right = 1850.0
+offset_bottom = 850.0
 
 [node name="EnemyVisual" parent="EnemyContainer" instance=ExtResource("2_enemy")]
-layout_mode = 2
+layout_mode = 0
+offset_left = 300.0
+offset_top = 100.0
 enemy_data = ExtResource("4_data")
 
 [node name="PlayerVisual" parent="." instance=ExtResource("6_player")]

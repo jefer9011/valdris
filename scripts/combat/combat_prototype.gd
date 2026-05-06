@@ -13,6 +13,12 @@ extends Node2D
 @onready var _rescue_summary_node: RescueSummaryUI = %RescueSummaryUI
 @onready var sanity_rect: ColorRect = %SanityEffectRect
 @onready var murmur_container: Control = %MurmurContainer
+@onready var madness_eye: MadnessEyeProcedural = %MadnessEyeProc
+@onready var minion_container: Node = $EnemyContainer
+
+# Multi-enemy support
+var active_minions: Array[EnemyVisual] = []
+var minions_alive: bool = false
 
 func _show_rescue_summary() -> void:
 	if not is_instance_valid(_rescue_summary_node):
@@ -27,6 +33,8 @@ func _show_rescue_summary() -> void:
 var card_scene = preload("res://scenes/cards/card_visual.tscn")
 var targeting_line_scene = preload("res://scenes/ui/targeting_line.tscn")
 var tooltip_scene = preload("res://scenes/ui/tooltip.tscn")
+var relic_bar_scene = preload("res://scenes/ui/components/relic_bar.tscn")
+var enemy_scene = preload("res://scenes/enemies/enemy_visual.tscn")
 const PopupType = preload("res://scripts/ui/components/damage_popup.gd").Type
 
 const MAX_HAND_SIZE: int = 10
@@ -40,6 +48,7 @@ var current_inspection_index: int = -1
 var current_inspection_list: Array[CardData] = []
 var _skip_intro_callable: Callable
 var codex_ui: CodexUI = null
+var _pause_menu: Node = null
 
 var starting_deck: Array[CardData] = [
 	preload("res://resources/cards/golpe_consagrado.tres"),
@@ -145,6 +154,7 @@ func _ready() -> void:
 	sanity_manager.max_sanity = RunState.player_max_sanity
 	sanity_manager.current_sanity = RunState.player_current_sanity
 	add_child(sanity_manager)
+	RelicManager.set_combat_context(self, sanity_manager)
 	
 	sanity_manager.sanity_changed.connect(func(val): 
 		_update_sanity_visuals()
@@ -163,6 +173,11 @@ func _ready() -> void:
 	sanity_manager.threshold_changed.connect(func(threshold): 
 		_update_sanity_visuals()
 		player_visual.update_passive_icon(threshold)
+		# Mostrar/ocultar ojo de locura
+		if threshold == SanityManager.Threshold.LOCURA:
+			madness_eye.show_eye()
+		else:
+			madness_eye.hide_eye()
 	)
 	
 	player_visual.passive_tooltip_requested.connect(_on_passive_tooltip_requested)
@@ -171,13 +186,6 @@ func _ready() -> void:
 		combat_ui.codex_button.pressed.connect(_on_codex_button_pressed)
 	combat_ui.toggle_log_btn.pressed.connect(_on_toggle_log_pressed)
 	combat_ui.clear_log_btn.pressed.connect(_on_clear_log_pressed)
-
-	# "Save & Quit" button — placed next to existing UI buttons
-	if is_instance_valid(combat_ui.codex_button):
-		var save_quit_btn := Button.new()
-		save_quit_btn.text = "GUARDAR Y SALIR"
-		save_quit_btn.pressed.connect(_on_save_and_quit_pressed)
-		combat_ui.codex_button.get_parent().add_child(save_quit_btn)
 
 	# Instanciar línea de targeting
 	targeting_line = targeting_line_scene.instantiate()
@@ -193,6 +201,9 @@ func _ready() -> void:
 	else:
 		player_visual.setup(player_max_health, player_current_health, sanity_manager.max_sanity, sanity_manager.current_sanity)
 		player_visual.update_passive_icon(sanity_manager.get_threshold())
+		# Mostrar ojo si empieza en locura
+		if sanity_manager.get_threshold() == SanityManager.Threshold.LOCURA:
+			madness_eye.show_eye()
 		_update_energy_ui()
 		_update_player_sanity_ui()
 		_update_piles_ui()
@@ -201,6 +212,8 @@ func _ready() -> void:
 		combat_ui.set_status_text("TU TURNO")
 		deck_manager.setup(starting_deck)
 		fsm.start_combat()
+		RelicManager.call_on_combat_start(self)
+		_spawn_relic_bar()
 	
 	# Conexiones
 	combat_ui.turn_button.pressed.connect(_on_end_turn_pressed)
@@ -209,7 +222,8 @@ func _ready() -> void:
 	enemy.status_tooltip_requested.connect(_on_status_tooltip_requested)
 	enemy.death.connect(func(): 
 		ProgressionManager.add_stat("enemies_killed", 1)
-		fsm.change_state(CombatStateMachine.State.VICTORY)
+		RelicManager.call_on_enemy_killed(self)
+		_check_victory_condition()
 	)
 
 	player_visual.status_tooltip_requested.connect(_on_status_tooltip_requested)
@@ -238,6 +252,7 @@ func _ready() -> void:
 	results_ui.continue_pressed.connect(_on_victory_continue)
 	results_ui.restart_pressed.connect(_on_defeat_restart)
 	results_ui.reward_selected.connect(_on_reward_selected)
+	results_ui.relic_reward_selected.connect(_on_relic_reward_selected)
 	results_ui.skip_pressed.connect(_on_victory_continue)
 	
 	# Herramientas de Desarrollo
@@ -275,6 +290,16 @@ func _ready() -> void:
 				deck_manager.draw_pile.append(pool.all_cards[id])
 			deck_manager.draw_pile.shuffle()
 		_flash_status("DEBUG: Todas las cartas añadidas al mazo y pila de robo")
+	)
+
+	debug_menu.force_boss_fight_requested.connect(func():
+		RunState.current_enemy_path = "res://resources/enemies/la_congregacion.tres"
+		get_tree().reload_current_scene()
+	)
+	
+	debug_menu.reset_progression_requested.connect(func():
+		ProgressionManager.reset_all_progression()
+		_flash_status("DEBUG: PROGRESO GLOBAL RESETEADO")
 	)
 
 	debug_menu.force_transformations_requested.connect(func():
@@ -327,16 +352,23 @@ func _on_clear_log_pressed() -> void:
 	combat_ui.clear_log()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		if is_instance_valid(_pause_menu) and _pause_menu.visible:
+			_hide_pause_menu()
+		elif combat_ui.detail_overlay.visible:
+			_hide_card_detail()
+		else:
+			_show_pause_menu()
+		return
+
 	if not combat_ui.detail_overlay.visible: return
-	
+
 	if event.is_action_pressed("ui_left"):
 		_on_detail_prev_pressed()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_right"):
 		_on_detail_next_pressed()
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("ui_cancel"): # Habitualmente ESC
-		_hide_card_detail()
 		get_viewport().set_input_as_handled()
 
 func _on_detail_prev_pressed() -> void:
@@ -415,15 +447,26 @@ func _on_reward_selected(card: CardData) -> void:
 	RunState.current_deck.append(card)
 	_flash_status("CARTA AÑADIDA: " + card.card_name.to_upper())
 
+func _on_relic_reward_selected(relic: RelicData) -> void:
+	RelicManager.add_relic(relic)
+	log_event("Reliquia obtenida: " + relic.relic_name, "RELIC")
+	_flash_status("RELIQUIA RECOGIDA: " + relic.relic_name.to_upper())
+
 func _on_victory_continue() -> void:
 	var is_final_victory = false
+	var is_elite = RunState.last_combat_was_elite
+	var is_boss = RunState.last_combat_was_boss
+	
 	if RunState.current_map and RunState.last_visited_node_idx != -1:
 		var current_node = RunState.current_map.nodes[RunState.last_visited_node_idx]
 		if current_node.type == MapNodeData.NodeType.BOSS:
 			is_final_victory = true
+		elif current_node.type == MapNodeData.NodeType.ELITE:
+			is_elite = true
 	
 	if is_final_victory:
 		ProgressionManager.add_stat("runs_completed", 1)
+		ProgressionManager.finalize_run()
 		
 		if not ProgressionManager.session_achievements.is_empty():
 			await _show_rescue_summary()
@@ -436,17 +479,23 @@ func _on_victory_continue() -> void:
 		RunState.player_current_sanity = sanity_manager.current_sanity
 		RunState.is_in_combat = false
 		RunState.combat_state = {}
+		
+		# Si fue élite o jefe, el mapa debe mostrar el modal de reliquias
+		# Pasamos la información via RunState
+		RunState.last_combat_was_elite = is_elite
+		RunState.last_combat_was_boss = is_boss
+		
 		get_tree().change_scene_to_file("res://scenes/map/map.tscn")
 
 func _on_defeat_restart() -> void:
 	ProgressionManager.add_stat("runs_failed", 1)
-	
+	ProgressionManager.finalize_run()
+
 	if not ProgressionManager.session_achievements.is_empty():
 		await _show_rescue_summary()
-	
+
 	RunState.reset_run_state()
 	get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
-
 func draw_cards(count: int) -> void:
 	var is_locura = sanity_manager.get_threshold() == SanityManager.Threshold.LOCURA
 	await deck_manager.draw_cards(count, combat_ui.hand_container.get_child_count(), is_locura)
@@ -547,7 +596,8 @@ func discard_hand() -> void:
 	for i in range(cards.size()):
 		var card = cards[i]
 		card.is_leaving = true
-		deck_manager.discard_card(card.card_data)
+		# Usar base_card_data para que siempre vuelva la versión original al mazo
+		deck_manager.discard_card(card.base_card_data if card.base_card_data else card.card_data)
 
 		# Animación de salida secuencial
 		var tween = create_tween().set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
@@ -800,13 +850,16 @@ func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false
 	_apply_card_effects(data, player_visual)
 	
 	cards_played_this_turn += 1
+	RelicManager.call_on_card_played(self, data)
 	_update_hand_playability()
 		
-	# Gestión de pilas
+	# Gestión de pilas — siempre usar la versión base para que no se filtren
+	# transformaciones al mazo de descarte/exhaust
+	var base = card_node.base_card_data if card_node.base_card_data else data
 	if data.is_exhaust():
-		deck_manager.exhaust_card(data)
+		deck_manager.exhaust_card(base)
 	else:
-		deck_manager.discard_card(data)
+		deck_manager.discard_card(base)
 	
 	# Animación de jugar carta
 	card_node.is_leaving = true
@@ -863,6 +916,7 @@ func _start_player_turn_logic() -> void:
 
 	_update_player_status_ui()
 	cards_played_this_turn = 0
+	RelicManager.call_on_player_turn_start(self)
 
 	_update_energy_ui()
 	await draw_cards(5 + draw_bonus)
@@ -903,21 +957,53 @@ func _start_enemy_turn_logic() -> void:
 	await get_tree().create_timer(1.0).timeout
 
 func _execute_enemy_turn_logic() -> void:
-	var intent = enemy.enemy_data.get_intention(enemy.current_intention_index)
-	var e_name = enemy.enemy_data.enemy_name.to_upper()
-	log_event("Enemigo intenta: " + intent.name.to_upper(), "ENEMY")
+	# 1. Ejecutar intención del Boss (si está vivo)
+	if enemy.current_health > 0:
+		var intent = enemy.enemy_data.get_intention(enemy.current_intention_index)
+		var e_name = enemy.enemy_data.enemy_name.to_upper()
+		log_event(e_name + " intenta: " + intent.name.to_upper(), "ENEMY")
 
+		# Fase 2 check (Desesperación)
+		var boss_hp_ratio = float(enemy.current_health) / float(enemy.enemy_data.max_health)
+		var phase_multiplier = 1.0
+		if boss_hp_ratio <= 0.5:
+			phase_multiplier = 1.5 # +50% daño/sanity en fase 2
+
+		_execute_enemy_action(enemy, intent, phase_multiplier)
+		enemy.advance_turn()
+		await get_tree().create_timer(0.5).timeout
+
+	# 2. Ejecutar acciones de Minions
+	for minion in active_minions:
+		if not is_instance_valid(minion) or minion.current_health <= 0:
+			continue
+		
+		var m_intent = minion.enemy_data.get_intention(0) # Ataque fijo
+		log_event(minion.enemy_data.enemy_name.to_upper() + " intenta: " + m_intent.name.to_upper(), "ENEMY")
+		
+		var boss_hp_ratio = float(enemy.current_health) / float(enemy.enemy_data.max_health) if enemy.current_health > 0 else 0.0
+		var m_phase_mult = 1.3 if boss_hp_ratio <= 0.5 else 1.0 # Minions más agresivos en fase 2
+		_execute_enemy_action(minion, m_intent, m_phase_mult)
+		
+		minion.advance_turn()
+		await get_tree().create_timer(0.3).timeout
+
+	# 3. Verificar muerte del jugador
+	if player_current_health <= 0:
+		fsm.change_state(CombatStateMachine.State.DEFEAT)
+		return
+
+func _execute_enemy_action(source: EnemyVisual, intent: Dictionary, mult: float = 1.0) -> void:
+	var src_name = source.enemy_data.enemy_name.to_upper()
+	
 	match intent.type:
 		"ATTACK", "ATTACK_DEBUFF":
-			enemy.play_attack()
+			source.play_attack()
 			await get_tree().create_timer(0.15).timeout
 
-			var base_damage = intent.value
-			if intent.name == "Cosechar" and player_vulnerable_turns > 0:
-				base_damage = 20
-
-			var incoming_damage = base_damage + enemy.strength
-			if enemy.weak_turns > 0:
+			var base_damage = int(intent.value * mult)
+			var incoming_damage = base_damage + source.strength
+			if source.weak_turns > 0:
 				incoming_damage = int(incoming_damage * 0.75)
 			if player_vulnerable_turns > 0:
 				incoming_damage = int(incoming_damage * 1.5)
@@ -933,79 +1019,178 @@ func _execute_enemy_turn_logic() -> void:
 
 			if blocked > 0:
 				player_visual.spawn_popup(blocked, PopupType.BLOCK)
-				log_event("Bloqueaste %d de daño" % blocked, "INFO")
 			if actual_damage > 0:
 				player_visual.play_hurt()
 				player_visual.spawn_popup(actual_damage, PopupType.DAMAGE)
 				log_event("Recibiste %d de DAÑO" % actual_damage, "DAMAGE")
-			elif incoming_damage > 0 and actual_damage <= 0:
-				log_event("Ataque enemigo bloqueado por completo", "INFO")
 
-			_flash_status("¡" + e_name + " ATACA!")
+			_flash_status("¡" + src_name + " ATACA!")
 
-			if player_current_health <= 0:
-				fsm.change_state(CombatStateMachine.State.DEFEAT)
-				return
+		"ATTACK_IGNORE_BLOCK":
+			# Ataque que ignora bloqueo completamente
+			source.play_attack()
+			await get_tree().create_timer(0.15).timeout
+
+			var base_damage = int(intent.value * mult)
+			var incoming_damage = base_damage + source.strength
+			if source.weak_turns > 0:
+				incoming_damage = int(incoming_damage * 0.75)
+
+			player_current_health = max(0, player_current_health - incoming_damage)
+			player_visual.update_health(player_current_health)
+			player_visual.update_block(player_block)
+
+			player_visual.play_hurt()
+			player_visual.spawn_popup(incoming_damage, PopupType.DAMAGE)
+			log_event("¡SE PULTAR! %d de DAÑO IGNORANDO ESCUDO" % incoming_damage, "DAMAGE")
+			_flash_status("¡" + src_name + " TE SEPULTA!")
 
 		"SANITY_ATTACK", "SANITY_DAMAGE":
-			enemy.play_attack()
+			source.play_attack()
 			await get_tree().create_timer(0.2).timeout
-			var sanity_damage = intent.value
+			var sanity_damage = int(intent.value * mult)
 			sanity_manager.change_sanity(-sanity_damage)
 			player_visual.spawn_popup(sanity_damage, PopupType.SANITY)
-			_flash_status("¡MURMULLOS DE " + e_name + "!")
-			log_event("Perdiste %d de CORDURA por murmullos" % sanity_damage, "SANITY")
+			_flash_status("¡MURMULLOS DE " + src_name + "!")
+			log_event("Perdiste %d de CORDURA" % sanity_damage, "SANITY")
+
+			if intent.name == "Gritar al Cielo":
+				player_weak_turns += 2
+				_flash_status("¡DÉBIL!")
+				log_event("¡Eres DÉBIL! (2 turnos)", "DAMAGE")
+				player_visual.spawn_popup(2, PopupType.BUFF)
+				_update_player_status_ui()
 
 		"DEBUFF":
-			enemy.play_attack()
+			source.play_attack()
 			await get_tree().create_timer(0.2).timeout
 			if intent.name == "Atar":
 				player_vulnerable_turns += intent.value
 				_flash_status("¡VULNERABLE!")
-				log_event("¡Eres VULNERABLE! (%d turnos)" % intent.value, "DAMAGE")
 			player_visual.spawn_popup(intent.value, PopupType.BUFF)
 			_update_player_status_ui()
 
 		"DEBUFF_WEAK":
-			enemy.play_attack()
+			source.play_attack()
 			await get_tree().create_timer(0.2).timeout
 			player_weak_turns += intent.value
 			_flash_status("¡DÉBIL!")
-			log_event("¡Eres DÉBIL! (%d turnos)" % intent.value, "DAMAGE")
 			player_visual.spawn_popup(intent.value, PopupType.BUFF)
 			_update_player_status_ui()
 
 		"BUFF":
-			enemy.play_buff()
-			enemy.apply_strength(intent.value)
-			enemy.spawn_popup(intent.value, PopupType.BUFF)
-			_flash_status(e_name + " SE FORTALECE")
-			log_event("Enemigo ganó %d de FUERZA" % intent.value, "ENEMY")
+			source.play_buff()
+			source.apply_strength(intent.value)
+			source.spawn_popup(intent.value, PopupType.BUFF)
+			_flash_status(src_name + " SE FORTALECE")
+			log_event(src_name + " ganó %d de FUERZA" % intent.value, "ENEMY")
 
 		"BLOCK":
-			enemy.play_buff()
-			enemy.set_block(intent.value)
-			enemy.spawn_popup(intent.value, PopupType.BLOCK)
-			_flash_status(e_name + " SE DEFIENDE")
-			log_event("Enemigo ganó %d de BLOQUEO" % intent.value, "ENEMY")
+			source.play_buff()
+			source.set_block(intent.value)
+			source.spawn_popup(intent.value, PopupType.BLOCK)
+			_flash_status(src_name + " SE DEFIENDE")
+			log_event(src_name + " ganó %d de BLOQUEO" % intent.value, "ENEMY")
 
-	await get_tree().create_timer(1.2).timeout
-	enemy.advance_turn()
+		"SUMMON_AND_BLOCK":
+			source.play_buff()
+			if not minions_alive:
+				_spawn_minions()
+			source.set_block(intent.value)
+			source.spawn_popup(intent.value, PopupType.BLOCK)
+			_flash_status(src_name + " SE CONGREGA")
+			log_event(src_name + " ganó %d de BLOQUEO" % intent.value, "ENEMY")
+
+func _spawn_minions() -> void:
+	minions_alive = true
+	log_event("¡La Congregación invoca a sus minions!", "ENEMY")
+	
+	var minion_paths = [
+		"res://resources/enemies/minion_golpeador.tres",
+		"res://resources/enemies/minion_susurrador.tres"
+	]
+	
+	# Posiciones relativas al EnemyContainer (1050px de ancho)
+	# Boss: a la derecha (x=700 dentro del container = ~1500 en pantalla)
+	# Minions: delante del boss, más a la izquierda (x=200 y x=400)
+	var boss_target_x = 700.0
+	var minion_positions = [Vector2(200.0, 250.0), Vector2(400.0, 50.0)]
+	var minion_scale = Vector2(0.75, 0.75)
+	
+	# Mover el boss a la derecha sin animación extraña
+	enemy.position.x = boss_target_x
+	
+	for i in range(minion_paths.size()):
+		var m_res = load(minion_paths[i])
+		var m_visual = enemy_scene.instantiate()
+		
+		minion_container.add_child(m_visual)
+		m_visual.position = minion_positions[i]
+		m_visual.scale = minion_scale
+		
+		m_visual.enemy_data = m_res
+		
+		active_minions.append(m_visual)
+		
+		m_visual.death.connect(func():
+			ProgressionManager.add_stat("enemies_killed", 1)
+			RelicManager.call_on_enemy_killed(self)
+			_check_victory_condition()
+		)
+		
+		log_event(m_res.enemy_name + " aparece", "ENEMY")
+
+func _check_victory_condition() -> void:
+	if _check_all_enemies_dead():
+		fsm.change_state(CombatStateMachine.State.VICTORY)
+
+func _check_all_enemies_dead() -> bool:
+	if enemy.current_health > 0:
+		return false
+	for m in active_minions:
+		if is_instance_valid(m) and m.current_health > 0:
+			return false
+	return true
 
 func _on_victory_logic() -> void:
+	# Verificar que todos los enemigos estén muertos
+	if not _check_all_enemies_dead():
+		# Si el boss murió pero quedan minions, permitir que el jugador siga jugando o morir si hay minions
+		# En este diseño, si el boss muere, los minions huyen o mueren
+		for m in active_minions:
+			if is_instance_valid(m) and m.current_health > 0:
+				m.queue_free()
+		active_minions.clear()
+	
 	# Pausa dramática tras la muerte del enemigo
 	await get_tree().create_timer(0.5).timeout
+	RelicManager.call_on_combat_end(self, true)
+	RelicManager.clear_combat_context()
 
 	# Generar recompensas filtradas por el pool de desbloqueadas
 	var reward_cards = CardPoolManager.get_random_unlocked_cards(3)
 
 	var is_final_boss = false
+	var is_elite = false
 	if RunState.current_map and RunState.last_visited_node_idx != -1:
 		var current_node = RunState.current_map.nodes[RunState.last_visited_node_idx]
 		if current_node.type == MapNodeData.NodeType.BOSS:
 			is_final_boss = true
+		elif current_node.type == MapNodeData.NodeType.ELITE:
+			is_elite = true
+	
+	# Guardar estado para que el mapa sepa qué modal mostrar
+	RunState.last_combat_was_elite = is_elite
+	RunState.last_combat_was_boss = is_final_boss
 
-	results_ui.show_victory(reward_cards, sanity_manager.current_sanity, sanity_manager.get_threshold(), player_strength, "Has derrotado al enemigo. Tu cordura aún resiste.")
+	# Los combates de Jefe recompensan una reliquia además de las cartas.
+	var boss_relic: RelicData = null
+	if is_final_boss:
+		boss_relic = RelicPoolManager.get_random_relic_of_rarity(RelicData.Rarity.JEFE)
+		if not boss_relic:
+			boss_relic = RelicPoolManager.get_random_relic()
+
+	results_ui.show_victory(reward_cards, sanity_manager.current_sanity, sanity_manager.get_threshold(), player_strength, "Has derrotado al enemigo. Tu cordura aún resiste.", boss_relic)
 
 	if is_final_boss:
 		results_ui.continue_btn.text = "FINALIZAR EXPEDICIÓN"
@@ -1020,6 +1205,8 @@ func _on_victory_logic() -> void:
 func _on_defeat_logic() -> void:
 	# No añadimos run_failed aquí, lo hacemos en _on_defeat_restart para dar opción de resumen
 	RunState.is_in_combat = false
+	RelicManager.call_on_combat_end(self, false)
+	RelicManager.clear_combat_context()
 	RunState.combat_state = {}
 	results_ui.show_defeat("Tu sangre fertiliza las tierras de Valdris.")
 	results_ui.restart_btn.text = "TERMINAR PARTIDA"
@@ -1028,6 +1215,7 @@ func _on_defeat_logic() -> void:
 func _on_end_turn_pressed() -> void:
 	if fsm.current_state == CombatStateMachine.State.PLAYER_TURN:
 		await discard_hand()
+		RelicManager.call_on_player_turn_end(self)
 		fsm.change_state(CombatStateMachine.State.ENEMY_START)
 
 func _flash_status(msg: String) -> void:
@@ -1253,7 +1441,8 @@ func _play_combat_intro(e_name: String) -> void:
 	var dialogues := {
 		"El Cosechador": ["La luz no caerá ante una falsa cosecha.", "...tu sangre... abonará la tierra amarilla..."],
 		"Heraldo Menor": ["¡No escucharé las mentiras de Carcosa!", "Las estrellas negras ya han sido trazadas..."],
-		"Susurro del Rey": ["¡Mi fe arderá donde tu rey no puede mirar!", "El manto pálido te cubrirá... tarde o temprano..."]
+		"Susurro del Rey": ["¡Mi fe arderá donde tu rey no puede mirar!", "El manto pálido te cubrirá... tarde o temprano..."],
+		"La Congregación": ["No debiste venir aquí. No había salida para nosotros.", "...eran cientos... esperaban... ¿qué esperaban?..."]
 	}
 	var current_dialogue: Array = dialogues.get(e_name, ["La luz no temerá a la oscuridad.", "..."])
 
@@ -1368,7 +1557,7 @@ func _inject_combat_state() -> void:
 	turn_count            = cs.get("turn_count", 1)
 	cards_played_this_turn = cs.get("cards_played_this_turn", 0)
 	var saved_powers: Array = cs.get("active_powers", [])
-	active_powers = saved_powers.duplicate(true)
+	active_powers.assign(saved_powers)
 
 	# Sanity — already initialized from RunState; override with combat snapshot
 	if cs.has("sanity"):
@@ -1438,3 +1627,95 @@ func _on_save_and_quit_pressed() -> void:
 	var tween := create_tween().set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 	tween.tween_property(fade_overlay, "modulate:a", 1.0, 0.6)
 	tween.tween_callback(func(): get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn"))
+
+
+func _spawn_relic_bar() -> void:
+	# La RelicBar vive en su propia CanvasLayer para no interferir con el
+	# HBoxContainer del DistortedUI ni con los botones del HUD.
+	var bar: RelicBar = relic_bar_scene.instantiate()
+	bar.name = "RelicBar"
+	# Posición: esquina superior izquierda, con un pequeño margen.
+	bar.position = Vector2(20, 20)
+
+	var layer := CanvasLayer.new()
+	layer.name = "RelicBarLayer"
+	layer.layer = 10   # Por encima del juego (layer 0) pero debajo del HUD principal.
+	layer.add_child(bar)
+	add_child(layer)
+
+
+func _show_pause_menu() -> void:
+	if is_instance_valid(_pause_menu):
+		return
+
+	# CanvasLayer propio para renderizar encima de todo el combate.
+	var layer := CanvasLayer.new()
+	layer.layer = 85
+	layer.name = "PauseMenuLayer"
+	add_child(layer)
+	_pause_menu = layer
+
+	var overlay := ColorRect.new()
+	overlay.color = Color(0, 0, 0, 0.72)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(overlay)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(420, 0)
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	overlay.add_child(panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 18)
+	panel.add_child(vbox)
+
+	var title := Label.new()
+	title.text = "PAUSA"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", Color("#C8A84B"))
+	vbox.add_child(title)
+
+	var sep := HSeparator.new()
+	vbox.add_child(sep)
+
+	var save_btn := Button.new()
+	save_btn.text = "GUARDAR Y SALIR"
+	save_btn.custom_minimum_size = Vector2(380, 52)
+	save_btn.pressed.connect(func():
+		_hide_pause_menu()
+		_on_save_and_quit_pressed()
+	)
+	vbox.add_child(save_btn)
+
+	var quit_btn := Button.new()
+	quit_btn.text = "SALIR SIN GUARDAR"
+	quit_btn.custom_minimum_size = Vector2(380, 52)
+	quit_btn.add_theme_color_override("font_color", Color(0.85, 0.30, 0.30))
+	quit_btn.pressed.connect(func():
+		var fade := ColorRect.new()
+		fade.color = Color.BLACK
+		fade.modulate.a = 0.0
+		fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		layer.add_child(fade)
+		var t := create_tween().set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+		t.tween_property(fade, "modulate:a", 1.0, 0.4)
+		t.tween_callback(func(): get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn"))
+	)
+	vbox.add_child(quit_btn)
+
+	var sep2 := HSeparator.new()
+	vbox.add_child(sep2)
+
+	var cont_btn := Button.new()
+	cont_btn.text = "CONTINUAR"
+	cont_btn.custom_minimum_size = Vector2(380, 52)
+	cont_btn.pressed.connect(_hide_pause_menu)
+	vbox.add_child(cont_btn)
+
+
+func _hide_pause_menu() -> void:
+	if is_instance_valid(_pause_menu):
+		_pause_menu.queue_free()
+		_pause_menu = null

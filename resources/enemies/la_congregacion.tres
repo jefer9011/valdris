@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3 uid="uid://la_congregacion_boss_v1"]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+enemy_name = "La Congregación"
+max_health = 125
+art_texture = null
+intentions = [
+	{
+		"name": "Rogar",
+		"type": "SANITY_ATTACK",
+		"value": 12,
+		"description": "Reduce 12 de Cordura",
+		"murmur": "...esperábamos que alguien viniera..."
+	},
+	{
+		"name": "Aplastar",
+		"type": "ATTACK",
+		"value": 14,
+		"description": "Hace 14 de daño",
+		"murmur": "...tanta gente... demasiado peso..."
+	},
+	{
+		"name": "Congregarse",
+		"type": "SUMMON_AND_BLOCK",
+		"value": 8,
+		"description": "Invoca 2 minions + 8 Bloqueo",
+		"murmur": "...juntos... siempre juntos..."
+	},
+	{
+		"name": "Gritar al Cielo",
+		"type": "SANITY_ATTACK",
+		"value": 10,
+		"description": "Reduce 10 de Cordura + aplica 2 DÉBIL",
+		"murmur": "...¿qué bajó aquella noche?..."
+	},
+	{
+		"name": "Sepultar",
+		"type": "ATTACK_IGNORE_BLOCK",
+		"value": 18,
+		"description": "Hace 18 de daño (ignora bloqueo)",
+		"murmur": "...la tierra os tragará..."
+	}
+]

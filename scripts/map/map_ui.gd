@@ -4,6 +4,11 @@ extends Control
 ## Handles rendering nodes, drawing connections, and managing scene transitions.
 
 @export var node_visual_scene: PackedScene = preload("res://scenes/map/map_node_visual.tscn")
+@export var event_ui_scene: PackedScene = preload("res://scenes/ui/event_ui.tscn")
+
+const RELIC_BAR_SCENE = preload("res://scenes/ui/components/relic_bar.tscn")
+const HEALTH_BAR_SCENE = preload("res://scenes/ui/health_bar.tscn")
+const SANITY_BAR_SCENE = preload("res://scenes/ui/components/sanity_bar.tscn")
 
 @onready var map_content: Control = $ScrollContainer/MapContent
 @onready var connections_layer: Control = $ScrollContainer/MapContent/Connections
@@ -14,28 +19,45 @@ extends Control
 @onready var back_to_menu_button: Button = $UILayer/TopRightUI/BackToMenuButton
 
 var codex_ui: CodexUI = null
+var _event_ui: EventUI = null
+var _relic_selection_ui: CanvasLayer = null
+var _health_bar = null
+var _sanity_bar = null
+
+const RELIC_SELECTION_UI_SCRIPT = preload("res://scripts/ui/relic_selection_ui.gd")
 
 # --- Lifecycle Methods ---
 
 func _ready() -> void:
 	_cache_codex_ui()
-
+	_spawn_relic_bar()
+	_spawn_status_hud()
+	
 	# BackToMenuButton has no scene-level connection, wire it here.
-	# Regen/Deck/Codex buttons are connected in map.tscn — do NOT connect again.
 	back_to_menu_button.pressed.connect(_on_back_to_menu_pressed)
-
+	
 	# Fade in from black on start
 	fade_rect.modulate.a = 1.0
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var start_fade = create_tween()
 	start_fade.tween_property(fade_rect, "modulate:a", 0.0, 0.4)
-
+	
 	# Ensure we have a map to display
 	if RunState.current_map == null:
 		_generate_expedition_map()
-
+	
 	render_map()
 	_position_scroll_auto()
+	_update_status_hud()
+	
+	# Check if we just won an elite/boss fight and need to show relic modal
+	if RunState.last_combat_was_elite or RunState.last_combat_was_boss:
+		var source = "elite" if RunState.last_combat_was_elite else "boss"
+		# Reset flags
+		RunState.last_combat_was_elite = false
+		RunState.last_combat_was_boss = false
+		# Show modal after fade completes
+		start_fade.tween_callback(func(): _show_relic_selection_modal(source))
 	
 	var debug_menu = get_node_or_null("DebugMenu")
 	if debug_menu:
@@ -44,6 +66,26 @@ func _ready() -> void:
 			# No visual flash in map currently, but we could add one if needed
 			print("DEBUG: All cards added to deck from Map")
 		)
+
+func _spawn_status_hud() -> void:
+	var container = HBoxContainer.new()
+	container.name = "StatusHUD"
+	container.add_theme_constant_override("separation", 20)
+	# Position top-left, after relics
+	container.position = Vector2(250, 20)
+	$UILayer.add_child(container)
+	
+	_health_bar = HEALTH_BAR_SCENE.instantiate()
+	container.add_child(_health_bar)
+	
+	_sanity_bar = SANITY_BAR_SCENE.instantiate()
+	container.add_child(_sanity_bar)
+
+func _update_status_hud() -> void:
+	if _health_bar:
+		_health_bar.setup(RunState.player_max_health, RunState.player_current_health)
+	if _sanity_bar:
+		_sanity_bar.update_sanity(RunState.player_current_sanity)
 
 # --- Public Methods ---
 
@@ -197,15 +239,23 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 	RunState.save_run_to_slot(progression_manager.current_slot)
 	
 	match node_data.type:
-		MapNodeData.NodeType.COMBAT, MapNodeData.NodeType.BOSS:
+		MapNodeData.NodeType.COMBAT, MapNodeData.NodeType.BOSS, MapNodeData.NodeType.ELITE:
 			RunState.current_enemy_path = node_data.target_enemy
 			fade_tween.tween_callback(func(): get_tree().change_scene_to_file("res://scenes/combat/combat_prototype.tscn"))
-		_: # REST, EVENT
-			RunState.player_current_health = min(RunState.player_max_health, RunState.player_current_health + 20) if node_data.type == MapNodeData.NodeType.REST else RunState.player_current_health
+		MapNodeData.NodeType.REST:
+			RunState.player_current_health = min(RunState.player_max_health, RunState.player_current_health + 20)
 			fade_tween.tween_callback(_apply_auto_scroll)
 			fade_tween.tween_callback(render_map)
 			fade_tween.tween_property(fade_rect, "modulate:a", 0.0, 0.4)
 			fade_tween.tween_callback(func(): fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE)
+		MapNodeData.NodeType.EVENT:
+			fade_tween.tween_callback(_apply_auto_scroll)
+			fade_tween.tween_callback(render_map)
+			fade_tween.tween_property(fade_rect, "modulate:a", 0.0, 0.4)
+			fade_tween.tween_callback(func():
+				fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				_show_event_modal()
+			)
 
 func _on_regen_button_pressed() -> void:
 	RunState.map_scroll_pos = -1.0
@@ -243,3 +293,83 @@ func _on_back_to_menu_pressed() -> void:
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP
 	fade_tween.tween_property(fade_rect, "modulate:a", 1.0, 0.6)
 	fade_tween.tween_callback(func(): get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn"))
+
+
+# === Relic Bar ===
+
+func _spawn_relic_bar() -> void:
+	var bar = RELIC_BAR_SCENE.instantiate()
+	bar.name = "RelicBar"
+	# Posicionada en esquina superior izquierda del UILayer.
+	bar.position = Vector2(20, 20)
+	$UILayer.add_child(bar)
+
+# === Modal de Selección de Reliquias (Élite / Evento) ===
+
+func _show_relic_selection_modal(source: String = "event") -> void:
+	# Instanciar el modal si no existe (usar script directamente)
+	if not is_instance_valid(_relic_selection_ui):
+		_relic_selection_ui = CanvasLayer.new()
+		_relic_selection_ui.set_script(RELIC_SELECTION_UI_SCRIPT)
+		# No ocultamos el CanvasLayer directamente aquí para evitar conflictos con su lógica interna
+		add_child(_relic_selection_ui)
+		_relic_selection_ui.relic_selected.connect(_on_relic_selected_from_modal)
+		_relic_selection_ui.skip_pressed.connect(_on_relic_modal_skip)
+	
+	_relic_selection_ui.show_modal(source)
+
+func _on_relic_selected_from_modal(relic: RelicData) -> void:
+	RelicManager.add_relic(relic)
+	print("Reliquia obtenida: " + relic.relic_name)
+	# La barra de reliquias se actualiza sola mediante señales del RelicManager.
+
+func _on_relic_modal_skip() -> void:
+	print("Pasaste la oferta de reliquia.")
+
+# === Modal de Evento Narrativo ===
+
+func _show_event_modal() -> void:
+	if not is_instance_valid(_event_ui):
+		_event_ui = event_ui_scene.instantiate()
+		$UILayer.add_child(_event_ui)
+		_event_ui.event_finished.connect(func(): 
+			render_map()
+			_update_status_hud()
+		)
+	
+	# For now, load a sample event or create one dynamically
+	var sample_event = _create_sample_event()
+	_event_ui.show_event(sample_event)
+
+func _create_sample_event() -> EventData:
+	var event = EventData.new()
+	event.title = "El Erudito de Ziguratt"
+	event.description = "Un erudito herido te ofrece un pergamino manchado. Dice que contiene los planos del laberinto, pero sus ojos no dejan de mirar tu vitalidad con envidia."
+	event.madness_description = "Las sombras te susurran que su sangre es oro líquido. El hombre frente a ti tiene un rostro que se derrite como cera pálida. El mapa grita."
+	
+	var opt1 = EventOptionData.new()
+	opt1.option_text = "Ofrecer tu esencia y tomar el mapa"
+	opt1.consequence_text = "-10 HP Máximo. Ganas una carta."
+	opt1.hidden_twist = "El erudito absorbe tu vitalidad. Sus heridas cierran mientras tú sientes un frío eterno. Has ganado conocimiento, pero a un precio de sangre."
+	opt1.effects = {
+		"max_hp": -10, 
+		"sanity": -10,
+		"add_card": "res://resources/cards/cenizar_de_ur.tres"
+	}
+	
+	var opt2 = EventOptionData.new()
+	opt2.option_text = "Ignorarlo y seguir tu camino"
+	opt2.consequence_text = "No pasa nada... por ahora."
+	opt2.hidden_twist = "Dejas al hombre atrás. Sus lamentos se pierden en el viento del desierto, pero tu mente descansa tranquila por un momento."
+	opt2.effects = {"sanity": 5}
+	
+	var opt3 = EventOptionData.new()
+	opt3.option_text = "[LOCURA] Arrebatarle el mapa y su aliento"
+	opt3.consequence_text = "+5 Fuerza para el próximo combate."
+	opt3.hidden_twist = "No hay piedad en Valdris. Aplastas su cráneo y bebes su último suspiro. El mapa ahora te pertenece, bañado en una verdad carmesí."
+	opt3.requirements = {"sanity_below": 25}
+	opt3.effects = {"strength": 5, "sanity": -20}
+	
+	var options_list: Array[EventOptionData] = [opt1, opt2, opt3]
+	event.options = options_list
+	return event

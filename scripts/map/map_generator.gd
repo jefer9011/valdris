@@ -18,6 +18,10 @@ const ENEMY_POOL = [
 	"res://resources/enemies/los_acolitos_divididos.tres"
 ]
 
+const BOSS_POOL = [
+	"res://resources/enemies/la_congregacion.tres"
+]
+
 ## Main entry point for map generation.
 static func generate_map() -> MapData:
 	var map_data = MapData.new()
@@ -161,8 +165,11 @@ static func _create_node(type: MapNodeData.NodeType) -> MapNodeData:
 		MapNodeData.NodeType.EVENT:  node.visual_symbol = "兆"
 		MapNodeData.NodeType.REST:   node.visual_symbol = "⛺"
 		MapNodeData.NodeType.BOSS:   node.visual_symbol = "👑"
-		
-	if type == MapNodeData.NodeType.COMBAT or type == MapNodeData.NodeType.BOSS:
+		MapNodeData.NodeType.ELITE:  node.visual_symbol = "✦"
+	
+	if type == MapNodeData.NodeType.BOSS:
+		node.target_enemy = BOSS_POOL.pick_random()
+	elif type == MapNodeData.NodeType.COMBAT or type == MapNodeData.NodeType.ELITE:
 		node.target_enemy = ENEMY_POOL.pick_random()
 	return node
 
@@ -173,12 +180,18 @@ static func _get_random_type(level: int, parent_type: MapNodeData.NodeType = Map
 	var roll = randf()
 	var selected_type: MapNodeData.NodeType
 	
-	if roll < 0.6: selected_type = MapNodeData.NodeType.COMBAT
-	elif roll < 0.85: selected_type = MapNodeData.NodeType.EVENT
-	else: selected_type = MapNodeData.NodeType.REST
+	# 50% Combat, 25% Event, 15% Rest, 10% Elite
+	if roll < 0.50: selected_type = MapNodeData.NodeType.COMBAT
+	elif roll < 0.75: selected_type = MapNodeData.NodeType.EVENT
+	elif roll < 0.90: selected_type = MapNodeData.NodeType.REST
+	else: selected_type = MapNodeData.NodeType.ELITE
 	
 	# Prevent two rest nodes in a row
 	if selected_type == MapNodeData.NodeType.REST and parent_type == MapNodeData.NodeType.REST:
+		return MapNodeData.NodeType.COMBAT
+	
+	# Prevent two elite nodes in a row (balance)
+	if selected_type == MapNodeData.NodeType.ELITE and parent_type == MapNodeData.NodeType.ELITE:
 		return MapNodeData.NodeType.COMBAT
 		
 	return selected_type

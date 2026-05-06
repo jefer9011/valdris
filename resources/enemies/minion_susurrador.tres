@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3 uid="uid://minion_susurrador_v1"]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+enemy_name = "El Que Llora"
+max_health = 25
+art_texture = null
+intentions = [
+	{
+		"name": "Llorar",
+		"type": "SANITY_ATTACK",
+		"value": 8,
+		"description": "Reduce 8 de Cordura",
+		"murmur": "...lloran por los que no vinieron..."
+	}
+]
