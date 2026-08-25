@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RelicData" format=3 uid="uid://valdris_relic_idolo_sang"]
+
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1_rdscript"]
+[ext_resource type="Script" path="res://scripts/relics/effect_idolo_sangrante.gd" id="2_effect"]
+
+[sub_resource type="Resource" id="Effect_idolo"]
+script = ExtResource("2_effect")
+
+[resource]
+script = ExtResource("1_rdscript")
+id = "idolo_sangrante"
+relic_name = "Ídolo Sangrante"
+description = "Tus cartas Sagradas hacen +2 de daño."
+flavor_text = "\"El ídolo no llora aceite. Llora por quien lo porta.\""
+rarity = 1
+is_cursed = false
+effect = SubResource("Effect_idolo")

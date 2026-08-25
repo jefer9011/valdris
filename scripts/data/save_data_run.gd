@@ -16,6 +16,7 @@ extends Resource
 @export var current_enemy_path: String = ""
 @export var last_combat_was_elite: bool = false
 @export var last_combat_was_boss: bool = false
+@export var pending_strength_bonus: int = 0
 
 # New for relics
 @export var current_relics: Array[String] = []

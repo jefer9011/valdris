@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_carddata"]
+
+[resource]
+script = ExtResource("1_carddata")
+id = "marca_profunda"
+is_initially_locked = true
+card_name = "Marca Profunda"
+card_type = 3
+targeting_mode = 0
+energy_cost = 0
+description = "Pierde 18 de Cordura. Exhaust."
+flavor_text = "La rueda giró. Ahora gira dentro."
+tags = Array[String](["maldicion", "exhaust"])
+sanity_tier = 1
+sanity_loss = 18

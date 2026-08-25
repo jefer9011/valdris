@@ -11,6 +11,7 @@ signal fill_codex_requested
 signal add_all_cards_requested
 signal force_boss_fight_requested
 signal reset_progression_requested
+signal force_event_requested(event_id: String)
 
 @onready var panel: PanelContainer = %DebugPanel
 @onready var toggle_btn: Button = %ToggleDebugBtn
@@ -53,3 +54,18 @@ func _on_force_boss_pressed() -> void:
 
 func _on_reset_progression_pressed() -> void:
 	reset_progression_requested.emit()
+
+func _on_force_event_random_pressed() -> void:
+	force_event_requested.emit("")
+
+func _on_force_event_dice_pressed() -> void:
+	force_event_requested.emit("dados_del_destino")
+
+func _on_force_event_pairs_pressed() -> void:
+	force_event_requested.emit("el_archivo_de_simbolos")
+
+func _on_force_event_roulette_pressed() -> void:
+	force_event_requested.emit("ruleta_de_carcosa")
+
+func _on_force_event_doors_pressed() -> void:
+	force_event_requested.emit("tres_puertas_hali")

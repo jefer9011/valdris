@@ -1,0 +1,49 @@
+[gd_resource type="Resource" script_class="EventData" format=3 uid="uid://valdris_event_ruinas_templo"]
+
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
+[ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
+
+[sub_resource type="Resource" id="Resource_opt1"]
+script = ExtResource("1_opt")
+option_text = "Rezar al dios antiguo"
+consequence_text = "+15 Cordura. +8 Vida."
+hidden_twist = "Nadie escucha. Eso se siente como respuesta."
+effects = {
+"sanity": 15,
+"hp": 8
+}
+requirements = {}
+mini_game_outcome = ""
+
+[sub_resource type="Resource" id="Resource_opt2"]
+script = ExtResource("1_opt")
+option_text = "Rezar al dios nuevo"
+consequence_text = "-10 Cordura. +2 Fuerza."
+hidden_twist = "Algo escucha. Eso es peor."
+effects = {
+"sanity": -10,
+"strength": 2
+}
+requirements = {}
+mini_game_outcome = ""
+
+[sub_resource type="Resource" id="Resource_opt3"]
+script = ExtResource("1_opt")
+option_text = "Documentar los frescos"
+consequence_text = "+5 Cordura."
+hidden_twist = "Sabiduría para quien pueda leerla después."
+effects = {
+"sanity": 5
+}
+requirements = {}
+mini_game_outcome = ""
+
+[resource]
+script = ExtResource("2_event")
+id = "ruinas_del_templo"
+title = "Ruinas del Templo Solar"
+description = "Las ruinas de un templo dedicado a un dios que fue reemplazado. Los frescos muestran el momento exacto del reemplazo."
+madness_description = "El dios reemplazado tiene tu cara. El dios nuevo tiene la de Hastur."
+options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]
+mini_game_type = ""
+mini_game_config = {}

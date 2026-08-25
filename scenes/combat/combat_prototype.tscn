@@ -320,7 +320,7 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_circular_gold")
 text = "CÓDICE"
 
 [node name="PostProcessLayer" type="CanvasLayer" parent="."]
-layer = 10
+layer = 1
 
 [node name="SanityEffectRect" type="ColorRect" parent="PostProcessLayer"]
 unique_name_in_owner = true

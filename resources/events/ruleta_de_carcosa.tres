@@ -1,0 +1,82 @@
+[gd_resource type="Resource" script_class="EventData" format=3 uid="uid://valdris_event_ruleta_carcosa"]
+
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
+[ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
+
+[sub_resource type="Resource" id="Resource_opt_win_hp"]
+script = ExtResource("1_opt")
+option_text = "Vida restaurada"
+consequence_text = "+20 Vida."
+hidden_twist = "La rueda te da vida que no pediste."
+effects = {
+"hp": 20
+}
+requirements = {}
+mini_game_outcome = "win_hp"
+
+[sub_resource type="Resource" id="Resource_opt_win_sanity"]
+script = ExtResource("1_opt")
+option_text = "Lucidez temporal"
+consequence_text = "+20 Cordura."
+hidden_twist = "Lucidez temporal. Disfrútala."
+effects = {
+"sanity": 20
+}
+requirements = {}
+mini_game_outcome = "win_sanity"
+
+[sub_resource type="Resource" id="Resource_opt_win_card"]
+script = ExtResource("1_opt")
+option_text = "Regalo envenenado"
+consequence_text = "Ganas Escudo de la Fe."
+hidden_twist = "Un regalo envenenado con buena intención."
+effects = {
+"add_card": "res://resources/cards/escudo_de_la_fe.tres"
+}
+requirements = {}
+mini_game_outcome = "win_card"
+
+[sub_resource type="Resource" id="Resource_opt_lose_hp"]
+script = ExtResource("1_opt")
+option_text = "La rueda cobra"
+consequence_text = "-15 Vida."
+hidden_twist = "La rueda cobra lo suyo."
+effects = {
+"hp": -15
+}
+requirements = {}
+mini_game_outcome = "lose_hp"
+
+[sub_resource type="Resource" id="Resource_opt_lose_sanity"]
+script = ExtResource("1_opt")
+option_text = "Almas rotas"
+consequence_text = "-20 Cordura."
+hidden_twist = "La rueda prefiere las almas rotas."
+effects = {
+"sanity": -20
+}
+requirements = {}
+mini_game_outcome = "lose_sanity"
+
+[sub_resource type="Resource" id="Resource_opt_neutral"]
+script = ExtResource("1_opt")
+option_text = "Sin favoritos"
+consequence_text = "Maldición: Marca de Carcosa."
+hidden_twist = "La rueda prefiere las marcas indelebles."
+effects = {
+"add_curse": "res://resources/cards/marca_de_carcosa.tres"
+}
+requirements = {}
+mini_game_outcome = "neutral"
+
+[resource]
+script = ExtResource("2_event")
+id = "ruleta_de_carcosa"
+title = "La Ruleta de Carcosa"
+description = "Una rueda de piedra grabada con destinos. Gira sola. Espera que la detengas. Hastur observa."
+madness_description = "La rueda lleva tu nombre en cada segmento. Todos llevan a lo mismo."
+options = [SubResource("Resource_opt_win_hp"), SubResource("Resource_opt_win_sanity"), SubResource("Resource_opt_win_card"), SubResource("Resource_opt_lose_hp"), SubResource("Resource_opt_lose_sanity"), SubResource("Resource_opt_neutral")]
+mini_game_type = "roulette"
+mini_game_config = {
+"segments": 6
+}

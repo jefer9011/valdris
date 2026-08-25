@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+[ext_resource type="Resource" path="res://resources/cards/marca_profunda.tres" id="2_murmullos"]
+[ext_resource type="Resource" path="res://resources/cards/signo_aceptado.tres" id="3_rabia"]
+[ext_resource type="Resource" path="res://resources/cards/sello_de_pertenencia.tres" id="4_locura"]
+
+[resource]
+script = ExtResource("1_card")
+id = "marca_de_carcosa"
+is_initially_locked = false
+card_name = "Marca de Carcosa"
+card_type = 3
+rarity = 1
+targeting_mode = 0
+energy_cost = 0
+description = "Pierde 15 de Cordura. Exhaust."
+flavor_text = "La rueda te marcó. El signo no se borra."
+tags = Array[String](["maldicion", "exhaust"])
+sanity_loss = 15
+version_murmullos = ExtResource("2_murmullos")
+version_rabia = ExtResource("3_rabia")
+version_locura = ExtResource("4_locura")

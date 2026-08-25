@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_carddata"]
+[ext_resource type="Texture2D" path="res://art/cards/cuneiforme_de_sangre.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_carddata")
+id = "cuneiforme_ardiente"
+is_initially_locked = true
+card_name = "Cuneiforme Ardiente"
+card_type = 0
+rarity = 1
+targeting_mode = 1
+energy_cost = 1
+description = "Haz 11 de daño. Aplica 3 de Vulnerable."
+flavor_text = "Grabado con lo que sangra."
+tags = Array[String](["sacrificio"])
+art_texture = ExtResource("2_art")
+sanity_tier = 2
+damage = 11
+vulnerable_apply = 3

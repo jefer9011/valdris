@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="EventData" format=3 uid="uid://valdris_event_teatro_hali"]
+
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
+[ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
+
+[sub_resource type="Resource" id="Resource_opt1"]
+script = ExtResource("1_opt")
+option_text = "Ponerse la Máscara de Palidez"
+consequence_text = "-10 Sanidad Máxima. Ganas Doctrina Pálida."
+hidden_twist = "La cera se fusiona con tu piel. Ya no eres Clea, eres un eco en la obra del Rey."
+effects = {
+"add_card": "res://resources/cards/doctrina_palida.tres",
+"max_sanity": -10
+}
+requirements = {}
+
+[sub_resource type="Resource" id="Resource_opt2"]
+script = ExtResource("1_opt")
+option_text = "Aplaudir la actuación"
+consequence_text = "+15 Cordura, -10 Vida."
+hidden_twist = "Tus manos sangran de tanto aplaudir una obra invisible. El Rey sonríe desde las sombras de Carcosa."
+effects = {
+"hp": -10,
+"sanity": 15
+}
+requirements = {}
+
+[sub_resource type="Resource" id="Resource_opt3"]
+script = ExtResource("1_opt")
+option_text = "[LOCURA] Reivindicar el trono"
+consequence_text = "+2 Fuerza permanente. Añade una carta de Cenizas de Ur."
+hidden_twist = "Gritas ante el escenario vacío. Las máscaras caen. Eres el soberano de tu propia ruina."
+effects = {
+"add_card": "res://resources/cards/cenizas_de_ur.tres",
+"sanity": -30,
+"strength": 2
+}
+requirements = {
+"sanity_below": 25
+}
+
+[resource]
+script = ExtResource("2_event")
+id = "teatro_hali"
+title = "El Teatro de Hali"
+description = "Encuentras un escenario de piedra donde máscaras de cera flotan en el aire. Las máscaras susurran líneas de una obra que aún no ha sido escrita."
+madness_description = "El teatro está lleno de cadáveres vestidos de gala que te observan en silencio. El Rey de Amarillo te ofrece su mano."
+options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]

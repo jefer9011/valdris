@@ -105,6 +105,40 @@ layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.5, 0.5, 1)
 text = "RESET ALL PROGRESSION (DEV)"
 
+[node name="HSeparator3" type="HSeparator" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="EventsLabel" type="Label" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.784314, 0.658824, 0.294118, 1)
+text = "── SALA DE AUGURIOS ──"
+horizontal_alignment = 1
+
+[node name="ForceEventRandom" type="Button" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 1, 0.6, 1)
+text = "⚡ Evento Aleatorio"
+
+[node name="ForceEventDice" type="Button" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.784314, 0.658824, 0.294118, 1)
+text = "⚄ Dados del Destino"
+
+[node name="ForceEventPairs" type="Button" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.784314, 0.658824, 0.294118, 1)
+text = "𒀭 Archivo de Símbolos"
+
+[node name="ForceEventRoulette" type="Button" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.784314, 0.658824, 0.294118, 1)
+text = "◈ Ruleta de Carcosa"
+
+[node name="ForceEventDoors" type="Button" parent="DebugPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.784314, 0.658824, 0.294118, 1)
+text = "🚪 Tres Puertas de Hali"
+
 [connection signal="pressed" from="ToggleDebugBtn" to="." method="_on_toggle_debug_btn_pressed"]
 [connection signal="pressed" from="DebugPanel/Margin/VBox/Sanity100" to="." method="_on_sanity_100_pressed"]
 [connection signal="pressed" from="DebugPanel/Margin/VBox/Sanity70" to="." method="_on_sanity_70_pressed"]
@@ -117,3 +151,8 @@ text = "RESET ALL PROGRESSION (DEV)"
 [connection signal="pressed" from="DebugPanel/Margin/VBox/AddAllCards" to="." method="_on_add_all_cards_pressed"]
 [connection signal="pressed" from="DebugPanel/Margin/VBox/ForceBossFight" to="." method="_on_force_boss_pressed"]
 [connection signal="pressed" from="DebugPanel/Margin/VBox/ResetProgression" to="." method="_on_reset_progression_pressed"]
+[connection signal="pressed" from="DebugPanel/Margin/VBox/ForceEventRandom" to="." method="_on_force_event_random_pressed"]
+[connection signal="pressed" from="DebugPanel/Margin/VBox/ForceEventDice" to="." method="_on_force_event_dice_pressed"]
+[connection signal="pressed" from="DebugPanel/Margin/VBox/ForceEventPairs" to="." method="_on_force_event_pairs_pressed"]
+[connection signal="pressed" from="DebugPanel/Margin/VBox/ForceEventRoulette" to="." method="_on_force_event_roulette_pressed"]
+[connection signal="pressed" from="DebugPanel/Margin/VBox/ForceEventDoors" to="." method="_on_force_event_doors_pressed"]

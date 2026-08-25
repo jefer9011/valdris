@@ -41,6 +41,8 @@ func _ready() -> void:
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var start_fade = create_tween()
 	start_fade.tween_property(fade_rect, "modulate:a", 0.0, 0.4)
+	if not AudioManager.is_loop_active(AudioManager.MUSIC_COMBAT):
+		AudioManager.play_loop(AudioManager.MUSIC_COMBAT)
 	
 	# Ensure we have a map to display
 	if RunState.current_map == null:
@@ -63,8 +65,10 @@ func _ready() -> void:
 	if debug_menu:
 		debug_menu.add_all_cards_requested.connect(func():
 			RunState.add_all_cards_to_deck()
-			# No visual flash in map currently, but we could add one if needed
 			print("DEBUG: All cards added to deck from Map")
+		)
+		debug_menu.force_event_requested.connect(func(event_id: String):
+			_show_event_modal(event_id)
 		)
 
 func _spawn_status_hud() -> void:
@@ -113,19 +117,28 @@ func render_map() -> void:
 	# 3. Draw connections behind nodes
 	for i in range(map.nodes.size()):
 		var node = map.nodes[i]
+		if not _is_node_visible(node): continue
+		
 		for target_idx in node.connections:
 			if target_idx < map.nodes.size():
 				var target_node = map.nodes[target_idx]
+				if not _is_node_visible(target_node): continue
 				_draw_connection(node, target_node)
 	
 	# 4. Instantiate visual nodes
 	for node in map.nodes:
+		if not _is_node_visible(node): continue
+		
 		var visual = node_visual_scene.instantiate()
 		map_content.add_child(visual)
 		
 		visual.position = node.position - Vector2(40, 40)
 		visual.setup(node)
 		visual.node_selected.connect(_on_node_selected)
+
+func _is_node_visible(node: MapNodeData) -> bool:
+	return RunState.player_current_sanity >= node.sanity_requirement_min \
+		and RunState.player_current_sanity <= node.sanity_requirement_max
 
 # --- Private Methods ---
 
@@ -249,6 +262,7 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 			fade_tween.tween_property(fade_rect, "modulate:a", 0.0, 0.4)
 			fade_tween.tween_callback(func(): fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE)
 		MapNodeData.NodeType.EVENT:
+			AudioManager.play("lore_reveal")
 			fade_tween.tween_callback(_apply_auto_scroll)
 			fade_tween.tween_callback(render_map)
 			fade_tween.tween_property(fade_rect, "modulate:a", 0.0, 0.4)
@@ -328,48 +342,24 @@ func _on_relic_modal_skip() -> void:
 
 # === Modal de Evento Narrativo ===
 
-func _show_event_modal() -> void:
+func _show_event_modal(event_id: String = "") -> void:
 	if not is_instance_valid(_event_ui):
 		_event_ui = event_ui_scene.instantiate()
 		$UILayer.add_child(_event_ui)
-		_event_ui.event_finished.connect(func(): 
+		_event_ui.event_finished.connect(func():
 			render_map()
 			_update_status_hud()
 		)
-	
-	# For now, load a sample event or create one dynamically
-	var sample_event = _create_sample_event()
-	_event_ui.show_event(sample_event)
 
-func _create_sample_event() -> EventData:
-	var event = EventData.new()
-	event.title = "El Erudito de Ziguratt"
-	event.description = "Un erudito herido te ofrece un pergamino manchado. Dice que contiene los planos del laberinto, pero sus ojos no dejan de mirar tu vitalidad con envidia."
-	event.madness_description = "Las sombras te susurran que su sangre es oro líquido. El hombre frente a ti tiene un rostro que se derrite como cera pálida. El mapa grita."
-	
-	var opt1 = EventOptionData.new()
-	opt1.option_text = "Ofrecer tu esencia y tomar el mapa"
-	opt1.consequence_text = "-10 HP Máximo. Ganas una carta."
-	opt1.hidden_twist = "El erudito absorbe tu vitalidad. Sus heridas cierran mientras tú sientes un frío eterno. Has ganado conocimiento, pero a un precio de sangre."
-	opt1.effects = {
-		"max_hp": -10, 
-		"sanity": -10,
-		"add_card": "res://resources/cards/cenizar_de_ur.tres"
-	}
-	
-	var opt2 = EventOptionData.new()
-	opt2.option_text = "Ignorarlo y seguir tu camino"
-	opt2.consequence_text = "No pasa nada... por ahora."
-	opt2.hidden_twist = "Dejas al hombre atrás. Sus lamentos se pierden en el viento del desierto, pero tu mente descansa tranquila por un momento."
-	opt2.effects = {"sanity": 5}
-	
-	var opt3 = EventOptionData.new()
-	opt3.option_text = "[LOCURA] Arrebatarle el mapa y su aliento"
-	opt3.consequence_text = "+5 Fuerza para el próximo combate."
-	opt3.hidden_twist = "No hay piedad en Valdris. Aplastas su cráneo y bebes su último suspiro. El mapa ahora te pertenece, bañado en una verdad carmesí."
-	opt3.requirements = {"sanity_below": 25}
-	opt3.effects = {"strength": 5, "sanity": -20}
-	
-	var options_list: Array[EventOptionData] = [opt1, opt2, opt3]
-	event.options = options_list
-	return event
+	var event: EventData
+	if event_id == "":
+		event = EventPoolManager.get_random_event()
+	else:
+		event = EventPoolManager.get_event_by_id(event_id)
+		if not event:
+			event = EventPoolManager.get_random_event()
+
+	if event:
+		_event_ui.show_event(event)
+	else:
+		push_error("MapUI: No se encontraron eventos en EventPoolManager!")

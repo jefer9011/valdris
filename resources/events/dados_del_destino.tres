@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="EventData" format=3 uid="uid://valdris_event_dados_destino"]
+
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
+[ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
+
+[sub_resource type="Resource" id="Resource_opt_win"]
+script = ExtResource("1_opt")
+option_text = "Victoria"
+consequence_text = "+10 Vida. Obtienes Letanía de Cassilda."
+hidden_twist = "Los dados recordaban este resultado desde antes de que nacieras."
+effects = {
+"hp": 10,
+"add_card": "res://resources/cards/letania_de_cassilda.tres"
+}
+requirements = {}
+mini_game_outcome = "win"
+
+[sub_resource type="Resource" id="Resource_opt_neutral"]
+script = ExtResource("1_opt")
+option_text = "Empate"
+consequence_text = "+5 Vida."
+hidden_twist = "Un empate con el destino. No existe el empate."
+effects = {
+"hp": 5
+}
+requirements = {}
+mini_game_outcome = "neutral"
+
+[sub_resource type="Resource" id="Resource_opt_lose"]
+script = ExtResource("1_opt")
+option_text = "Derrota"
+consequence_text = "-10 Cordura. Maldición: Deuda del Destino."
+hidden_twist = "El destino cobra lo que se le debe. Con intereses."
+effects = {
+"sanity": -10,
+"add_curse": "res://resources/cards/deuda_del_destino.tres"
+}
+requirements = {}
+mini_game_outcome = "lose"
+
+[resource]
+script = ExtResource("2_event")
+id = "dados_del_destino"
+title = "Los Dados del Destino"
+description = "Tres dados de hueso tallados con el signo amarillo en el seis. Vibran cuando los tocas. El destino espera."
+madness_description = "Los dados ya están lanzados. Solo estás viendo el resultado que fue decidido hace siglos."
+options = [SubResource("Resource_opt_win"), SubResource("Resource_opt_neutral"), SubResource("Resource_opt_lose")]
+mini_game_type = "dice"
+mini_game_config = {
+"num_dice": 2,
+"low_threshold": 5,
+"high_threshold": 9
+}

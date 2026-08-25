@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RelicData" format=3 uid="uid://valdris_relic_moneda_ur"]
+
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1_rdscript"]
+[ext_resource type="Script" path="res://scripts/relics/relic_effect_moneda_de_ur.gd" id="2_effect"]
+
+[sub_resource type="Resource" id="Effect_moneda"]
+script = ExtResource("2_effect")
+
+[resource]
+script = ExtResource("1_rdscript")
+id = "moneda_de_ur"
+relic_name = "Moneda de Ur"
+description = "Gana +1 de energía adicional al inicio de cada turno."
+flavor_text = "El comercio de almas es la moneda más estable de Mesopotamia."
+rarity = 1
+is_cursed = false
+effect = SubResource("Effect_moneda")

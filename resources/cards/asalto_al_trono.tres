@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_script")
+sanity_tier = 3
 id = "asalto_al_trono"
 is_initially_locked = true
 card_name = "Asalto al Trono"

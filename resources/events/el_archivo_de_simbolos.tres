@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="EventData" format=3 uid="uid://valdris_event_archivo_simbolos"]
+
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
+[ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
+
+[sub_resource type="Resource" id="Resource_opt_win"]
+script = ExtResource("1_opt")
+option_text = "Todos los pares encontrados"
+consequence_text = "+20 Cordura. +15 Vida."
+hidden_twist = "Los símbolos revelan su estructura. La mente que puede ver el orden en el caos no perece tan fácilmente."
+effects = {
+"sanity": 20,
+"hp": 15
+}
+requirements = {}
+mini_game_outcome = "win"
+
+[sub_resource type="Resource" id="Resource_opt_lose"]
+script = ExtResource("1_opt")
+option_text = "Sin pares"
+consequence_text = "-15 Cordura."
+hidden_twist = "El caos siempre gana a los que no están preparados. Pero el caos también enseña, a su manera."
+effects = {
+"sanity": -15
+}
+requirements = {}
+mini_game_outcome = "lose"
+
+[resource]
+script = ExtResource("2_event")
+id = "el_archivo_de_simbolos"
+title = "El Archivo de Símbolos"
+description = "Tablillas cuneiformes revueltas sobre un altar. Dos de cada símbolo, ninguno en orden. El caos tiene una estructura si sabes verla."
+madness_description = "Los símbolos se reorganizan solos mientras miras. Te están enviando un mensaje que ya conoces."
+options = [SubResource("Resource_opt_win"), SubResource("Resource_opt_lose")]
+mini_game_type = "card_pairs"
+mini_game_config = {
+"grid_cols": 4,
+"grid_rows": 2,
+"attempts": 3
+}

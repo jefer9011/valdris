@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="EventData" format=3 uid="uid://valdris_event_tres_puertas_hali"]
+
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
+[ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
+
+[sub_resource type="Resource" id="Resource_opt_sueno"]
+script = ExtResource("1_opt")
+option_text = "La Puerta del Sueño"
+consequence_text = "+20 Cordura. -5 Vida. Obtienes Vaticinio de Hali."
+hidden_twist = "El sueño te revela lo que la vigilia oculta. A un precio pequeño."
+effects = {
+"sanity": 20,
+"hp": -5,
+"add_card": "res://resources/cards/vaticinio_de_hali.tres"
+}
+requirements = {}
+mini_game_outcome = "puerta_sueno"
+
+[sub_resource type="Resource" id="Resource_opt_recuerdo"]
+script = ExtResource("1_opt")
+option_text = "La Puerta del Recuerdo"
+consequence_text = "+15 Vida. -10 Cordura. Obtienes Hoz de la Sacerdotisa."
+hidden_twist = "Recuerdas algo que preferirías olvidar. Pero también lo que te hace fuerte."
+effects = {
+"hp": 15,
+"sanity": -10,
+"add_card": "res://resources/cards/hoz_de_la_sacerdotisa.tres"
+}
+requirements = {}
+mini_game_outcome = "puerta_recuerdo"
+
+[sub_resource type="Resource" id="Resource_opt_olvido"]
+script = ExtResource("1_opt")
+option_text = "La Puerta del Olvido"
+consequence_text = "+20 Vida. -15 Cordura máxima. Maldición: Piel del Olvido."
+hidden_twist = "Lo que olvidaste ya no puede herirte. Ni recordarte. Ni salvarte."
+effects = {
+"hp": 20,
+"max_sanity": -15,
+"add_curse": "res://resources/cards/piel_del_olvido.tres"
+}
+requirements = {}
+mini_game_outcome = "puerta_olvido"
+
+[resource]
+script = ExtResource("2_event")
+id = "tres_puertas_hali"
+title = "Las Tres Puertas de Hali"
+description = "Tres puertas idénticas en la orilla de un lago negro sin reflejo. Solo puedes abrir una. El lago no tiene fondo visible."
+madness_description = "Las tres puertas te llaman por tu nombre. Solo una es real. No lo sabrás hasta que sea tarde."
+options = [SubResource("Resource_opt_sueno"), SubResource("Resource_opt_recuerdo"), SubResource("Resource_opt_olvido")]
+mini_game_type = "doors"
+mini_game_config = {
+"num_doors": 3,
+"door_labels": ["La Puerta del Sueño", "La Puerta del Recuerdo", "La Puerta del Olvido"]
+}

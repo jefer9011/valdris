@@ -16,6 +16,7 @@ var is_in_combat: bool = false
 var combat_state: Dictionary = {}
 var last_combat_was_elite: bool = false
 var last_combat_was_boss: bool = false
+var pending_strength_bonus: int = 0
 
 var current_slot: int = 0
 
@@ -36,6 +37,8 @@ func reset_run_state() -> void:
 	last_visited_node_idx = -1
 	is_in_combat = false
 	combat_state = {}
+	pending_strength_bonus = 0
+	RelicManager.clear_relics()
 	ProgressionManager.reset_session()
 
 ## Saves the entire run state to a specific slot file.
@@ -56,7 +59,13 @@ func save_run_to_slot(slot_idx: int = -1) -> void:
 	run_data.current_enemy_path = current_enemy_path
 	run_data.last_combat_was_elite = last_combat_was_elite
 	run_data.last_combat_was_boss = last_combat_was_boss
-	
+	run_data.pending_strength_bonus = pending_strength_bonus
+
+	var relic_ids: Array[String] = []
+	for relic in RelicManager.active_relics:
+		relic_ids.append(relic.id)
+	run_data.current_relics = relic_ids
+
 	SaveManager.save_run(current_slot, run_data)
 
 ## Loads a run from a specific slot file. Returns true on success.
@@ -80,7 +89,14 @@ func load_run_from_slot(slot_idx: int = -1) -> bool:
 	current_enemy_path = run_data.current_enemy_path
 	last_combat_was_elite = run_data.last_combat_was_elite
 	last_combat_was_boss = run_data.last_combat_was_boss
-	
+	pending_strength_bonus = run_data.pending_strength_bonus
+
+	RelicManager.clear_relics()
+	for relic_id in run_data.current_relics:
+		var relic = RelicPoolManager.all_relics.get(relic_id)
+		if relic:
+			RelicManager.add_relic(relic)
+
 	return true
 
 

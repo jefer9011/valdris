@@ -15,7 +15,15 @@ const ENEMY_POOL = [
 	"res://resources/enemies/el_cosechador.tres",
 	"res://resources/enemies/heraldo_menor.tres",
 	"res://resources/enemies/susurro_del_rey.tres",
-	"res://resources/enemies/los_acolitos_divididos.tres"
+	"res://resources/enemies/los_acolitos_divididos.tres",
+	"res://resources/enemies/el_escriba_sin_ojos.tres",
+	"res://resources/enemies/la_viuda_del_ladrillo.tres"
+]
+
+# Enemigos exclusivos de nodos ELITE (más vida y ciclos más duros)
+const ELITE_POOL = [
+	"res://resources/enemies/el_guardian_del_umbral.tres",
+	"res://resources/enemies/vareth_voz_del_signo.tres"
 ]
 
 const BOSS_POOL = [
@@ -101,6 +109,62 @@ static func generate_map() -> MapData:
 			var conns = current_node.get_meta("temp_conns")
 			if not target_node in conns:
 				conns.append(target_node)
+		
+		# ENSURE CONNECTIVITY: Each level MUST be reachable.
+		# Check if any node in next level is unreachable and connect it to nearest parent.
+		for r in range(MAX_WIDTH):
+			var node = grid[level+1][r]
+			if node == null: continue
+			
+			var is_reachable = false
+			for prev_r in range(MAX_WIDTH):
+				var prev_node = grid[level][prev_r]
+				if prev_node and prev_node.has_meta("temp_conns"):
+					if node in prev_node.get_meta("temp_conns"):
+						is_reachable = true
+						break
+			
+			if not is_reachable:
+				# Find closest parent node
+				var best_parent = null
+				var min_dist = 999
+				for prev_r in range(MAX_WIDTH):
+					if grid[level][prev_r]:
+						var dist = abs(r - prev_r)
+						if dist < min_dist:
+							min_dist = dist
+							best_parent = grid[level][prev_r]
+				
+				if best_parent:
+					if not best_parent.has_meta("temp_conns"):
+						best_parent.set_meta("temp_conns", [])
+					best_parent.get_meta("temp_conns").append(node)
+				
+		# ENSURE OUTGOING CONNECTIVITY: Each node at current level MUST have a child in next level.
+		for r in range(MAX_WIDTH):
+			var node = grid[level][r]
+			if node == null: continue
+			
+			if not node.has_meta("temp_conns") or node.get_meta("temp_conns").is_empty():
+				# Node was created but has no outgoing connection. Connect to closest child.
+				var best_child = null
+				var min_dist = 999
+				for next_r in range(MAX_WIDTH):
+					if grid[level+1][next_r]:
+						var dist = abs(r - next_r)
+						if dist < min_dist:
+							min_dist = dist
+							best_child = grid[level+1][next_r]
+				
+				# If no child exists yet in the grid for this level, create one at same row
+				if best_child == null:
+					var type = _get_random_type(level + 1, node.type)
+					best_child = _create_node(type)
+					grid[level + 1][r] = best_child
+				
+				if not node.has_meta("temp_conns"):
+					node.set_meta("temp_conns", [])
+				node.get_meta("temp_conns").append(best_child)
 				
 		active_paths = next_active_paths
 
@@ -153,7 +217,35 @@ static func generate_map() -> MapData:
 			node.remove_meta("temp_conns")
 			
 	map_data.nodes = flattened
+	
+	# 4. Carcosa Pass: Apply sanity requirements only to non-bottleneck nodes
+	# This ensures there's always at least one visible path.
+	_apply_sanity_requirements(map_data)
+	
 	return map_data
+
+static func _apply_sanity_requirements(map: MapData) -> void:
+	for node in map.nodes:
+		# Never hide first level, last levels or nodes with only 1 outgoing path (potential bottleneck)
+		if node.column == 0 or node.column >= LEVELS - 2: continue
+		
+		# If this node is the ONLY child of its parents, don't hide it
+		var is_exclusive_child = false
+		for p_idx in range(map.nodes.size()):
+			var parent = map.nodes[p_idx]
+			if parent.connections.size() == 1 and parent.connections[0] == map.nodes.find(node):
+				is_exclusive_child = true
+				break
+		if is_exclusive_child: continue
+
+		var roll = randf()
+		if roll < 0.12: # 12% chance for a special node
+			if randf() < 0.6: # 60% Carcosa
+				node.sanity_requirement_max = 25
+				node.visual_symbol = "𒈙"
+			else: # 40% Conviction
+				node.sanity_requirement_min = 75
+				node.visual_symbol = "☀️"
 
 static func _create_node(type: MapNodeData.NodeType) -> MapNodeData:
 	var node = MapNodeData.new()
@@ -169,8 +261,11 @@ static func _create_node(type: MapNodeData.NodeType) -> MapNodeData:
 	
 	if type == MapNodeData.NodeType.BOSS:
 		node.target_enemy = BOSS_POOL.pick_random()
-	elif type == MapNodeData.NodeType.COMBAT or type == MapNodeData.NodeType.ELITE:
+	elif type == MapNodeData.NodeType.ELITE:
+		node.target_enemy = ELITE_POOL.pick_random()
+	elif type == MapNodeData.NodeType.COMBAT:
 		node.target_enemy = ENEMY_POOL.pick_random()
+	
 	return node
 
 static func _get_random_type(level: int, parent_type: MapNodeData.NodeType = MapNodeData.NodeType.COMBAT) -> MapNodeData.NodeType:

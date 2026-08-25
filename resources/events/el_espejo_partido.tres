@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="EventData" format=3 uid="uid://valdris_event_espejo_partido"]
+
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
+[ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
+
+[sub_resource type="Resource" id="Resource_opt1"]
+script = ExtResource("1_opt")
+option_text = "Recoger un fragmento"
+consequence_text = "-5 Vida. -10 Cordura. Ganas Avanzar."
+hidden_twist = "El fragmento muestra solo el futuro."
+effects = {
+"hp": -5,
+"sanity": -10,
+"add_card": "res://resources/cards/avanzar.tres"
+}
+requirements = {}
+mini_game_outcome = ""
+
+[sub_resource type="Resource" id="Resource_opt2"]
+script = ExtResource("1_opt")
+option_text = "Destruir los fragmentos"
+consequence_text = "-8 Vida. +8 Cordura."
+hidden_twist = "Los siete reflejos gritan al mismo tiempo."
+effects = {
+"hp": -8,
+"sanity": 8
+}
+requirements = {}
+mini_game_outcome = ""
+
+[sub_resource type="Resource" id="Resource_opt3"]
+script = ExtResource("1_opt")
+option_text = "[MURMULLOS] Hablar con el reflejo correcto"
+consequence_text = "-10 Cordura. +10 Vida máxima."
+hidden_twist = "Negocias con una versión más valiente de ti misma."
+effects = {
+"sanity": -10,
+"max_hp": 10
+}
+requirements = {
+"sanity_below": 75
+}
+mini_game_outcome = ""
+
+[resource]
+script = ExtResource("2_event")
+id = "el_espejo_partido"
+title = "El Espejo Partido"
+description = "Un espejo en siete trozos. Cada fragmento muestra un reflejo diferente que no te imita."
+madness_description = "Uno de los reflejos te imita perfectamente. Los demás te ignoran. Ese es el peligroso."
+options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]
+mini_game_type = ""
+mini_game_config = {}

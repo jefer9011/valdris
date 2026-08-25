@@ -23,6 +23,8 @@ ProgressionManager="*res://scripts/data/progression_manager.gd"
 CardPoolManager="*res://scripts/data/card_pool_manager.gd"
 RelicManager="*res://scripts/data/relic_manager.gd"
 RelicPoolManager="*res://scripts/data/relic_pool_manager.gd"
+EventPoolManager="*res://scripts/data/event_pool_manager.gd"
+AudioManager="*res://scripts/audio/audio_manager.gd"
 
 [display]
 

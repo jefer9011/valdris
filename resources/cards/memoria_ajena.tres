@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_carddata"]
+
+[resource]
+script = ExtResource("1_carddata")
+id = "memoria_ajena"
+is_initially_locked = true
+card_name = "Memoria Ajena"
+card_type = 3
+targeting_mode = 0
+energy_cost = 0
+description = "Pierde 4 de Vida. Roba 2 cartas."
+flavor_text = "No recuerdas quién eras. Algo recuerda por ti."
+tags = Array[String](["maldicion"])
+sanity_tier = 3
+self_damage = 4
+draw_count = 2

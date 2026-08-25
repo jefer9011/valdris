@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_carddata"]
+
+[resource]
+script = ExtResource("1_carddata")
+id = "escamas_del_olvido"
+is_initially_locked = true
+card_name = "Escamas del Olvido"
+card_type = 3
+targeting_mode = 0
+energy_cost = 0
+description = "Gana 6 de Bloqueo. Pierde 8 de Vida y 6 de Cordura."
+flavor_text = "Si la piel recuerda, al menos cubre."
+tags = Array[String](["maldicion"])
+sanity_tier = 2
+block = 6
+self_damage = 8
+sanity_loss = 6

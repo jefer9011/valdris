@@ -10,20 +10,30 @@ El desarrollador es principiante en Godot. Explica siempre qué hace el código 
 
 ## Estado actual del desarrollo
 
-**Fase activa: Transición Fase 1→2 — Sistema base completado**
+**Fase activa: Post Fase 3 — Reliquias, eventos y audio integrados**
 
 Lo que ya está implementado y funcionando:
-- Combate completo con máquina de estados (FSM)
-- Sistema de cartas con transformaciones por umbral de cordura
-- Sistema de cordura con 4 umbrales y señales
-- Mapa procedural con 15 niveles (algoritmo Convergent Paths / Walker)
-- 3 enemigos con intenciones cíclicas
-- 78 recursos de cartas en `resources/cards/`
-- Meta-progresión con logros y cartas desbloqueables
-- Run state persistente entre escenas
-- Sistema de targeting (SELF, SINGLE_ENEMY, ALL_ENEMIES, AREA_OR_NONE)
-- Pool de cartas dinámico con desbloqueables
-- UI: deck viewer, codex, debug menu, combat results, damage popups
+- Combate completo con máquina de estados (FSM), multi-enemigo/minions y fase 2 de boss
+- Guardado por slots (`SaveManager`) incluyendo estado de combate a mitad de partida
+- Sistema de cartas con transformaciones por umbral de cordura aplicadas en vivo
+- Sistema de cordura con 4 umbrales, señales y efectos visuales/shader activos
+- Mapa procedural con 15 niveles (Convergent Paths / Walker) conectado a combate/eventos/descanso vía RunState
+- Nodos ELITE y nodos gated por cordura en el mapa
+- 11 enemigos con intenciones cíclicas: 6 normales, 2 élites exclusivos (ELITE_POOL) y boss con invocación de minions
+- 78 recursos de cartas en `resources/cards/` (69 bloqueadas por logros)
+- Sistema de reliquias: 4 reliquias, hooks en combate (eventos y consultas de daño), UI de selección y recompensa
+- Sala de Augurios: 20 eventos `.tres` con minijuegos (dados, parejas, ruleta, puertas)
+- Audio dinámico: AudioManager con música por contexto, SFX y sonidos procedurales (latido, susurros)
+- Efectos visuales de cordura: shader (aberración cromática, viñeta, distorsión), murmullos flotantes, ojo de locura
+- Meta-progresión con logros y cartas desbloqueables, persistida por slots
+- Run state persistente entre escenas, targeting completo, pool dinámico de cartas
+- UI: deck viewer, codex, debug menu, combat results, damage popups, reward modal, columna de reliquias (RelicBar, VBox vertical en esquina superior izquierda), event UI
+
+Deudas conocidas del contenido actual:
+- 10 cartas tienen cadenas completas de transformación (mazo inicial + maldiciones iniciales + Doctrina Pálida); las ~68 restantes del pool siguen sin versiones
+- Los diseños de transformación de la biblia v3 (Juicio Sagrado, Cruzada, etc.) apuntan a cartas que NO existen como .tres — el pool actual usa otros nombres; no confundir al portar
+- `upkeep_cost` declarado en CardData pero sin uso (ningún poder consume mantenimiento)
+- Sin economía ni nodo SHOP (no hay oro en RunState; existe evento "mercader_susurros")
 
 No implementar nada fuera de lo acordado sin confirmación explícita del desarrollador.
 
@@ -38,26 +48,36 @@ valdris/
 │   ├── cards/           # card_visual.tscn, test_golpe_consagrado.tscn
 │   ├── enemies/         # enemy_visual.tscn
 │   ├── map/             # map.tscn, map_node_visual.tscn
-│   └── ui/              # main_menu, combat_results, deck_viewer, codex, debug_menu, etc.
-│       └── components/  # damage_popup, sanity_bar, status_icon
+│   └── ui/              # main_menu, combat_results, deck_viewer, codex, debug_menu,
+│       │                # event_ui, reward_modal, relic_selection_ui, madness_eye, etc.
+│       └── components/  # damage_popup, sanity_bar, status_icon, relic_bar
 ├── scripts/
 │   ├── combat/          # combat_prototype.gd, combat_state_machine.gd, deck_manager.gd
 │   │                    # hand_manager.gd, card_effect_handler.gd
 │   ├── cards/           # card_visual.gd
 │   ├── enemies/         # enemy_visual.gd
 │   ├── sanity/          # sanity_manager.gd
+│   ├── relics/          # relic_data.gd, relic_effect.gd, relic_manager.gd,
+│   │                    # relic_pool_manager.gd, efectos por reliquia
+│   ├── events/          # event_data.gd, event_option_data.gd, mini_game_controller.gd
+│   ├── audio/           # audio_manager.gd (música contextual, SFX, sonidos procedurales)
 │   ├── map/             # map_generator.gd, map_data.gd, map_node_data.gd
 │   │                    # map_node_visual.gd, map_ui.gd
 │   ├── data/            # card_data.gd, card_pool_manager.gd, enemy_data.gd
-│   │                    # run_state.gd, progression_manager.gd
+│   │                    # run_state.gd, progression_manager.gd, save_manager.gd
 │   └── ui/              # combat_ui.gd, health_bar.gd, tooltip.gd, deck_viewer.gd
 │                        # codex_ui.gd, debug_menu.gd, targeting_line.gd, player_visual.gd
 │                        # achievement_notifier.gd, combat_results_ui.gd, rescue_summary_ui.gd
-│       └── components/  # damage_popup.gd, sanity_bar.gd, status_icon.gd
+│                        # event_ui.gd, reward_modal.gd, relic_selection_ui.gd, ui_glitch_helper.gd
+│       └── components/  # damage_popup.gd, sanity_bar.gd, status_icon.gd, relic_bar.gd
+├── shaders/
+│                         # sanity_effects.gdshader, background_eye.gdshader
+│                         # dashed_line.gdshader, ui_blur.gdshader
 ├── resources/
 │   ├── cards/           # 78 CardData .tres — pool completo
-│   ├── enemies/         # el_cosechador.tres, heraldo_menor.tres, susurro_del_rey.tres
-│   └── relics/          # (vacío — Fase 3)
+│   ├── enemies/         # 11 EnemyData .tres (ver "Enemigos implementados")
+│   ├── relics/          # 4 RelicData .tres: candelabro_de_hastur, moneda_de_ur, sigilo_maldito, idolo_sangrante
+│   └── events/          # 20 EventData .tres — Sala de Augurios
 ├── bibles/              # Biblias narrativas v1-v6 (.docx) y CLAUDE_1.md
 ├── bible/               # cartas.md, personajes.md, mundo.md (lore markdown)
 ├── art/
@@ -65,17 +85,22 @@ valdris/
 │   ├── enemies/
 │   └── ui/
 └── audio/
-    ├── music/
-    └── sfx/
+    ├── music/           # 6 pistas mp3: combate normal/boss, mapa, descanso, título, susurros
+    └── sfx/             # 5 SFX mp3 + sonidos procedurales generados por código
 ```
 
 ---
 
 ## Autoloads / Singletons activos
 
+- **SaveManager** (`scripts/data/save_manager.gd`) — guardado por slots: progresión, runs y estado de combate a mitad de partida
 - **RunState** (`scripts/data/run_state.gd`) — datos persistentes de la run actual (salud, cordura, mazo, mapa, enemigo actual)
 - **ProgressionManager** (`scripts/data/progression_manager.gd`) — meta-progresión, estadísticas y logros entre runs
 - **CardPoolManager** (`scripts/data/card_pool_manager.gd`) — carga y filtra el pool global de cartas
+- **RelicManager** (`scripts/data/relics/relic_manager.gd` en `scripts/relics/`) — reliquias activas de la run, hooks de eventos de combate/cordura
+- **RelicPoolManager** — pool de reliquias disponibles para selección/recompensa
+- **EventPoolManager** — pool de eventos de la Sala de Augurios
+- **AudioManager** (`scripts/audio/audio_manager.gd`) — música contextual por escena, SFX y sonidos procedurales (latido, susurros)
 
 ---
 
@@ -144,6 +169,10 @@ flavor_text: String
 tags: Array[String]            # "sagrado", "exhaust"
 art_texture: Texture2D
 video_path: String             # Para cartas con animación .ogv
+sanity_tier: int               # Nivel de transformación de ESTA versión:
+                               # 0=base, 1=murmullos, 2=rabia, 3=locura.
+                               # Dibuja runas acumulativas en card_visual.gd
+                               # (doradas tiers 1-2, blancas tier 3)
 
 # Daño (ATTACK)
 damage: int
@@ -292,13 +321,14 @@ La cordura va de 0 a 100. Empieza en 100 cada run.
 - `sanity_changed(new_value: int)` — se emite en cada cambio
 - `threshold_changed(new_threshold: Threshold)` — se emite al cruzar umbral
 
-**Transformación de cartas:** `get_version_for_sanity(threshold_index)` devuelve la versión correcta de la carta. Las cartas tienen campos `version_murmullos`, `version_rabia`, `version_locura`.
+**Transformación de cartas:** `get_version_for_sanity(threshold_index)` devuelve la versión correcta de la carta (con cascada de fallback si falta alguna versión). Aplicada en vivo por `card_visual.gd` (`update_sanity_values()`) SIEMPRE que exista versión — las transformaciones nunca se bloquean por logros (el `is_initially_locked` de las versiones solo las excluye del pool de recompensas). **La carta conserva siempre su identidad base** (nombre y rareza del .tres original, con corrupción temática de texto); lo que cambia al transformarse son las runas acumulativas según `sanity_tier` (doradas tiers 1-2, blancas tier 3) —dibujadas justo debajo del badge de tipo, hijas de `visual_root`, NO de `art_texture_node` porque ese TextureRect cubre toda la carta y las dejaba ocultas tras el badge de energía— más los efectos/stats de la versión. ~10 cadenas completas (mazo inicial + maldiciones iniciales + Doctrina Pálida).
 
-**Efectos visuales de cordura (pendiente de implementar):**
-- 75%+: pantalla normal
-- 50-74%: aberración cromática sutil en bordes
-- 25-49%: viñeta oscura, texto de murmullos flotantes
-- 0-24%: efectos visuales intensos, pantalla con distorsión
+**Efectos visuales de cordura (implementados):**
+- Shader `sanity_effects.gdshader`: aberración cromática, viñeta y distorsión escalan con el umbral
+- Murmullos flotantes de texto en RABIA/LOCURA
+- Latido dinámico procedural con cordura < 40%
+- Ojo de locura (`background_eye.gdshader` + escena madness_eye) en LOCURA
+- Twitch/glitch de cartas en mano (`ui_glitch_helper.gd`)
 
 ---
 
@@ -320,6 +350,36 @@ Enemigo de rango medio, aparece en nodos de combate del mapa procedural.
 
 ### SUSURRO DEL REY (`susurro_del_rey.tres`)
 Enemigo de rango medio-alto, aparece en nodos de combate del mapa procedural.
+
+### LOS ACÓLITOS DIVIDIDOS (`los_acolitos_divididos.tres`)
+Enemigo con ciclo de 5 intenciones, aparece en combate normal.
+
+### EL ESCRIBA SIN OJOS (`el_escriba_sin_ojos.tres`)
+**Vida:** 55 — combate normal temprano-medio. Ciclo de 3:
+1. **Trazar** — SANITY_ATTACK 6
+2. **Estilete de Caña** — ATTACK 9
+3. **Tablilla Defensiva** — BLOCK 12
+
+### LA VIUDA DEL LADRILLO (`la_viuda_del_ladrillo.tres`)
+**Vida:** 68 — combate normal medio-tardío. Ciclo de 4 (usa campos data-driven `weak`/`vulnerable`):
+1. **Gemido Tras el Muro** — SANITY_ATTACK 8 + 2 DÉBIL
+2. **Mano Fría** — ATTACK_DEBUFF 9 + 2 Vulnerable
+3. **Velo de Polvo** — BLOCK 14
+4. **Abrazo Póstumo** — ATTACK 15
+
+### EL GUARDIÁN DEL UMBRAL (`el_guardian_del_umbral.tres`)
+**Élite** (ELITE_POOL). **Vida:** 110. Ciclo de 4:
+1. **Pisotón** — ATTACK 14
+2. **Marca del Umbral** — DEBUFF 2 Vulnerable
+3. **Muro Vivo** — BLOCK 22
+4. **Embestida** — ATTACK 20
+
+### VARETH, VOZ DEL SIGNO (`vareth_voz_del_signo.tres`)
+**Élite** (ELITE_POOL). Sacerdote del Signo (ya mencionado en el lore del Heraldo Menor). **Vida:** 95. Ciclo de 4:
+1. **Verbo Amarillo** — SANITY_ATTACK 12
+2. **Sentencia** — ATTACK_DEBUFF 13 + 1 DÉBIL
+3. **Liturgia del Ojo** — BUFF +3 Fuerza
+4. **Éxtasis del Signo** — ATTACK_IGNORE_BLOCK 11
 
 ### LA CONGREGACIÓN (`la_congregacion.tres`)
 **Boss del Anillo Verde** (Nivel 14). Exclusivo del nodo BOSS.
@@ -344,6 +404,61 @@ Ciclo de 5 intenciones:
 **Soporte multi-enemigo:**
 - `combat_prototype.gd` ahora maneja un array `active_minions` y ejecuta turnos para todos los enemigos.
 - La victoria se otorga solo cuando el boss Y todos los minions están muertos.
+
+**Tipos de intención soportados por `_execute_enemy_action()`:**
+`ATTACK`, `ATTACK_DEBUFF`, `ATTACK_IGNORE_BLOCK`, `SANITY_ATTACK` / `SANITY_DAMAGE`, `DEBUFF`, `DEBUFF_WEAK`, `BUFF`, `BLOCK`, `SUMMON_AND_BLOCK`. Las intenciones son Dictionaries arbitrarios con ciclo modular definidos en cada EnemyData .tres.
+
+**Campos opcionales data-driven en intenciones** (aplicables a ATTACK, ATTACK_DEBUFF y SANITY_ATTACK):
+- `"vulnerable": X` — aplica X turnos de Vulnerable tras el golpe
+- `"weak": X` — aplica X turnos de Débil tras el golpe
+No hay efectos hardcodeados por nombre desde la generalización ("Atar" del Cosechador funciona por ser un DEBUFF con value=2).
+
+**Pools de enemigos (`map_generator.gd`):**
+- `ENEMY_POOL` (6) — nodos COMBAT
+- `ELITE_POOL` (2: Guardián del Umbral, Vareth) — nodos ELITE exclusivos
+- `BOSS_POOL` (1: La Congregación) — nodo BOSS
+El fallback de `combat_prototype.gd._ready()` usa solo el pool normal (los élites nunca salen en combate aleatorio).
+
+---
+
+## Sistema de reliquias
+
+- **RelicData / RelicEffect** (`scripts/relics/`) — Resources con hooks de eventos (inicio de combate, cambio de cordura, etc.)
+- **RelicManager** — aplica los hooks de las reliquias activas de la run; escucha `threshold_changed` del SanityManager
+- **RelicPoolManager** — pool de reliquias para selección/recompensa
+- **3 reliquias:** `candelabro_de_hastur`, `moneda_de_ur`, `sigilo_maldito`, `idolo_sangrante` (+2 daño a cartas Sagradas)
+- Hooks disponibles en RelicEffect: eventos (`on_combat_start`, `on_card_played`, etc.) y consultas (`get_attack_damage_bonus(card)` — daño extra por carta, sumado al cálculo normal vía `RelicManager.get_total_attack_damage_bonus()`)
+- UI: `relic_selection_ui.gd` (elección) y `relic_bar.gd` + `relic_option_panel` (visualización)
+- Los nodos ELITE y el boss disparan modal de recompensa de reliquia al volver al mapa
+- Persistidas en el guardado de la run
+
+---
+
+## Sala de Augurios (eventos)
+
+- **EventData / EventOptionData** (`scripts/events/`) — eventos narrativos como Resources
+- **EventPoolManager** — pool de eventos; 20 eventos `.tres` en `resources/events/`
+- **event_ui.gd** aplica efectos: hp, sanity, max_sanity, add_card, add_relic, estados
+- **mini_game_controller.gd** — minijuegos: dados, parejas, ruleta, puertas
+- Se accede desde nodos EVENT del mapa
+
+---
+
+## Audio
+
+**AudioManager** (`scripts/audio/audio_manager.gd`, Autoload):
+- Música contextual por escena: combate normal, boss, mapa, descanso, título, susurros ambientales (6 mp3)
+- SFX: intro de boss, exhalar del ojo, glitch, latido, susurro femenino (5 mp3)
+- Sonidos procedurales generados por código: latido dinámico (cordura < 40%) y loops de susurros según umbral
+
+---
+
+## Guardado (SaveManager)
+
+- Guardado por slots: `user://progression_slot_%d.tres`
+- Guarda: meta-progresión, estado de la run completa y **estado de combate a mitad de partida** (`save_combat_state` / `_inject_combat_state`)
+- El mapa guarda la run antes de cada transición de nodo; la FSM tiene `resume_combat()` para restaurar combates
+- `ProgressionManager.finalize_run()` consolida logros/desbloqueos de la sesión
 
 ---
 
@@ -393,14 +508,14 @@ Ciclo de 5 intenciones:
 
 - **15 niveles** verticales
 - **5 nodos máximo** por nivel, 3-5 caminos activos
-- **Tipos de nodo:** COMBAT (60%), EVENT (25%), REST (15%), BOSS (nivel 14)
-- **Boss** converge al centro en el nivel 14
-- Nivel 13 siempre es REST (antesala del boss)
-- No puede haber dos REST consecutivos
+- **Tipos de nodo:** COMBAT (50%), EVENT (25%), REST (15%), ELITE (10%), BOSS (nivel final)
+- **Boss** converge al centro en el último nivel; el nivel previo siempre es REST (antesala)
+- No puede haber dos REST ni dos ELITE consecutivos
+- **Nodos gated por cordura (~12%):** visibles solo con cordura ≤ 25 (`𒈙`) o ≥ 75 (`☀️`)
 - "Carcosa Noise": jitter aleatorio en posición de nodos para aspecto orgánico
 
 **Símbolo visual por tipo:**
-- COMBAT: `⚔` / EVENT: `兆` / REST: `⛺` / BOSS: `👑`
+- COMBAT: `⚔` / EVENT: `兆` / REST: `⛺` / BOSS: `👑` / ELITE: `✦`
 
 ---
 
@@ -437,13 +552,12 @@ Las cartas bloqueadas (`is_initially_locked: true`) no aparecen en recompensas d
 
 ## Lo que NO implementar todavía
 
-- **Sistema de reliquias** (Fase 3)
 - **Múltiples personajes jugables** — solo Clea activa en combate; Darys, Aradav y Varen son diseño documentado
-- **Efectos visuales de cordura** (aberración cromática, viñeta, distorsión) — diseñados, no implementados
-- **Sala de Augurios** (eventos narrativos en nodos EVENT) — estructura existe, contenido pendiente
-- **Arte final** — usar placeholders de color con texto
+- **Arte final** — la mayoría sigue siendo placeholder de color con texto
 - **Varen** — requiere sistema Sello/Presencia de Hastur; no implementar hasta que Clea esté pulida
 - **Fractura y Marca de Ioth** — estados exclusivos de personajes no activos
+- **Economía / nodo SHOP** — decidido pero no diseñado; no añadir oro sin acordarlo antes
+- **Contenido de transformaciones masivo** — priorizar según se acuerde; la mecánica ya funciona
 
 ---
 

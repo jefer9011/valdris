@@ -1,17 +1,20 @@
 class_name RelicBar
-extends HBoxContainer
-## Barra de reliquias. Muestra un icono 48×48 por cada reliquia activa.
+extends VBoxContainer
+## Columna de reliquias (parte superior izquierda). Muestra un icono 48×48
+## por cada reliquia activa, apiladas verticalmente.
 ## Hover: aplica ui_blur.gdshader al icono y muestra un tooltip personalizado.
 ## El tooltip se añade al padre (CanvasLayer) para que no interfiera con el
-## layout horizontal del HBoxContainer.
+## layout vertical del VBoxContainer.
 
 const _ICON_SIZE := Vector2(48, 48)
+const _SEPARATION := 6
 
 var _blur_shader: Shader = preload("res://shaders/ui_blur.gdshader")
 var _icon_nodes: Dictionary = {}   # relic_id → Panel
 var _tooltip_panel: PanelContainer = null
 
 func _ready() -> void:
+	add_theme_constant_override("separation", _SEPARATION)
 	RelicManager.relic_added.connect(_on_relic_added)
 	RelicManager.relic_removed.connect(_on_relic_removed)
 	for relic in RelicManager.active_relics:

@@ -43,6 +43,10 @@ enum Rarity {
 @export var art_texture: Texture2D
 @export var video_path: String = "" # Ruta al video .ogv para cartas animadas
 
+# Nivel de transformación de ESTA versión: 0=base, 1=murmullos, 2=rabia, 3=locura
+# Las versiones transformadas muestran runas acumulativas según este valor
+@export var sanity_tier: int = 0
+
 # --- Daño (cartas de tipo ATTACK) ---
 @export var damage: int = 0
 # Daño extra que se aplica solo si esta carta es la primera jugada en el turno

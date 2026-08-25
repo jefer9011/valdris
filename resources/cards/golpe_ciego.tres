@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_carddata")
+sanity_tier = 2
 id = "golpe_ciego"
 is_initially_locked = true
 card_name = "Golpe Ciego"

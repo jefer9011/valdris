@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_carddata"]
+
+[resource]
+script = ExtResource("1_carddata")
+id = "sello_de_pertenencia"
+is_initially_locked = true
+card_name = "Sello de Pertenencia"
+card_type = 3
+targeting_mode = 0
+energy_cost = 0
+description = "Gana 2 de FUERZA. Pierde 25 de Cordura. Exhaust."
+flavor_text = "Ya eres de Carcosa. Carcosa cuida a los suyos."
+tags = Array[String](["maldicion", "exhaust"])
+sanity_tier = 3
+strength_gain = 2
+sanity_loss = 25

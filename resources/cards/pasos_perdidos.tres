@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_script")
+sanity_tier = 1
 id = "pasos_perdidos"
 is_initially_locked = true
 card_name = "Pasos Perdidos"

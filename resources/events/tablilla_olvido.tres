@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="EventData" format=3 uid="uid://valdris_event_tablilla_olvido"]
+
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
+[ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
+
+[sub_resource type="Resource" id="Resource_opt1"]
+script = ExtResource("1_opt")
+option_text = "Borrar un recuerdo (Eliminar carta)"
+consequence_text = "Pierdes una carta aleatoria de tu mazo."
+hidden_twist = "La piedra absorbe el conocimiento. Sientes un hueco en tu mente donde antes había un nombre."
+effects = {
+"remove_card": 1,
+"sanity": -5
+}
+requirements = {}
+
+[sub_resource type="Resource" id="Resource_opt2"]
+script = ExtResource("1_opt")
+option_text = "Inscribir tu propio destino"
+consequence_text = "+10 Sanidad Máxima."
+hidden_twist = "Grabaste tu nombre con determinación. Por un momento, las estrellas parecen más lejanas."
+effects = {
+"max_sanity": 10,
+"sanity": 10
+}
+requirements = {}
+
+[sub_resource type="Resource" id="Resource_opt3"]
+script = ExtResource("1_opt")
+option_text = "[LOCURA] Devorar la tablilla"
+consequence_text = "Ganas una Reliquia de Ur. -20 Vida."
+hidden_twist = "El barro sabe a ceniza y verdades antiguas. Sientes el peso del conocimiento en tus entrañas."
+effects = {
+"add_relic": "res://resources/relics/moneda_de_ur.tres",
+"hp": -20,
+"sanity": -15
+}
+requirements = {
+"sanity_below": 25
+}
+
+[resource]
+script = ExtResource("2_event")
+id = "tablilla_olvido"
+title = "La Tablilla del Olvido"
+description = "Una tablilla cuneiforme que parece absorber la luz. Las inscripciones cambian mientras las miras, reflejando tus propios miedos."
+madness_description = "La tablilla late como un corazón herido. Las letras son insectos que intentan entrar en tus oídos."
+options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]

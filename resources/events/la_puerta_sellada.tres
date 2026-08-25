@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="EventData" format=3 uid="uid://valdris_event_puerta_sellada"]
+
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
+[ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
+
+[sub_resource type="Resource" id="Resource_opt1"]
+script = ExtResource("1_opt")
+option_text = "Forzar la puerta"
+consequence_text = "-12 Vida. -5 Cordura. +2 Fuerza."
+hidden_twist = "Al otro lado, nada. Al otro lado, todo."
+effects = {
+"hp": -12,
+"sanity": -5,
+"strength": 2
+}
+requirements = {}
+mini_game_outcome = ""
+
+[sub_resource type="Resource" id="Resource_opt2"]
+script = ExtResource("1_opt")
+option_text = "[MURMULLOS] Trazar el signo correctamente"
+consequence_text = "-20 Cordura. Ganas Signo Amarillo."
+hidden_twist = "La puerta te reconoce. Eso es peor."
+effects = {
+"sanity": -20,
+"add_card": "res://resources/cards/signo_amarillo.tres"
+}
+requirements = {
+"sanity_below": 50
+}
+mini_game_outcome = ""
+
+[sub_resource type="Resource" id="Resource_opt3"]
+script = ExtResource("1_opt")
+option_text = "Alejarse"
+consequence_text = "+5 Vida."
+hidden_twist = "La puerta no necesita que la abras."
+effects = {
+"hp": 5
+}
+requirements = {}
+mini_game_outcome = ""
+
+[resource]
+script = ExtResource("2_event")
+id = "la_puerta_sellada"
+title = "La Puerta Sellada"
+description = "Una puerta de basalto negro con el signo amarillo grabado. El metal está caliente al tacto."
+madness_description = "La puerta lleva tu cara esculpida. Lleva años esperando."
+options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]
+mini_game_type = ""
+mini_game_config = {}

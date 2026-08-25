@@ -1,0 +1,49 @@
+[gd_resource type="Resource" script_class="EventData" format=3 uid="uid://valdris_event_mercado_cenizas"]
+
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
+[ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
+
+[sub_resource type="Resource" id="Resource_opt1"]
+script = ExtResource("1_opt")
+option_text = "Comprar con memoria"
+consequence_text = "-15 Cordura. Ganas Plegaria Menor."
+hidden_twist = "No recuerdas qué olvidaste. Eso es el precio."
+effects = {
+"sanity": -15,
+"add_card": "res://resources/cards/plegaria_menor.tres"
+}
+requirements = {}
+mini_game_outcome = ""
+
+[sub_resource type="Resource" id="Resource_opt2"]
+script = ExtResource("1_opt")
+option_text = "Comprar con sangre"
+consequence_text = "-15 Vida. Ganas Golpe Consagrado."
+hidden_twist = "Un trato justo en cualquier mercado."
+effects = {
+"hp": -15,
+"add_card": "res://resources/cards/golpe_consagrado.tres"
+}
+requirements = {}
+mini_game_outcome = ""
+
+[sub_resource type="Resource" id="Resource_opt3"]
+script = ExtResource("1_opt")
+option_text = "No comprar nada"
+consequence_text = "+5 Cordura."
+hidden_twist = "El vendedor sonríe. Volverás."
+effects = {
+"sanity": 5
+}
+requirements = {}
+mini_game_outcome = ""
+
+[resource]
+script = ExtResource("2_event")
+id = "mercado_de_cenizas"
+title = "Mercado de Cenizas"
+description = "Puestos de mercado fantasmales venden cosas que no deberían existir. El vendedor no tiene boca."
+madness_description = "El vendedor tiene tu cara. Las mercancías llevan tus recuerdos como precio."
+options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]
+mini_game_type = ""
+mini_game_config = {}

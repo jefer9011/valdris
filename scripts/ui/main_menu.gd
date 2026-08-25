@@ -11,6 +11,8 @@ func _ready() -> void:
 	slot_container.visible = false
 	main_container.visible = true
 	fade_rect.modulate.a = 0
+	if not AudioManager.is_loop_active(AudioManager.MUSIC_COMBAT):
+		AudioManager.play_loop(AudioManager.MUSIC_COMBAT)
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Reserve space for delete buttons so slots never change width.
 	# They start transparent and non-interactive; _update_slot_labels reveals them.

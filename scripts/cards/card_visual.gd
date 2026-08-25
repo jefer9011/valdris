@@ -56,8 +56,13 @@ const ART_COLORS: Dictionary = {
 	CardData.CardType.SANITY: Color(0.07, 0.15, 0.1, 1),
 }
 
+# Runas de transformación: doradas en Murmullos/Rabia, blancas en Locura
+const RUNE_COLOR_GOLD := Color("#C8A84B")
+const RUNE_COLOR_LOCURA := Color("#F5F0E8")
+
 # --- Animación y Estado ---
 var base_card_data: CardData # Almacena la referencia original para transformaciones
+var _rune_label: Label # Overlay de runas para versiones transformadas
 var target_pos: Vector2 = Vector2.ZERO
 var target_rot: float = 0.0
 var current_strength: int = 0
@@ -99,6 +104,7 @@ var _transforms_provisional: Array = [
 ]
 
 var _twitch_timer: float = 0.0
+var _twitch_tween: Tween
 
 # Nuevo estado para la mecánica de bloqueo por locura
 var is_madness_blocked: bool = false:
@@ -179,10 +185,11 @@ func _process(delta: float) -> void:
 			if randf() < chance:
 				var twitch_offset = Vector2(randf_range(-intensity, intensity), randf_range(-intensity, intensity))
 				visual_root.position += twitch_offset
-				get_tree().create_timer(0.04).timeout.connect(func():
-					if not is_hovered:
-						visual_root.position = visual_root.position.lerp(Vector2.ZERO, 0.3)
-				)
+				
+				if _twitch_tween:
+					_twitch_tween.kill()
+				_twitch_tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+				_twitch_tween.tween_property(visual_root, "position", Vector2.ZERO, 0.15)
 			
 			_twitch_timer = randf_range(0.2, 1.2)
 
@@ -192,15 +199,12 @@ func update_sanity_values(sanity: int, threshold_index: int) -> void:
 	
 	if base_card_data:
 		var new_data = base_card_data.get_version_for_sanity(threshold_index)
-		# Verificar si la transformación está desbloqueada
+		# Las transformaciones SIEMPRE se aplican al cruzar umbrales.
+		# El flag is_initially_locked de las versiones solo existe para
+		# excluirlas del pool de recompensas (CardPoolManager), nunca fue
+		# una puerta de logros para esta mecánica.
 		if new_data != card_data:
-			if new_data != base_card_data and new_data.is_initially_locked:
-				if not ProgressionManager.is_card_unlocked(new_data.id):
-					# La transformación está bloqueada, no aplicar
-					return
-		
-			# Efecto visual de cambio
-			card_data = new_data
+			card_data = new_data  # El setter repinta la carta (runas incluidas)
 			shake()
 		else:
 			if is_node_ready():
@@ -211,6 +215,8 @@ func _apply_view_mode() -> void:
 	content_layer.visible = not is_madness_blocked
 	if back_layer: back_layer.visible = is_madness_blocked
 	
+	if _twitch_tween:
+		_twitch_tween.kill()
 	# Reset scale and position just in case
 	visual_root.scale = Vector2.ONE
 	visual_root.position = Vector2.ZERO
@@ -361,12 +367,20 @@ func set_targeting_active(active: bool) -> void:
 		z_index = 30
 		_tooltip_timer = null
 		tooltip_dismissed.emit()
-		_animate_hover()
+		if view_mode == ViewMode.HAND and get_parent() and get_parent().has_method("update_tree_order"):
+			get_parent().update_tree_order()
+			get_parent().reorganize_hand(false)
+		else:
+			_animate_hover()
 		_apply_targeting_visuals(true)
 	else:
 		is_hovered = get_global_rect().has_point(get_global_mouse_position())
 		z_index = 10 if is_hovered else 0
-		_animate_hover()
+		if view_mode == ViewMode.HAND and get_parent() and get_parent().has_method("update_tree_order"):
+			get_parent().update_tree_order()
+			get_parent().reorganize_hand(false)
+		else:
+			_animate_hover()
 		_apply_targeting_visuals(false)
 		
 	# --- Estado de Jugabilidad ---
@@ -424,7 +438,14 @@ func _on_mouse_entered() -> void:
 	if is_locked: return
 
 	z_index = 10
-	_animate_hover()
+	
+	# Si estamos en la mano, avisar al HandManager para que reordene los nodos
+	# en el árbol (Z-index/draw order) y actualice las posiciones (desplazamiento lateral)
+	if view_mode == ViewMode.HAND and get_parent() and get_parent().has_method("update_tree_order"):
+		get_parent().update_tree_order()
+		get_parent().reorganize_hand(false)
+	else:
+		_animate_hover()
 
 	# Solo activar brillo de borde si es jugable
 	if glow_node and is_playable:
@@ -461,6 +482,14 @@ func _on_mouse_exited() -> void:
 		tooltip_dismissed.emit()
 		return
 	
+	# Hover "pegajoso": si el cursor sigue sobre el visual levantado
+	# (aunque haya salido del rectángulo base), no soltar el hover.
+	if view_mode == ViewMode.HAND and not is_dragging:
+		var m = get_global_mouse_position()
+		var still_over_visual = is_instance_valid(visual_root) and visual_root.get_global_rect().has_point(m)
+		if still_over_visual:
+			return
+
 	is_hovered = false
 	if _currently_hovered_card == self:
 		_currently_hovered_card = null
@@ -481,7 +510,13 @@ func _on_mouse_exited() -> void:
 	if is_locked: return
 
 	z_index = 0
-	_animate_hover()
+	
+	# Si estamos en la mano, restaurar el orden de árbol original y quitar desplazamientos
+	if view_mode == ViewMode.HAND and get_parent() and get_parent().has_method("update_tree_order"):
+		get_parent().update_tree_order()
+		get_parent().reorganize_hand(false)
+	else:
+		_animate_hover()
 	
 	# Desactivar brillo con desvanecimiento
 	if glow_node:
@@ -500,67 +535,79 @@ func _animate_grid_hover(hover: bool) -> void:
 	else:
 		t.tween_property(self, "rotation_degrees", 0.0, 0.2)
 
-func animate_to_position(pos: Vector2, rot: float, delay: float = 0.0) -> void:
+func animate_to_position(pos: Vector2, rot: float, delay: float = 0.0, duration: float = 0.15) -> void:
+	animate_to_position_enhanced(pos, rot, delay, duration)
+
+func animate_to_position_enhanced(
+	pos: Vector2,
+	rot: float,
+	delay: float = 0.0,
+	duration: float = 0.15,
+	non_hover_scale: Vector2 = Vector2.ONE,
+	non_hover_modulate: Color = Color.WHITE
+) -> void:
+	if not is_node_ready():
+		await ready
 	target_pos = pos
 	target_rot = rot
 	
+	if _twitch_tween:
+		_twitch_tween.kill()
 	if _tween: _tween.kill()
-	_tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUINT)
+	
+	_tween = create_tween().set_parallel(true)
 	if delay > 0:
 		_tween.tween_interval(delay)
 	
-	# El nodo raíz (self) siempre se mueve a la posición y rotación base del mazo
-	_tween.parallel().tween_property(self, "position", target_pos, 0.4)
-	_tween.parallel().tween_property(self, "rotation", target_rot, 0.4)
-	_tween.parallel().tween_property(self, "scale", Vector2.ONE, 0.4)
-	_tween.parallel().tween_property(self, "modulate:a", 1.0, 0.2)
+	# El contenedor padre (self / Control) se mantiene en la posición exacta del mazo,
+	# sin desplazarse verticalmente. Esto asegura que el área de detección del ratón jamás se mueva.
+	_tween.tween_property(self, "position", target_pos, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "rotation", 0.0 if is_hovered else rot, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "scale", non_hover_scale, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "modulate", non_hover_modulate, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	
-	# Si NO está en hover, el VisualRoot y el brillo deben estar reseteados
-	if not is_hovered:
-		_tween.parallel().tween_property(visual_root, "position", Vector2.ZERO, 0.4)
-		_tween.parallel().tween_property(visual_root, "rotation", 0.0, 0.4)
-		_tween.parallel().tween_property(visual_root, "scale", Vector2.ONE, 0.4)
-		_tween.parallel().tween_property(glow_node, "position", Vector2.ZERO, 0.4)
-		_tween.parallel().tween_property(glow_node, "rotation", 0.0, 0.4)
-		_tween.parallel().tween_property(glow_node, "scale", Vector2.ONE, 0.4)
-	else:
-		# Si está en hover, mantenemos el estado de hover del VisualRoot relativo a la nueva base
-		var hover_y = (-100 * SCALE_FACTOR) + 30
-		_tween.parallel().tween_property(visual_root, "position", Vector2(0, hover_y), 0.4)
-		_tween.parallel().tween_property(visual_root, "rotation", -target_rot, 0.4)
-		_tween.parallel().tween_property(visual_root, "scale", Vector2(1.1, 1.1), 0.4)
-		_tween.parallel().tween_property(glow_node, "position", Vector2(0, hover_y), 0.4)
-		_tween.parallel().tween_property(glow_node, "rotation", -target_rot, 0.4)
-		_tween.parallel().tween_property(glow_node, "scale", Vector2(1.1, 1.1), 0.4)
-	
-	_tween.tween_callback(_unlock_after_motion)
+	# La elevación visual y el zoom dinámico (1.18x) se aplican a los nodos de renderizado (visual_root y glow_node)
+	var hover_offset = Vector2(0, -70.0 * SCALE_FACTOR) if is_hovered else Vector2.ZERO
+	var hover_content_scale = Vector2(1.18, 1.18) if is_hovered else Vector2.ONE
+
+	_tween.tween_property(visual_root, "position", hover_offset, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(visual_root, "scale", hover_content_scale, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(glow_node, "position", hover_offset, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(glow_node, "scale", hover_content_scale, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		
+	_tween.chain().tween_callback(_unlock_after_motion)
 
 func _unlock_after_motion() -> void:
 	is_locked = false
-	if view_mode == ViewMode.HAND and get_global_rect().has_point(get_global_mouse_position()):
-		_on_mouse_entered()
+	if view_mode == ViewMode.HAND:
+		var mouse_pos = get_global_mouse_position()
+		var in_self_rect = get_global_rect().has_point(mouse_pos)
+		var in_visual_rect = visual_root.get_global_rect().has_point(mouse_pos) if is_instance_valid(visual_root) else false
+		var mouse_over = in_self_rect or in_visual_rect
+
+		# Solo corregimos hovers "colgados": si el ratón ya no está encima,
+		# soltar. NUNCA forzar hover (evita cartas pre-zoomeadas tras el reparto).
+		if not mouse_over and is_hovered and not is_targeting_active and not is_dragging:
+			_on_mouse_exited()
 
 func _animate_hover() -> void:
+	if _twitch_tween:
+		_twitch_tween.kill()
 	if _tween: _tween.kill()
-	_tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUINT)
+	_tween = create_tween().set_parallel(true)
 	
-	if is_hovered:
-		var hover_y = (-100 * SCALE_FACTOR) + 30
-		_tween.parallel().tween_property(visual_root, "position", Vector2(0, hover_y), 0.15)
-		_tween.parallel().tween_property(visual_root, "rotation", -target_rot, 0.15)
-		_tween.parallel().tween_property(visual_root, "scale", Vector2(1.1, 1.1), 0.15)
-		# Sincronizar brillo
-		_tween.parallel().tween_property(glow_node, "position", Vector2(0, hover_y), 0.15)
-		_tween.parallel().tween_property(glow_node, "rotation", -target_rot, 0.15)
-		_tween.parallel().tween_property(glow_node, "scale", Vector2(1.1, 1.1), 0.15)
-	else:
-		_tween.parallel().tween_property(visual_root, "position", Vector2.ZERO, 0.2)
-		_tween.parallel().tween_property(visual_root, "rotation", 0.0, 0.2)
-		_tween.parallel().tween_property(visual_root, "scale", Vector2.ONE, 0.2)
-		# Sincronizar brillo
-		_tween.parallel().tween_property(glow_node, "position", Vector2.ZERO, 0.2)
-		_tween.parallel().tween_property(glow_node, "rotation", 0.0, 0.2)
-		_tween.parallel().tween_property(glow_node, "scale", Vector2.ONE, 0.2)
+	_tween.tween_property(self, "position", target_pos, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "rotation", 0.0 if is_hovered else target_rot, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "modulate", Color.WHITE, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	
+	var hover_offset = Vector2(0, -70.0 * SCALE_FACTOR) if is_hovered else Vector2.ZERO
+	var hover_content_scale = Vector2(1.18, 1.18) if is_hovered else Vector2.ONE
+
+	_tween.tween_property(visual_root, "position", hover_offset, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(visual_root, "scale", hover_content_scale, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(glow_node, "position", hover_offset, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(glow_node, "scale", hover_content_scale, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 func _apply_targeting_visuals(active: bool) -> void:
 	if not is_instance_valid(border_panel):
@@ -606,8 +653,12 @@ func _update_visuals() -> void:
 	# Header y Textos base (Dorado brillante)
 	var corrupted_cost = _get_safe_cost_text(card_data)
 	cost_label.text = corrupted_cost
-	
-	var corrupted_name = _corrupt_text(card_data.card_name, current_threshold)
+
+	# La carta SIEMPRE conserva la identidad de su versión base: la
+	# transformación se comunica con runas + cambio de efectos, nunca
+	# mostrando el nombre de una carta que el jugador no posee.
+	var identity: CardData = base_card_data if base_card_data else card_data
+	var corrupted_name = _corrupt_text(identity.card_name, current_threshold)
 	name_label.text = corrupted_name
 	name_label.add_theme_color_override("font_color", CLEA_GOLD)
 	
@@ -706,6 +757,9 @@ func _update_visuals() -> void:
 		crosshair_deco.add_theme_font_size_override("font_size", int(120 * internal_scale))
 		crosshair_deco.visible = true
 
+	# Runas de transformación por cordura (sobre la zona de arte)
+	_update_transformation_runes(internal_scale)
+
 	# 4. Descripción
 	var effective_damage = card_data.damage
 	if effective_damage > 0: effective_damage += current_strength
@@ -762,10 +816,73 @@ func _update_visuals() -> void:
 		var corrupted_flavor = _corrupt_text(card_data.flavor_text, current_threshold, true)
 		flavor_label.text = "[center][font_size=" + f_size_str + "][color=#D4AF37][i]" + corrupted_flavor + "[/i][/color][/font_size][/center]"
 
-	var rarity_text = RARITY_NAMES.get(card_data.rarity, "COMÚN")
+	var rarity_text = RARITY_NAMES.get(identity.rarity, "COMÚN")
 	footer_label.text = rarity_text + " · CLEA"
 	footer_label.add_theme_font_size_override("font_size", int(7 * internal_scale))
 	_apply_conviction_discount_visuals()
+
+# Dibuja runas acumulativas sobre el arte según el nivel de transformación
+# de la versión actual (sanity_tier: 1=Murmullos, 2=Rabia, 3=Locura)
+func _update_transformation_runes(scale_factor: float) -> void:
+	# Limpia las runas de la transformación anterior si existían
+	if _rune_label and is_instance_valid(_rune_label):
+		_rune_label.queue_free()
+	_rune_label = null
+
+	if not card_data or card_data.sanity_tier <= 0:
+		return
+
+	# Una runa (ᛟ) por nivel de transformación
+	var glyphs := ""
+	for i in range(card_data.sanity_tier):
+		glyphs += "ᛟ "
+
+	_rune_label = Label.new()
+	_rune_label.text = glyphs.strip_edges()
+
+	# Dorado en Murmullos/Rabia; blanco hueso en Locura
+	var rune_color := RUNE_COLOR_LOCURA if card_data.sanity_tier >= 3 else RUNE_COLOR_GOLD
+	_rune_label.add_theme_color_override("font_color", rune_color)
+	_rune_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_rune_label.add_theme_constant_override("outline_size", int(4 * scale_factor))
+	_rune_label.add_theme_font_size_override("font_size", int(18 * scale_factor))
+	_rune_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	# Hija de visual_root (se dibuja encima de todo). OJO: no usar
+	# art_texture_node como padre — ese TextureRect cubre TODA la carta,
+	# así que anclar las runas a su borde superior las dejaba ocultas
+	# detrás del badge de energía. Anclamos al ancho completo de la carta,
+	# alineadas a la derecha; la altura exacta (justo debajo del badge de
+	# tipo) se calcula diferido porque depende del layout del frame.
+	visual_root.add_child(_rune_label)
+	_rune_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_rune_label.offset_left = 0
+	_rune_label.offset_right = -int(8 * scale_factor)
+	_rune_label.offset_top = int(60 * scale_factor)   # fallback antes del layout real
+	_rune_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_place_transformation_runes.call_deferred()
+
+
+func _place_transformation_runes() -> void:
+	# Coloca las runas justo debajo del badge de tipo ("ATAQUE · CLEA"),
+	# sea cual sea el tamaño actual de la carta (mano, detalle, mazo).
+	if _rune_label == null or not is_instance_valid(_rune_label):
+		return
+	if not is_inside_tree() or not _can_update_visuals():
+		return
+	var badge := type_label.get_parent() as Control
+	if badge == null or not badge.is_inside_tree():
+		return
+	# Si el badge cambia de tamaño (fuente escalada, cambio de vista),
+	# reposicionamos sin esperar a otro repintado completo.
+	if not badge.resized.is_connected(_place_transformation_runes):
+		badge.resized.connect(_place_transformation_runes)
+	var card_top_y: float = visual_root.get_global_rect().position.y
+	var badge_bottom_rel: float = badge.get_global_rect().end.y - card_top_y
+	# Ignorar medidas basura: si los contenedores aún no hicieron layout,
+	# el fallback del offset_top (fijado al crear la runa) sigue en pie.
+	if badge_bottom_rel > 10.0:
+		_rune_label.offset_top = int(badge_bottom_rel + 2.0)
 
 func _can_update_visuals() -> bool:
 	return is_node_ready() and \

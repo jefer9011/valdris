@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="EventData" format=3 uid="uid://valdris_event_oraculo_hueso"]
+
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
+[ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
+
+[sub_resource type="Resource" id="Resource_opt_verdad"]
+script = ExtResource("1_opt")
+option_text = "La verdad"
+consequence_text = "+25 Cordura. +1 Fuerza."
+hidden_twist = "La verdad duele. También libera."
+effects = {
+"sanity": 25,
+"strength": 1
+}
+requirements = {}
+mini_game_outcome = "verdad"
+
+[sub_resource type="Resource" id="Resource_opt_veneno"]
+script = ExtResource("1_opt")
+option_text = "El veneno"
+consequence_text = "-20 Vida. -10 Cordura."
+hidden_twist = "El oráculo ríe. Era una prueba que no pediste."
+effects = {
+"hp": -20,
+"sanity": -10
+}
+requirements = {}
+mini_game_outcome = "veneno"
+
+[sub_resource type="Resource" id="Resource_opt_vacio"]
+script = ExtResource("1_opt")
+option_text = "El vacío"
+consequence_text = "-5 Cordura."
+hidden_twist = "La vasija vacía es la más honesta."
+effects = {
+"sanity": -5
+}
+requirements = {}
+mini_game_outcome = "vacio"
+
+[resource]
+script = ExtResource("2_event")
+id = "el_oraculo_de_hueso"
+title = "El Oráculo de Hueso"
+description = "Un oráculo construido de vértebras apiladas te ofrece tres vasijas. Solo una contiene la verdad. Las otras dos también mienten."
+madness_description = "El oráculo no tiene vasijas. Tiene caras. Todas son la tuya."
+options = [SubResource("Resource_opt_verdad"), SubResource("Resource_opt_veneno"), SubResource("Resource_opt_vacio")]
+mini_game_type = "doors"
+mini_game_config = {
+"num_doors": 3,
+"door_labels": ["Vasija Norte", "Vasija del Centro", "Vasija Sur"]
+}

@@ -59,4 +59,7 @@ func _animate_popup(popup: Control) -> void:
 	var fade = create_tween().set_parallel(true).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
 	fade.tween_property(popup, "modulate:a", 0.0, 0.4)
 	fade.tween_property(popup, "scale", Vector2(0.8, 0.8), 0.4)
-	fade.tween_callback(popup.queue_free)
+	fade.tween_callback(func():
+		if is_instance_valid(popup):
+			popup.queue_free()
+	)

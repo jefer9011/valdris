@@ -86,6 +86,15 @@ func call_on_combat_end(combat: Node, victory: bool) -> void:
 		if relic.effect:
 			relic.effect.on_combat_end(combat, victory)
 
+## Suma las bonificaciones de daño de ataque de todas las reliquias activas
+## para una carta concreta. Lo llama card_effect_handler.gd al calcular daño.
+func get_total_attack_damage_bonus(card: CardData) -> int:
+	var total := 0
+	for relic in active_relics:
+		if relic.effect:
+			total += relic.effect.get_attack_damage_bonus(card)
+	return total
+
 # === Señal interna de cordura ===
 
 func _on_sanity_threshold_changed(new_threshold: int) -> void:

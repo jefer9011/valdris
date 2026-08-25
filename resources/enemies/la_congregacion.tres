@@ -33,6 +33,7 @@ intentions = [
 		"name": "Gritar al Cielo",
 		"type": "SANITY_ATTACK",
 		"value": 10,
+		"weak": 2,
 		"description": "Reduce 10 de Cordura + aplica 2 DÉBIL",
 		"murmur": "...¿qué bajó aquella noche?..."
 	},

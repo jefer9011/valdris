@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="EventData" format=3 uid="uid://valdris_event_musico_ciego"]
+
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
+[ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
+
+[sub_resource type="Resource" id="Resource_opt1"]
+script = ExtResource("1_opt")
+option_text = "Escuchar hasta el final"
+consequence_text = "+5 Vida. -10 Cordura."
+hidden_twist = "La última nota deja un silencio que pesa."
+effects = {
+"hp": 5,
+"sanity": -10
+}
+requirements = {}
+mini_game_outcome = ""
+
+[sub_resource type="Resource" id="Resource_opt2"]
+script = ExtResource("1_opt")
+option_text = "Pedir que pare"
+consequence_text = "-5 Vida. +5 Cordura."
+hidden_twist = "Para. La ausencia de música duele más."
+effects = {
+"hp": -5,
+"sanity": 5
+}
+requirements = {}
+mini_game_outcome = ""
+
+[sub_resource type="Resource" id="Resource_opt3"]
+script = ExtResource("1_opt")
+option_text = "Dar una moneda"
+consequence_text = "-5 Vida. Ganas Plegaria Menor."
+hidden_twist = "Sonríe. No tenía precio. Lo que diste era suficiente."
+effects = {
+"hp": -5,
+"add_card": "res://resources/cards/plegaria_menor.tres"
+}
+requirements = {}
+mini_game_outcome = ""
+
+[resource]
+script = ExtResource("2_event")
+id = "el_musico_ciego"
+title = "El Músico Ciego"
+description = "Un músico toca un instrumento sin cuerdas. La música es perfectamente audible. Te hace llorar sin saber por qué."
+madness_description = "Reconoces la canción. La cantabas de niña. Nunca la aprendiste."
+options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]
+mini_game_type = ""
+mini_game_config = {}

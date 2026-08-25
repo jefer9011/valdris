@@ -11,3 +11,8 @@ extends Resource
 
 ## Specific description when sanity is in the MADNESS threshold (0-24%).
 @export_multiline var madness_description: String = ""
+
+## Mini-game type: "dice" | "card_pairs" | "roulette" | "doors" | "" (narrative)
+@export var mini_game_type: String = ""
+## Configuration dict for the mini-game (thresholds, grid size, door labels, etc.)
+@export var mini_game_config: Dictionary = {}

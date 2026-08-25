@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_carddata"]
+[ext_resource type="Texture2D" path="res://art/cards/cenizar_de_ur.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_carddata")
+id = "cenizas_tibias"
+is_initially_locked = true
+card_name = "Cenizas Tibias"
+card_type = 1
+targeting_mode = 0
+energy_cost = 1
+description = "Gana 12 de Bloqueo. Pierde 3 de Cordura."
+flavor_text = "El polvo aún calienta. Todavía consuela."
+tags = Array[String]([])
+art_texture = ExtResource("2_art")
+sanity_tier = 1
+damage = 0
+block = 12
+sanity_loss = 3

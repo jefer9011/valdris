@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/map/map_ui.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/ui/deck_viewer.tscn" id="2_deck_viewer"]
 [ext_resource type="PackedScene" path="res://scenes/ui/codex_ui.tscn" id="3_codex"]
+[ext_resource type="PackedScene" path="res://scenes/ui/debug_menu.tscn" id="4_debug_menu"]
 
 [node name="Map" type="Control"]
 layout_mode = 3
@@ -98,8 +99,8 @@ unique_name_in_owner = true
 visible = false
 
 [node name="CodexUI" parent="UILayer" instance=ExtResource("3_codex")]
-unique_name_in_owner = true
-visible = false
+
+[node name="DebugMenu" parent="." instance=ExtResource("4_debug_menu")]
 
 [connection signal="pressed" from="UILayer/TopRightUI/RegenButton" to="." method="_on_regen_button_pressed"]
 [connection signal="pressed" from="UILayer/TopRightUI/DeckButton" to="." method="_on_deck_button_pressed"]

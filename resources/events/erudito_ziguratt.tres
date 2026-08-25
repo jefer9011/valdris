@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="EventData" format=3 uid="uid://valdris_event_erudito"]
+
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
+[ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
+
+[sub_resource type="Resource" id="Resource_opt1"]
+script = ExtResource("1_opt")
+option_text = "Ofrecer tu esencia y tomar el mapa"
+consequence_text = "-10 HP Máximo. Ganas una carta."
+hidden_twist = "El erudito absorbe tu vitalidad. Sus heridas cierran mientras tú sientes un frío eterno. Has ganado conocimiento, pero a un precio de sangre."
+effects = {
+"add_card": "res://resources/cards/cenizas_de_ur.tres",
+"max_hp": -10,
+"sanity": -10
+}
+requirements = {}
+
+[sub_resource type="Resource" id="Resource_opt2"]
+script = ExtResource("1_opt")
+option_text = "Ignorarlo y seguir tu camino"
+consequence_text = "No pasa nada... por ahora."
+hidden_twist = "Dejas al hombre atrás. Sus lamentos se pierden en el viento del desierto, pero tu mente descansa tranquila por un momento."
+effects = {
+"sanity": 5
+}
+requirements = {}
+
+[sub_resource type="Resource" id="Resource_opt3"]
+script = ExtResource("1_opt")
+option_text = "[LOCURA] Arrebatarle el mapa y su aliento"
+consequence_text = "+5 Fuerza para el próximo combate."
+hidden_twist = "Tus manos se cierran sobre su cuello antes de que pueda gritar. El mapa ahora está húmedo, pero los secretos son tuyos."
+effects = {
+"sanity": -20,
+"strength": 5
+}
+requirements = {
+"sanity_below": 25
+}
+
+[resource]
+script = ExtResource("2_event")
+id = "erudito_ziguratt"
+title = "El Erudito de Ziguratt"
+description = "Un erudito herido te ofrece un pergamino manchado. Dice que contiene los planos del laberinto, pero sus ojos no dejan de mirar tu vitalidad con envidia."
+madness_description = "Las sombras te susurran que su sangre es oro líquido. El hombre frente a ti tiene un rostro que se derrite como cera pálida. El mapa grita."
+options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]

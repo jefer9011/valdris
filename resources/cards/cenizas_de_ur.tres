@@ -2,6 +2,9 @@
 
 [ext_resource type="Texture2D" path="res://art/cards/cenizar_de_ur.png" id="1_art"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_script"]
+[ext_resource type="Resource" path="res://resources/cards/cenizas_tibias.tres" id="3_murmullos"]
+[ext_resource type="Resource" path="res://resources/cards/ceniza_viva.tres" id="4_rabia"]
+[ext_resource type="Resource" path="res://resources/cards/la_ciudad_que_arde.tres" id="5_locura"]
 
 [resource]
 script = ExtResource("2_script")
@@ -26,3 +29,6 @@ is_aoe = false
 duration = 0
 upkeep_cost = 0
 block_per_sacred_card = 0
+version_murmullos = ExtResource("3_murmullos")
+version_rabia = ExtResource("4_rabia")
+version_locura = ExtResource("5_locura")

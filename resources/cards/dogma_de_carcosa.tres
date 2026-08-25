@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_script")
+sanity_tier = 2
 id = "dogma_de_carcosa"
 is_initially_locked = true
 card_name = "Dogma de Carcosa"

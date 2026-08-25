@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_carddata"]
+
+[resource]
+script = ExtResource("1_carddata")
+id = "signos_que_llaman"
+is_initially_locked = true
+card_name = "Signos que Llaman"
+card_type = 3
+targeting_mode = 0
+energy_cost = 0
+description = "Pierde 10 de Cordura."
+flavor_text = "Los símbolos tienen hambre de ojos."
+tags = Array[String](["maldicion"])
+sanity_tier = 1
+sanity_loss = 10

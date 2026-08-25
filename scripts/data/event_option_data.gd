@@ -14,3 +14,6 @@ extends Resource
 ## Requirements to show/enable this option.
 ## Example: {"sanity_below": 25, "gold_above": 50, "has_relic": "res://..."}
 @export var requirements: Dictionary = {}
+
+## For mini-game events: which outcome this option represents ("win"|"lose"|"neutral"|outcome key)
+@export var mini_game_outcome: String = ""

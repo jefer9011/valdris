@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3 uid="uid://valdris_enemy_viuda_v1"]
+
+[ext_resource type="Texture2D" path="res://art/enemies/el_cosechador.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+enemy_name = "La Viuda del Ladrillo"
+max_health = 68
+art_texture = ExtResource("1_art")
+intentions = [
+	{
+		"name": "Gemido Tras el Muro",
+		"type": "SANITY_ATTACK",
+		"value": 8,
+		"weak": 2,
+		"description": "Reduce 8 de Cordura. Aplica 2 de DÉBIL.",
+		"murmur": "...déjame salir... déjame entrar..."
+	},
+	{
+		"name": "Mano Fría",
+		"type": "ATTACK_DEBUFF",
+		"value": 9,
+		"vulnerable": 2,
+		"description": "Hace 9 de daño. Aplica 2 de Vulnerable.",
+		"murmur": "...tocaste mi tumba..."
+	},
+	{
+		"name": "Velo de Polvo",
+		"type": "BLOCK",
+		"value": 14,
+		"description": "Gana 14 de Bloqueo",
+		"murmur": "...el polvo me viste de novia..."
+	},
+	{
+		"name": "Abrazo Póstumo",
+		"type": "ATTACK",
+		"value": 15,
+		"description": "Hace 15 de daño",
+		"murmur": "...hasta que la muerte nos una..."
+	}
+]

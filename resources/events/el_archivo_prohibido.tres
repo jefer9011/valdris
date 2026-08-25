@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="EventData" format=3 uid="uid://valdris_event_archivo_prohibido"]
+
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
+[ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
+
+[sub_resource type="Resource" id="Resource_opt1"]
+script = ExtResource("1_opt")
+option_text = "Leer el final"
+consequence_text = "-15 Cordura. Ganas Fragmento de Carcosa."
+hidden_twist = "El final te lee a ti."
+effects = {
+"add_card": "res://resources/cards/fragmento_de_carcosa.tres",
+"sanity": -15
+}
+requirements = {}
+mini_game_outcome = ""
+
+[sub_resource type="Resource" id="Resource_opt2"]
+script = ExtResource("1_opt")
+option_text = "Quemar los papiros"
+consequence_text = "-5 Vida. +10 Cordura."
+hidden_twist = "El fuego huele a cera y magnolias."
+effects = {
+"hp": -5,
+"sanity": 10
+}
+requirements = {}
+mini_game_outcome = ""
+
+[sub_resource type="Resource" id="Resource_opt3"]
+script = ExtResource("1_opt")
+option_text = "[LOCURA] Escribir tu propio final"
+consequence_text = "+3 Fuerza. -20 Cordura."
+hidden_twist = "Tus palabras se vuelven leyes en este reino."
+effects = {
+"sanity": -20,
+"strength": 3
+}
+requirements = {
+"sanity_below": 25
+}
+mini_game_outcome = ""
+
+[resource]
+script = ExtResource("2_event")
+id = "el_archivo_prohibido"
+title = "El Archivo Prohibido"
+description = "Papiros con escritura que se reescribe sola mientras lees. Cada página cuenta una versión diferente de la caída de Valdris."
+madness_description = "Los papiros muestran tu nombre en todos los relatos. Siempre fuiste parte de la obra."
+options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]
+mini_game_type = ""
+mini_game_config = {}

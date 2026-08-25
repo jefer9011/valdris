@@ -10,7 +10,7 @@ signal player_defeated
 
 const PopupType = preload("res://scripts/ui/components/damage_popup.gd").Type
 
-func apply_effects(data: CardData, target: Node, manager: Node) -> void:
+func apply_effects(data: CardData, target: Object, manager: Node) -> void:
 	# 1. Daño (Específico de enemigos)
 	if data.damage > 0 and _is_valid_enemy_target(target):
 		# Animación del jugador
@@ -19,7 +19,10 @@ func apply_effects(data: CardData, target: Node, manager: Node) -> void:
 		if not _is_valid_enemy_target(target):
 			return
 
-		var final_damage: int = data.damage + manager.player_strength
+		var relic_bonus: int = RelicManager.get_total_attack_damage_bonus(data)
+		if relic_bonus > 0:
+			effect_logged.emit("Reliquias: +%d de daño sagrado" % relic_bonus, "RELIC")
+		var final_damage: int = data.damage + manager.player_strength + relic_bonus
 		if manager.player_weak_turns > 0:
 			final_damage = int(final_damage * 0.75)
 		if manager.cards_played_this_turn == 0 and data.bonus_damage_first_card > 0:
@@ -126,5 +129,5 @@ func apply_effects(data: CardData, target: Node, manager: Node) -> void:
 			"duration": data.duration
 		})
 
-func _is_valid_enemy_target(target: Node) -> bool:
+func _is_valid_enemy_target(target: Object) -> bool:
 	return is_instance_valid(target) and target is EnemyVisual and not target.is_queued_for_deletion()

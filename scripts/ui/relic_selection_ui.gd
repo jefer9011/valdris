@@ -130,11 +130,13 @@ func show_modal(source: String = "elite") -> void:
 		_title_lbl.add_theme_color_override("default_color", CLEA_GOLD)
 		_skip_btn.text = "RECHAZAR LA OFERTA"
 	
-	# Pool
+	# Pool — 'offered' evita repetir la misma reliquia dentro de este modal
 	var pool = RelicPoolManager
+	var offered: Array = []
 	for i in range(3):
-		var relic = pool.get_random_relic()
+		var relic = pool.get_random_relic(offered)
 		if relic == null: break
+		offered.append(relic)
 		_relics_offered.append(relic)
 		_add_relic_option(relic)
 	

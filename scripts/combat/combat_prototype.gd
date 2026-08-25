@@ -113,7 +113,9 @@ func _ready() -> void:
 			"res://resources/enemies/el_cosechador.tres",
 			"res://resources/enemies/heraldo_menor.tres",
 			"res://resources/enemies/susurro_del_rey.tres",
-			"res://resources/enemies/los_acolitos_divididos.tres"
+			"res://resources/enemies/los_acolitos_divididos.tres",
+			"res://resources/enemies/el_escriba_sin_ojos.tres",
+			"res://resources/enemies/la_viuda_del_ladrillo.tres"
 		]
 		enemy_res = load(enemies_pool.pick_random())
 		
@@ -156,11 +158,11 @@ func _ready() -> void:
 	add_child(sanity_manager)
 	RelicManager.set_combat_context(self, sanity_manager)
 	
-	sanity_manager.sanity_changed.connect(func(val): 
+	sanity_manager.sanity_changed.connect(func(val):
 		_update_sanity_visuals()
 		_update_player_sanity_ui()
 		_update_player_status_ui()
-		
+
 		# Lógica para poderes que reaccionan a pérdida de cordura (Fragmento de Carcosa)
 		if val < 0:
 			for power in active_powers:
@@ -169,15 +171,34 @@ func _ready() -> void:
 					player_strength += p_data.strength_on_sanity_loss
 					_flash_status("PODER: +" + str(p_data.strength_on_sanity_loss) + " FUERZA")
 					_update_player_status_ui()
+
+		# Heartbeat dinámico: aparece al bajar al 40% de cordura
+		var pct = float(sanity_manager.current_sanity) / float(sanity_manager.max_sanity)
+		if pct < 0.40:
+			if not AudioManager.is_loop_active(AudioManager.SFX_HEARTBEAT):
+				AudioManager.play_loop(AudioManager.SFX_HEARTBEAT)
+			var hb_vol = lerp(-22.0, -10.0, (0.40 - pct) / 0.40)
+			AudioManager.update_loop_params(AudioManager.SFX_HEARTBEAT, hb_vol, 1.0)
+		else:
+			AudioManager.stop_loop(AudioManager.SFX_HEARTBEAT)
 	)
-	sanity_manager.threshold_changed.connect(func(threshold): 
+	sanity_manager.threshold_changed.connect(func(threshold):
 		_update_sanity_visuals()
 		player_visual.update_passive_icon(threshold)
 		# Mostrar/ocultar ojo de locura
 		if threshold == SanityManager.Threshold.LOCURA:
 			madness_eye.show_eye()
+			# Whispers intensos en Locura
+			AudioManager.update_loop_params(AudioManager.MUSIC_WHISPERS, -12.0, 1.0)
+		elif threshold == SanityManager.Threshold.RABIA:
+			madness_eye.hide_eye()
+			# Iniciar capa de susurros suave al entrar en Rabia
+			if not AudioManager.is_loop_active(AudioManager.MUSIC_WHISPERS):
+				AudioManager.play_loop(AudioManager.MUSIC_WHISPERS)
+			AudioManager.update_loop_params(AudioManager.MUSIC_WHISPERS, -25.0, 1.0)
 		else:
 			madness_eye.hide_eye()
+			AudioManager.stop_loop(AudioManager.MUSIC_WHISPERS)
 	)
 	
 	player_visual.passive_tooltip_requested.connect(_on_passive_tooltip_requested)
@@ -211,6 +232,9 @@ func _ready() -> void:
 		_update_sanity_visuals()
 		combat_ui.set_status_text("TU TURNO")
 		deck_manager.setup(starting_deck)
+		if RunState.pending_strength_bonus > 0:
+			player_strength += RunState.pending_strength_bonus
+			RunState.pending_strength_bonus = 0
 		fsm.start_combat()
 		RelicManager.call_on_combat_start(self)
 		_spawn_relic_bar()
@@ -324,6 +348,13 @@ func _ready() -> void:
 			if data:
 				_add_card_to_hand(data)
 	)
+
+	# Asegurar que la música esté sonando (por si se entra directo a combate sin pasar por el menú)
+	if not AudioManager.is_loop_active(AudioManager.MUSIC_COMBAT):
+		AudioManager.play_loop(AudioManager.MUSIC_COMBAT)
+	# Sting de intro para el boss
+	if RunState.current_enemy_path.contains("la_congregacion"):
+		AudioManager.play(AudioManager.SFX_BOSS_INTRO)
 
 func _on_codex_button_pressed() -> void:
 	var ui := _get_codex_ui()
@@ -504,6 +535,7 @@ func draw_cards(count: int) -> void:
 	_update_hand_playability()
 
 func _on_card_drawn(card_data: CardData, index: int, is_blocked: bool) -> void:
+	AudioManager.play("card_draw")
 	var card_inst = _add_card_to_hand(card_data, index)
 	if not is_instance_valid(card_inst):
 		return
@@ -534,7 +566,10 @@ func _animate_shuffle() -> void:
 		tween.tween_property(temp_card, "global_position", mid_point, 0.2)
 		tween.tween_property(temp_card, "global_position", draw_pos - temp_card.size / 2, 0.2)
 		tween.parallel().tween_property(temp_card, "rotation", PI * 2, 0.4)
-		tween.tween_callback(func(): temp_card.queue_free())
+		tween.tween_callback(func():
+			if is_instance_valid(temp_card):
+				temp_card.queue_free()
+		)
 
 	await get_tree().create_timer(0.6).timeout
 
@@ -586,6 +621,7 @@ func _on_blocked_card_interacted() -> void:
 	_flash_status(madness_quotes.pick_random())
 
 func discard_hand() -> void:
+	AudioManager.play("card_discard")
 	# Mover todas las cartas de la mano al descarte con animación secuencial
 	var cards = combat_ui.hand_container.get_children().filter(func(c): return c is CardVisual and not c.is_queued_for_deletion())
 	# Invertir el orden para que salgan de derecha a izquierda
@@ -608,7 +644,10 @@ func discard_hand() -> void:
 		tween.parallel().tween_property(card, "scale", Vector2.ZERO, 0.4)
 		tween.parallel().tween_property(card, "modulate:a", 0.0, 0.3)
 
-		tween.tween_callback(func(): card.queue_free())
+		tween.tween_callback(func():
+			if is_instance_valid(card):
+				card.queue_free()
+		)
 
 		# Pequeña pausa entre cada carta
 		await get_tree().create_timer(0.08).timeout
@@ -695,7 +734,8 @@ func _on_card_tooltip_dismissed() -> void:
 
 func _clear_tooltips() -> void:
 	for tt in active_tooltips:
-		tt.queue_free()
+		if is_instance_valid(tt):
+			tt.queue_free()
 	active_tooltips.clear()
 
 func _process(_delta: float) -> void:
@@ -801,6 +841,7 @@ func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false
 		_skip_intro_callable.call()
 
 	var data = card_node.card_data
+	AudioManager.play("card_play")
 	log_event("Jugada: " + data.card_name, "PLAY")
 	
 	if data.is_sacred():
@@ -866,12 +907,15 @@ func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false
 	var tween = create_tween()
 	tween.tween_property(card_node, "modulate:a", 0.0, 0.2)
 	tween.parallel().tween_property(card_node, "scale", Vector2(1.2, 1.2), 0.2)
-	tween.tween_callback(func(): card_node.queue_free())
+	tween.tween_callback(func():
+		if is_instance_valid(card_node):
+			card_node.queue_free()
+	)
 
-func _apply_card_effects(data: CardData, target: Node) -> void:
+func _apply_card_effects(data: CardData, target: Object) -> void:
 	await effect_handler.apply_effects(data, target, self)
 
-func _is_valid_enemy_target(target: Node) -> bool:
+func _is_valid_enemy_target(target: Object) -> bool:
 	return is_instance_valid(target) and target is EnemyVisual and not target.is_queued_for_deletion()
 
 func _start_player_turn_logic() -> void:
@@ -946,7 +990,10 @@ func _start_player_turn_logic() -> void:
 		_play_random_card_free()
 
 func _start_enemy_turn_logic() -> void:
-	combat_ui.set_status_text("TURNO DE " + enemy.enemy_data.enemy_name.to_upper() + "...")
+	if is_instance_valid(enemy) and enemy.current_health > 0:
+		combat_ui.set_status_text("TURNO DE " + enemy.enemy_data.enemy_name.to_upper() + "...")
+	else:
+		combat_ui.set_status_text("TURNO DE LOS ESBIRROS...")
 	
 	# Efectos de fin de turno del jugador (Rabia)
 	if sanity_manager.get_threshold() <= SanityManager.Threshold.RABIA:
@@ -957,8 +1004,8 @@ func _start_enemy_turn_logic() -> void:
 	await get_tree().create_timer(1.0).timeout
 
 func _execute_enemy_turn_logic() -> void:
-	# 1. Ejecutar intención del Boss (si está vivo)
-	if enemy.current_health > 0:
+	# 1. Ejecutar intención del Boss (si está vivo y no fue liberado)
+	if is_instance_valid(enemy) and enemy.current_health > 0:
 		var intent = enemy.enemy_data.get_intention(enemy.current_intention_index)
 		var e_name = enemy.enemy_data.enemy_name.to_upper()
 		log_event(e_name + " intenta: " + intent.name.to_upper(), "ENEMY")
@@ -981,7 +1028,7 @@ func _execute_enemy_turn_logic() -> void:
 		var m_intent = minion.enemy_data.get_intention(0) # Ataque fijo
 		log_event(minion.enemy_data.enemy_name.to_upper() + " intenta: " + m_intent.name.to_upper(), "ENEMY")
 		
-		var boss_hp_ratio = float(enemy.current_health) / float(enemy.enemy_data.max_health) if enemy.current_health > 0 else 0.0
+		var boss_hp_ratio = float(enemy.current_health) / float(enemy.enemy_data.max_health) if (is_instance_valid(enemy) and enemy.current_health > 0) else 0.0
 		var m_phase_mult = 1.3 if boss_hp_ratio <= 0.5 else 1.0 # Minions más agresivos en fase 2
 		_execute_enemy_action(minion, m_intent, m_phase_mult)
 		
@@ -1019,10 +1066,26 @@ func _execute_enemy_action(source: EnemyVisual, intent: Dictionary, mult: float 
 
 			if blocked > 0:
 				player_visual.spawn_popup(blocked, PopupType.BLOCK)
+				AudioManager.play("shield_block")
 			if actual_damage > 0:
 				player_visual.play_hurt()
 				player_visual.spawn_popup(actual_damage, PopupType.DAMAGE)
+				AudioManager.play("player_hit")
 				log_event("Recibiste %d de DAÑO" % actual_damage, "DAMAGE")
+
+			# Debuffs opcionales data-driven: cualquier ataque puede llevar
+			# campos "vulnerable" / "weak" sin hardcodear nombres de intención.
+			var vul := int(intent.get("vulnerable", 0))
+			var wk := int(intent.get("weak", 0))
+			if vul > 0:
+				player_vulnerable_turns += vul
+				log_event("¡Eres VULNERABLE! (%d turnos)" % vul, "DAMAGE")
+			if wk > 0:
+				player_weak_turns += wk
+				log_event("¡Eres DÉBIL! (%d turnos)" % wk, "DAMAGE")
+			if vul > 0 or wk > 0:
+				_flash_status("¡DEBILITADO!")
+				_update_player_status_ui()
 
 			_flash_status("¡" + src_name + " ATACA!")
 
@@ -1042,6 +1105,7 @@ func _execute_enemy_action(source: EnemyVisual, intent: Dictionary, mult: float 
 
 			player_visual.play_hurt()
 			player_visual.spawn_popup(incoming_damage, PopupType.DAMAGE)
+			AudioManager.play("player_hit")
 			log_event("¡SE PULTAR! %d de DAÑO IGNORANDO ESCUDO" % incoming_damage, "DAMAGE")
 			_flash_status("¡" + src_name + " TE SEPULTA!")
 
@@ -1051,23 +1115,27 @@ func _execute_enemy_action(source: EnemyVisual, intent: Dictionary, mult: float 
 			var sanity_damage = int(intent.value * mult)
 			sanity_manager.change_sanity(-sanity_damage)
 			player_visual.spawn_popup(sanity_damage, PopupType.SANITY)
+			AudioManager.play(AudioManager.SFX_SANITY_HIT)
 			_flash_status("¡MURMULLOS DE " + src_name + "!")
 			log_event("Perdiste %d de CORDURA" % sanity_damage, "SANITY")
 
-			if intent.name == "Gritar al Cielo":
-				player_weak_turns += 2
+			# Débil opcional data-driven (campo "weak" en la intención)
+			var wk := int(intent.get("weak", 0))
+			if wk > 0:
+				player_weak_turns += wk
 				_flash_status("¡DÉBIL!")
-				log_event("¡Eres DÉBIL! (2 turnos)", "DAMAGE")
-				player_visual.spawn_popup(2, PopupType.BUFF)
+				log_event("¡Eres DÉBIL! (%d turnos)" % wk, "DAMAGE")
+				player_visual.spawn_popup(wk, PopupType.BUFF)
 				_update_player_status_ui()
 
 		"DEBUFF":
 			source.play_attack()
 			await get_tree().create_timer(0.2).timeout
-			if intent.name == "Atar":
-				player_vulnerable_turns += intent.value
-				_flash_status("¡VULNERABLE!")
-			player_visual.spawn_popup(intent.value, PopupType.BUFF)
+			# Generalizado: value = turnos de Vulnerable (antes solo "Atar" funcionaba)
+			player_vulnerable_turns += int(intent.value)
+			_flash_status("¡VULNERABLE!")
+			log_event("¡Eres VULNERABLE! (%d turnos)" % int(intent.value), "DAMAGE")
+			player_visual.spawn_popup(int(intent.value), PopupType.BUFF)
 			_update_player_status_ui()
 
 		"DEBUFF_WEAK":
@@ -1145,7 +1213,7 @@ func _check_victory_condition() -> void:
 		fsm.change_state(CombatStateMachine.State.VICTORY)
 
 func _check_all_enemies_dead() -> bool:
-	if enemy.current_health > 0:
+	if is_instance_valid(enemy) and enemy.current_health > 0:
 		return false
 	for m in active_minions:
 		if is_instance_valid(m) and m.current_health > 0:
@@ -1153,6 +1221,7 @@ func _check_all_enemies_dead() -> bool:
 	return true
 
 func _on_victory_logic() -> void:
+	AudioManager.play("victory")
 	# Verificar que todos los enemigos estén muertos
 	if not _check_all_enemies_dead():
 		# Si el boss murió pero quedan minions, permitir que el jugador siga jugando o morir si hay minions
@@ -1203,6 +1272,8 @@ func _on_victory_logic() -> void:
 			card_inst.inspection_requested.connect(_show_card_detail)
 
 func _on_defeat_logic() -> void:
+	AudioManager.stop_all()
+	AudioManager.play("defeat")
 	# No añadimos run_failed aquí, lo hacemos en _on_defeat_restart para dar opción de resumen
 	RunState.is_in_combat = false
 	RelicManager.call_on_combat_end(self, false)
@@ -1329,8 +1400,15 @@ func _spawn_random_murmur() -> void:
 	if randf() > chance: return
 	
 	var murmur = Label.new()
-	murmur.text = murmur_texts.pick_random()
-	murmur.add_theme_font_size_override("font_size", randi_range(16, 28))
+	
+	# Carcosa Mechanic: 30% chance of symbol instead of text if insane
+	if threshold == SanityManager.Threshold.LOCURA and randf() < 0.3:
+		murmur.text = UIGlitchHelper.OCCULT_SYMBOLS.pick_random()
+		murmur.add_theme_font_size_override("font_size", randi_range(40, 80))
+	else:
+		murmur.text = murmur_texts.pick_random()
+		murmur.add_theme_font_size_override("font_size", randi_range(16, 28))
+		
 	murmur.modulate.a = 0.0
 	
 	# Color según intensidad
@@ -1355,7 +1433,10 @@ func _spawn_random_murmur() -> void:
 	tween.tween_property(murmur, "modulate:a", randf_range(0.1, 0.4), duration * 0.3)
 	tween.parallel().tween_property(murmur, "position:y", murmur.position.y - 50, duration)
 	tween.tween_property(murmur, "modulate:a", 0.0, duration * 0.3)
-	tween.tween_callback(murmur.queue_free)
+	tween.tween_callback(func():
+		if is_instance_valid(murmur):
+			murmur.queue_free()
+	)
 
 func _apply_powers() -> void:
 	var powers_to_keep: Array[Dictionary] = []

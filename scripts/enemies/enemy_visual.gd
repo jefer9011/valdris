@@ -42,6 +42,8 @@ var strength: int = 0
 var block: int = 0
 var _name_hover_count: int = 0
 var _name_tween: Tween
+var _original_name: String = ""
+var _glitch_timer: Timer
 
 # --- Métodos de Ciclo de Vida ---
 
@@ -51,7 +53,29 @@ func _ready() -> void:
 	murmur_label.modulate.a = 0 # Oculto por defecto
 	_setup_intent_hover()
 	_setup_health_hover()
+	_setup_glitch_timer()
 	play_idle()
+
+func _setup_glitch_timer() -> void:
+	_glitch_timer = Timer.new()
+	_glitch_timer.wait_time = 0.5
+	_glitch_timer.autostart = true
+	_glitch_timer.timeout.connect(_on_glitch_timeout)
+	add_child(_glitch_timer)
+
+func _on_glitch_timeout() -> void:
+	if not enemy_name_label.visible or _original_name == "": return
+	
+	# Get sanity from RunState (since it's persistent) or via signal
+	var threshold = 3 # Default DORADO
+	if RunState.player_current_sanity < 25: threshold = 0 # LOCURA
+	elif RunState.player_current_sanity < 50: threshold = 1 # RABIA
+	elif RunState.player_current_sanity < 75: threshold = 2 # MURMULLOS
+	
+	UIGlitchHelper.glitch_text(enemy_name_label, _original_name, threshold)
+	
+	if threshold <= 1 and randf() < 0.1:
+		UIGlitchHelper.shake_node(enemy_name_label, 3.0)
 
 # --- Métodos de Animación y Feedback ---
 
@@ -155,7 +179,8 @@ func _setup_enemy() -> void:
 	if is_instance_valid(health_bar_ui):
 		health_bar_ui.setup(current_health, enemy_data.max_health, 0)
 	if is_instance_valid(enemy_name_label):
-		enemy_name_label.text = enemy_data.enemy_name.to_upper()
+		_original_name = enemy_data.enemy_name.to_upper()
+		enemy_name_label.text = _original_name
 		enemy_name_label.visible = false
 		enemy_name_label.modulate.a = 0.0
 	_update_intention_ui()

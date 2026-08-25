@@ -50,12 +50,26 @@ func setup(data: MapNodeData) -> void:
 	
 	update_visuals()
 
+func is_visible_for_sanity(sanity: int) -> bool:
+	return sanity >= node_data.sanity_requirement_min and sanity <= node_data.sanity_requirement_max
+
 func update_visuals() -> void:
 	if breath_tween:
 		breath_tween.kill()
 	self.scale = Vector2.ONE
 	tooltip.modulate.a = 0
 	tooltip.position.y = -60
+	
+	# Carcosa Visual Logic
+	var is_carcosa = node_data.sanity_requirement_max <= 25
+	var is_conviction = node_data.sanity_requirement_min >= 75
+	
+	if is_carcosa:
+		background_panel.self_modulate = Color(0.4, 0.1, 0.5) # Púrpura/Negro Carcosa
+		icon_label.add_theme_color_override("font_color", Color(1.5, 1.2, 0.2)) # Amarillo brillante
+	elif is_conviction:
+		background_panel.self_modulate = Color(0.9, 0.8, 0.2) # Oro brillante
+		icon_label.add_theme_color_override("font_color", Color(0.1, 0.1, 0.1))
 	
 	if node_data.is_visited:
 		background_panel.self_modulate = COLOR_VISITED

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+[ext_resource type="Resource" path="res://resources/cards/signos_que_llaman.tres" id="2_murmullos"]
+[ext_resource type="Resource" path="res://resources/cards/signos_leidos.tres" id="3_rabia"]
+[ext_resource type="Resource" path="res://resources/cards/el_signo_te_lee.tres" id="4_locura"]
+
+[resource]
+script = ExtResource("1_card")
+id = "signos_borrados"
+is_initially_locked = false
+card_name = "Signos Borrados"
+card_type = 3
+rarity = 0
+targeting_mode = 0
+energy_cost = 0
+description = "Pierde 8 de Cordura. El símbolo que no encontraste te encuentra."
+flavor_text = "Lo que no comprendiste, te comprende."
+tags = Array[String](["maldicion"])
+sanity_loss = 8
+version_murmullos = ExtResource("2_murmullos")
+version_rabia = ExtResource("3_rabia")
+version_locura = ExtResource("4_locura")

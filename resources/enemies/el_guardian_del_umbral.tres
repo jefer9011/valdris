@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3 uid="uid://valdris_enemy_guardian_v1"]
+
+[ext_resource type="Texture2D" path="res://art/enemies/el_cosechador.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+enemy_name = "El Guardián del Umbral"
+max_health = 110
+art_texture = ExtResource("1_art")
+intentions = [
+	{
+		"name": "Pisotón",
+		"type": "ATTACK",
+		"value": 14,
+		"description": "Hace 14 de daño",
+		"murmur": "...el umbral no se cruza..."
+	},
+	{
+		"name": "Marca del Umbral",
+		"type": "DEBUFF",
+		"value": 2,
+		"description": "Aplica 2 de Vulnerable",
+		"murmur": "...estás marcado. Todo el que pasa queda marcado..."
+	},
+	{
+		"name": "Muro Vivo",
+		"type": "BLOCK",
+		"value": 22,
+		"description": "Gana 22 de Bloqueo",
+		"murmur": "...soy la puerta y soy el muro..."
+	},
+	{
+		"name": "Embestida",
+		"type": "ATTACK",
+		"value": 20,
+		"description": "Hace 20 de daño",
+		"murmur": "...nadie pasa. Nadie volvió..."
+	}
+]

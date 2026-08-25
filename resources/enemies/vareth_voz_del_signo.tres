@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3 uid="uid://valdris_enemy_vareth_v1"]
+
+[ext_resource type="Texture2D" path="res://art/enemies/el_cosechador.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+enemy_name = "Vareth, Voz del Signo"
+max_health = 95
+art_texture = ExtResource("1_art")
+intentions = [
+	{
+		"name": "Verbo Amarillo",
+		"type": "SANITY_ATTACK",
+		"value": 12,
+		"description": "Reduce 12 de Cordura",
+		"murmur": "...escucha y serás visto..."
+	},
+	{
+		"name": "Sentencia",
+		"type": "ATTACK_DEBUFF",
+		"value": 13,
+		"weak": 1,
+		"description": "Hace 13 de daño. Aplica 1 de DÉBIL.",
+		"murmur": "...culpable. La sentencia es el Signo..."
+	},
+	{
+		"name": "Liturgia del Ojo",
+		"type": "BUFF",
+		"value": 3,
+		"description": "Gana 3 de Fuerza permanente",
+		"murmur": "...el Signo me fortalece..."
+	},
+	{
+		"name": "Éxtasis del Signo",
+		"type": "ATTACK_IGNORE_BLOCK",
+		"value": 11,
+		"description": "Hace 11 de daño (ignora bloqueo)",
+		"murmur": "...la máscara cae. Todo rostro cae..."
+	}
+]

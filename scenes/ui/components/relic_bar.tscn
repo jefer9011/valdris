@@ -2,6 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/ui/components/relic_bar.gd" id="1_rbscript"]
 
-[node name="RelicBar" type="HBoxContainer"]
+[node name="RelicBar" type="VBoxContainer"]
 script = ExtResource("1_rbscript")
 separation = 6

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_carddata"]
+[ext_resource type="Texture2D" path="res://art/cards/cuneiforme_de_sangre.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_carddata")
+id = "tablilla_viva"
+is_initially_locked = true
+card_name = "Tablilla Viva"
+card_type = 0
+rarity = 1
+targeting_mode = 1
+energy_cost = 1
+description = "Haz 14 de daño. Aplica 4 de Vulnerable. Pierde 6 de Cordura."
+flavor_text = "La escritura ya no describe. Ordena."
+tags = Array[String](["sacrificio"])
+art_texture = ExtResource("2_art")
+sanity_tier = 3
+damage = 14
+vulnerable_apply = 4
+sanity_loss = 6

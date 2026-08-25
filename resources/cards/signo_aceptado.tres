@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_carddata"]
+
+[resource]
+script = ExtResource("1_carddata")
+id = "signo_aceptado"
+is_initially_locked = true
+card_name = "Signo Aceptado"
+card_type = 3
+targeting_mode = 0
+energy_cost = 0
+description = "Gana 8 de Bloqueo. Pierde 20 de Cordura. Exhaust."
+flavor_text = "Lo aceptado ya no hiere como antes."
+tags = Array[String](["maldicion", "exhaust"])
+sanity_tier = 2
+block = 8
+sanity_loss = 20

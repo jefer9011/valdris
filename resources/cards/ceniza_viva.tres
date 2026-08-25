@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_carddata"]
+[ext_resource type="Texture2D" path="res://art/cards/cenizar_de_ur.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_carddata")
+id = "ceniza_viva"
+is_initially_locked = true
+card_name = "Ceniza Viva"
+card_type = 1
+targeting_mode = 0
+energy_cost = 1
+description = "Gana 12 de Bloqueo, u 20 si tu Cordura es menor a 50. Pierde 6 de Cordura."
+flavor_text = "Ur no pidió clemencia. Ur ardió."
+tags = Array[String]([])
+art_texture = ExtResource("2_art")
+sanity_tier = 2
+damage = 0
+block = 12
+bonus_block_low_sanity = 8
+sanity_loss = 6

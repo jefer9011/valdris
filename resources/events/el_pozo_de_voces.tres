@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="EventData" format=3 uid="uid://valdris_event_pozo_voces"]
+
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
+[ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
+
+[sub_resource type="Resource" id="Resource_opt1"]
+script = ExtResource("1_opt")
+option_text = "Arrojar una ofrenda"
+consequence_text = "-8 Vida. +20 Cordura."
+hidden_twist = "El pozo acepta tu sangre en silencio."
+effects = {
+"hp": -8,
+"sanity": 20
+}
+requirements = {}
+mini_game_outcome = ""
+
+[sub_resource type="Resource" id="Resource_opt2"]
+script = ExtResource("1_opt")
+option_text = "Escuchar sin responder"
+consequence_text = "-10 Cordura. Ganas Cenizas de Ur."
+hidden_twist = "Aprendes el ritmo de su idioma."
+effects = {
+"sanity": -10,
+"add_card": "res://resources/cards/cenizas_de_ur.tres"
+}
+requirements = {}
+mini_game_outcome = ""
+
+[sub_resource type="Resource" id="Resource_opt3"]
+script = ExtResource("1_opt")
+option_text = "Gritar de vuelta"
+consequence_text = "-5 Cordura. -5 Vida."
+hidden_twist = "El eco tarda demasiado en volver."
+effects = {
+"sanity": -5,
+"hp": -5
+}
+requirements = {}
+mini_game_outcome = ""
+
+[resource]
+script = ExtResource("2_event")
+id = "el_pozo_de_voces"
+title = "El Pozo de Voces"
+description = "Un pozo sin fondo del que emergen voces que llaman tu nombre con la entonación incorrecta."
+madness_description = "Las voces cantan el Himno de Carcosa. Conoces cada palabra."
+options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]
+mini_game_type = ""
+mini_game_config = {}

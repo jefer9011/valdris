@@ -20,3 +20,7 @@ enum NodeType {
 @export var is_visited: bool = false
 @export var is_available: bool = false
 @export var target_enemy: String = ""    # Ruta al recurso del enemigo si es un nodo de combate
+
+# Carcosa Mechanic: Visibilidad por cordura
+@export var sanity_requirement_min: int = 0
+@export var sanity_requirement_max: int = 101

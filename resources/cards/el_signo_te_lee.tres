@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_carddata"]
+
+[resource]
+script = ExtResource("1_carddata")
+id = "el_signo_te_lee"
+is_initially_locked = true
+card_name = "El Signo Te Lee"
+card_type = 3
+targeting_mode = 0
+energy_cost = 0
+description = "Gana 1 de FUERZA. Pierde 15 de Cordura."
+flavor_text = "Ahora el que mira eres tú. Eso tampoco es bueno."
+tags = Array[String](["maldicion"])
+sanity_tier = 3
+strength_gain = 1
+sanity_loss = 15

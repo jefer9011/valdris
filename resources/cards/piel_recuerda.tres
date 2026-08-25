@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_carddata"]
+
+[resource]
+script = ExtResource("1_carddata")
+id = "piel_recuerda"
+is_initially_locked = true
+card_name = "Piel Recuerda"
+card_type = 3
+targeting_mode = 0
+energy_cost = 0
+description = "Pierde 7 de Vida y 5 de Cordura."
+flavor_text = "Lo enterrado empuja hacia arriba."
+tags = Array[String](["maldicion"])
+sanity_tier = 1
+self_damage = 7
+sanity_loss = 5

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+[ext_resource type="Resource" path="res://resources/cards/piel_recuerda.tres" id="2_murmullos"]
+[ext_resource type="Resource" path="res://resources/cards/escamas_del_olvido.tres" id="3_rabia"]
+[ext_resource type="Resource" path="res://resources/cards/memoria_ajena.tres" id="4_locura"]
+
+[resource]
+script = ExtResource("1_card")
+id = "piel_del_olvido"
+is_initially_locked = false
+card_name = "Piel del Olvido"
+card_type = 3
+rarity = 0
+targeting_mode = 0
+energy_cost = 0
+description = "Pierde 5 de Vida y 4 de Cordura. La puerta del olvido nunca cierra del todo."
+flavor_text = "Lo que olvidaste sigue aquí, debajo de la piel."
+tags = Array[String](["maldicion"])
+self_damage = 5
+sanity_loss = 4
+version_murmullos = ExtResource("2_murmullos")
+version_rabia = ExtResource("3_rabia")
+version_locura = ExtResource("4_locura")
