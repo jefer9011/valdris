@@ -32,6 +32,48 @@ func get_random_unlocked_cards(count: int) -> Array[CardData]:
 	unlocked_pool.shuffle()
 	return unlocked_pool.slice(0, count)
 
+## Devuelve cartas de recompensa filtradas por rareza según el tramo del mapa.
+##
+## El mapa tiene 15 niveles (0-14) divididos en 3 tramos:
+##   Despertar (0-4):  Solo COMMON.    El jugador conoce el sistema.
+##   Descenso  (5-10): COMMON + UNCOMMON.   El mazo se define.
+##   Abismo   (11-14): Todo el pool.   Máximo riesgo y recompensa.
+##
+## Las versiones de transformación (sanity_tier > 0) nunca aparecen como recompensa
+## directa — el sistema de cordura las activa automáticamente en vivo.
+func get_reward_cards(count: int, map_level: int) -> Array[CardData]:
+	var max_rarity := _get_max_rarity_for_level(map_level)
+	var pool: Array[CardData] = []
+
+	for id in all_cards.keys():
+		var card: CardData = all_cards[id]
+
+		# Respetar bloqueo por meta-progresión
+		if card.is_initially_locked and not ProgressionManager.is_card_unlocked(id):
+			continue
+
+		# Nunca ofrecer versiones de transformación como recompensa directa
+		if card.sanity_tier > 0:
+			continue
+
+		# Filtrar por rareza máxima del tramo
+		if card.rarity > max_rarity:
+			continue
+
+		pool.append(card)
+
+	pool.shuffle()
+	return pool.slice(0, count)
+
+## Devuelve la rareza máxima permitida según el nivel del mapa.
+func _get_max_rarity_for_level(level: int) -> CardData.Rarity:
+	if level <= 4:
+		return CardData.Rarity.COMMON       # Tramo Despertar
+	elif level <= 10:
+		return CardData.Rarity.UNCOMMON     # Tramo Descenso
+	else:
+		return CardData.Rarity.LEGENDARY    # Tramo Abismo — todo disponible
+
 ## Helper to get a card by ID.
 func get_card(id: String) -> CardData:
 	return all_cards.get(id)

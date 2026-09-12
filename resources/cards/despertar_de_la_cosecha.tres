@@ -7,6 +7,7 @@
 script = ExtResource("2_script")
 id = "despertar_de_la_cosecha"
 is_initially_locked = true
+rarity = 2
 card_name = "El Despertar de la Cosecha"
 card_type = 2
 targeting_mode = 0

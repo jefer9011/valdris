@@ -6,7 +6,8 @@
 [resource]
 script = ExtResource("2_script")
 id = "ojo_del_zigurat"
-is_initially_locked = true
+is_initially_locked = false
+rarity = 1
 card_name = "El Ojo del Zigurat"
 card_type = 0
 targeting_mode = 2

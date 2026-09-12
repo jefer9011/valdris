@@ -6,7 +6,8 @@
 [resource]
 script = ExtResource("2_script")
 id = "eclipse_de_valdris"
-is_initially_locked = true
+is_initially_locked = false
+rarity = 1
 card_name = "Eclipse de Valdris"
 card_type = 2
 targeting_mode = 0

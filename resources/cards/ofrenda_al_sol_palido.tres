@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("2_script")
 id = "ofrenda_al_sol_palido"
-is_initially_locked = true
+is_initially_locked = false
 card_name = "Ofrenda al Sol Pálido"
 card_type = 3
 targeting_mode = 0

@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("2_script")
 id = "vision_de_los_dos_soles"
-is_initially_locked = true
+is_initially_locked = false
 card_name = "Visión de los Dos Soles"
 card_type = 1
 rarity = 2

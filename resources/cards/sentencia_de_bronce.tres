@@ -6,7 +6,8 @@
 [resource]
 script = ExtResource("2_script")
 id = "sentencia_de_bronce"
-is_initially_locked = true
+is_initially_locked = false
+rarity = 1
 card_name = "Sentencia de Bronce"
 card_type = 0
 targeting_mode = 1

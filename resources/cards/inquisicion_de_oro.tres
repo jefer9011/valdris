@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("2_script")
 id = "inquisicion_de_oro"
-is_initially_locked = true
+is_initially_locked = false
 card_name = "Inquisición de Oro"
 card_type = 0
 targeting_mode = 1

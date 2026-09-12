@@ -1236,18 +1236,23 @@ func _on_victory_logic() -> void:
 	RelicManager.call_on_combat_end(self, true)
 	RelicManager.clear_combat_context()
 
-	# Generar recompensas filtradas por el pool de desbloqueadas
-	var reward_cards = CardPoolManager.get_random_unlocked_cards(3)
-
+	# Determinar el nivel actual del mapa para escalar las recompensas por tramo
+	var current_map_level: int = 0
 	var is_final_boss = false
 	var is_elite = false
 	if RunState.current_map and RunState.last_visited_node_idx != -1:
 		var current_node = RunState.current_map.nodes[RunState.last_visited_node_idx]
+		current_map_level = current_node.column
 		if current_node.type == MapNodeData.NodeType.BOSS:
 			is_final_boss = true
 		elif current_node.type == MapNodeData.NodeType.ELITE:
 			is_elite = true
-	
+
+	# Generar recompensas filtradas por tramo del mapa:
+	# Niveles 0-4 → solo Comunes | 5-10 → +Poco Comunes | 11-14 → todo el pool
+	var reward_cards = CardPoolManager.get_reward_cards(3, current_map_level)
+
+
 	# Guardar estado para que el mapa sepa qué modal mostrar
 	RunState.last_combat_was_elite = is_elite
 	RunState.last_combat_was_boss = is_final_boss
