@@ -38,6 +38,7 @@ func setup(host):
 	dust.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	dust.mouse_filter=MOUSE_FILTER_IGNORE
 	dust.draw.connect(_sky)
+	preload("res://scripts/ui/ritual/firmamento.gd").mount(dust,104.,22.)
 	seal=RitualDesign.label("",19,RitualDesign.GOLD,true)
 	seal.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(seal)
@@ -46,6 +47,7 @@ func setup(host):
 		Journal.link(b)
 		b.custom_minimum_size=Vector2(330,56)
 		b.add_theme_font_size_override("font_size",26)
+		preload("res://scripts/ui/ritual/firmamento.gd").mount(b,24.)
 	host.main_container.get_node("EnterButton").text="Adentrarse"
 	host.main_container.get_node("ExitButton").text="Salir"
 	picker=HBoxContainer.new()
@@ -88,6 +90,7 @@ func setup(host):
 	for i in 3:
 		var slot:=selection.get_node("Slot%d/SelectButton"%i) as Button
 		polish(slot)
+		preload("res://scripts/ui/ritual/firmamento.gd").mount(slot,30.)
 		slot.custom_minimum_size=Vector2(610,76)
 		slot.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		var remove:=selection.get_node("Slot%d/DeleteButton"%i) as TextureButton
@@ -104,7 +107,8 @@ func polish(b:Button):
 		var box:=RitualDesign.reading_panel(RitualDesign.GOLD,15)
 		box.bg_color=Color("130f19bd") if state=="normal" else Color("473021d9")
 		if state=="focus":box.draw_center=false
-		box.border_color=Color("bf965b66") if state=="normal" else Color("ffe2a6")
+		box.set_border_width_all(1)
+		box.border_color=Color("bf965b19") if state=="normal" else Color("ffe2a660")
 		b.add_theme_stylebox_override(state,box)
 
 func choose(i:int):

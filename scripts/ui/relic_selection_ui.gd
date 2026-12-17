@@ -59,6 +59,7 @@ func _ready() -> void:
 		trim.free()
 		frame.add_theme_stylebox_override("panel",RitualDesign.reading_panel(RitualDesign.GOLD,15))
 		_background.color=Color("08051196")
+		preload("res://scripts/ui/ritual/firmamento.gd").mount(frame)
 	else:frame.add_child(trim)
 	
 	# Header

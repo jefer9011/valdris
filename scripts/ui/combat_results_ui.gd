@@ -39,6 +39,7 @@ func show_victory(rewards: Array[CardData], _sanity: int, _threshold: int, _stre
 	reward_status.text = "Puedes añadir una carta a tu mazo o continuar sin recompensa."
 	if Green.green():
 		results_panel.add_theme_stylebox_override("panel",RitualDesign.reading_panel(RitualDesign.GOLD,24))
+		preload("res://scripts/ui/ritual/firmamento.gd").mount(results_panel)
 		message_label.add_theme_font_override("font",ThemeDB.fallback_font)
 		message_label.add_theme_color_override("font_color",Color("e9dcca"))
 		color=Color("08051183")

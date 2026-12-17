@@ -83,6 +83,7 @@ func _build_ui() -> void:
 	panel.custom_minimum_size = Vector2(900, 480)
 	var ps := RitualDesign.reading_panel(RitualDesign.GOLD,18)
 	panel.add_theme_stylebox_override("panel", ps)
+	preload("res://scripts/ui/ritual/firmamento.gd").mount(panel)
 	center.add_child(panel)
 
 	var margin := MarginContainer.new()

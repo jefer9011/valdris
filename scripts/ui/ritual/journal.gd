@@ -8,20 +8,7 @@ static func frame(panel:PanelContainer,pad:=32):
 	panel.add_theme_stylebox_override("panel",edge)
 	if panel.has_meta("orla"):return
 	panel.set_meta("orla",true)
-	var wash:=GradientTexture2D.new()
-	wash.gradient=Gradient.new()
-	wash.gradient.colors=PackedColorArray([Color("43281cc0"),Color("120f12f0"),Color("2f1d19aa")])
-	wash.gradient.offsets=PackedFloat32Array([0,.57,1])
-	wash.fill_to=Vector2(1,.75)
-	panel.draw.connect(func():
-		var page:=Rect2(Vector2.ZERO,panel.size)
-		panel.draw_texture_rect(wash,page.grow(-2),false)
-		panel.draw_rect(page.grow(-11),Color("795838"),false,1.0,true)
-		for x in [11.,panel.size.x-11.]:
-			for y in [11.,panel.size.y-11.]:
-				var p:=Vector2(x,y)
-				panel.draw_colored_polygon(PackedVector2Array([p+Vector2.UP*6,p+Vector2.RIGHT*6,p+Vector2.DOWN*6,p+Vector2.LEFT*6]),Metal.GOLD)
-	)
+	preload("res://scripts/ui/ritual/firmamento.gd").mount(panel)
 static func link(b:Button):
 	Metal.button(b)
 	b.add_theme_font_size_override("font_size",20)

@@ -1,0 +1,30 @@
+shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D clouds : repeat_enable, filter_linear;
+uniform float emphasis = 0.0;
+uniform float phase = 0.0;
+uniform float scale_px = 1.0;
+void fragment(){
+	vec2 uv=UV;
+	float t=TIME*.020;
+	vec2 q=vec2(uv.x*scale_px,uv.y*.38)+phase;
+	float n=texture(clouds,q+vec2(t,.23*t)).r;
+	float m=texture(clouds,q*2.14+vec2(-t*.74,n*.44)).r;
+	float f=texture(clouds,q*5.2+vec2(m*.32,t)).r;
+	float ridge=1.-abs(2.*m-1.);
+	float density=.52*n+.30*m+.18*f;
+	float d=uv.y-.5;
+	float mist=1.-smoothstep(.0,.49,abs(d+.22*(n-.5)));
+	float billow=smoothstep(.24,.76,density)*mist;
+	vec3 gas=mix(vec3(.008,.007,.014),vec3(.068,.058,.091),smoothstep(.32,.68,density));
+	gas+=vec3(.033,.029,.042)*ridge*ridge*f;
+	float flash=1.-smoothstep(.0,.11,abs(fract(uv.x*.72-t*1.6+phase)-.5));
+	float mask=smoothstep(.25,.56,n+.14*flash+.14*emphasis);
+	float wire=1.-smoothstep(.0,fwidth(d)*1.08,abs(d-.028*(m-.5)));
+	float strand=1.-smoothstep(.0,fwidth(d)*.87,abs(d-.19*(m-.45)));
+	float gold=mask*max(wire,.34*strand*smoothstep(.38,.66,f));
+	float taper=smoothstep(.0,.08,min(uv.x,1.-uv.x));
+	float a=clamp(billow*1.26+.25*mist,0.,.83)*smoothstep(.18,.56,n+.07*emphasis);
+	vec3 ink=mix(gas,vec3(1.,.79,.43)+vec3(.32,.30,.29)*flash,smoothstep(.05,.76,gold));
+	COLOR=vec4(ink,max(a,gold)*taper*(.84+.16*emphasis)*COLOR.a);
+}
