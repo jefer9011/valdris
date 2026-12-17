@@ -13,6 +13,7 @@ enum Style { LORE, MECHANIC, STATE, BLOCK }
 
 func _ready() -> void:
 	theme = RitualDesign.get_theme()
+	preload("res://scripts/ui/ritual/firmamento.gd").mount(self,28.)
 	mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 	mouse_filter = MouseFilter.MOUSE_FILTER_IGNORE
 	hide()

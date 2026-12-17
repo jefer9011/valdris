@@ -1,0 +1,281 @@
+extends CanvasLayer
+## Botones por posición lógica SDL. Las escenas conservan sus propias reglas.
+const ACCEPT=JOY_BUTTON_A
+const BACK=JOY_BUTTON_B
+const INSPECT=JOY_BUTTON_X
+const PREPARE=JOY_BUTTON_Y
+var scene
+var mode:String
+var hint:=Label.new()
+var pad:=-1
+var held:=[0,0]
+var trigger_down:=false
+var card:CardVisual
+var index:=0
+var aim:Array=[]
+var target:=0
+var info:Control
+var reading
+var names:=["A","B","X","Y","LB","RB","RT"]
+
+static func attach(owner_node:Node,screen:String):
+	var layer=load("res://scripts/ui/mando.gd").new()
+	layer.name="Mando"
+	layer.scene=owner_node
+	layer.mode=screen
+	owner_node.add_child(layer)
+
+func _ready():
+	layer=115
+	for pair in [["ui_accept",ACCEPT],["ui_cancel",BACK]]:
+		var ev:=InputEventJoypadButton.new()
+		ev.device=-1
+		ev.button_index=pair[1]
+		if not InputMap.action_has_event(pair[0],ev):InputMap.action_add_event(pair[0],ev)
+	Input.joy_connection_changed.connect(_connection)
+	hint.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size",19)
+	hint.add_theme_color_override("font_color",Color("ffe5b2"))
+	hint.add_theme_stylebox_override("normal",RitualDesign.reading_panel(RitualDesign.GOLD,7))
+	add_child(hint)
+	hint.hide()
+
+func _connection(device:int,connected:bool):
+	if not connected and pad==device:_reset()
+
+func _notification(what):
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and pad>=0:_reset()
+
+func _reset():
+	pad=-1
+	held=[0,0]
+	trigger_down=false
+	hint.hide()
+	if mode=="combat" and is_instance_valid(scene):
+		_clear()
+
+func _clear():
+	if not aim.is_empty():
+		scene.targeting_line.stop_targeting()
+		scene._preview_card=null
+		if is_instance_valid(card):
+			card.set_targeting_active(false)
+			card.set_combat_preview(scene.get_card_damage_context(card.card_data))
+		aim.clear()
+	if is_instance_valid(card) and not card.is_leaving:card._on_mouse_exited()
+	card=null
+	if is_instance_valid(info):
+		if info is StatusIconUI:info._on_mouse_exited()
+		elif info.has_focus():info.release_focus()
+	info=null
+	scene._clear_tooltips()
+
+func _cards()->Array:
+	return scene.combat_ui.hand_container.get_children().filter(func(x):return x is CardVisual and x.visible and not x.is_leaving and not x.is_locked and x.card_data)
+
+func _pick(delta:=0):
+	var list:=_cards()
+	_clear()
+	if list.is_empty():return
+	index=posmod(clampi(index,0,list.size()-1)+delta,list.size())
+	card=list[index]
+	card._on_mouse_entered()
+
+func _browse(delta:int):
+	var items:Array=[]
+	if reading:
+		items.append_array(reading.chips)
+	for node in scene.find_children("*","Control",true,false):
+		if node is StatusIconUI:items.append(node)
+	if reading:items.append_array(reading.subjects.keys())
+	items=items.filter(func(n):return is_instance_valid(n) and n.is_visible_in_tree())
+	if items.is_empty():return
+	var i:=items.find(info) if is_instance_valid(info) else -1
+	_clear()
+	info=items[posmod(i+delta if i>=0 else (0 if delta>0 else -1),items.size())]
+	if info is StatusIconUI:info._on_mouse_entered()
+	else:info.grab_focus()
+
+func _point(delta:int):
+	target=posmod(target+delta,aim.size())
+	var line=scene.targeting_line
+	line.target_pos=line.anchors[aim[target]]
+	line._check_for_targets(line.target_pos)
+	line.update_curve()
+
+func _confirm():
+	if not is_instance_valid(card):
+		_pick()
+		return
+	if aim.is_empty():
+		if not card.is_playable or card.is_madness_blocked:
+			card.shake()
+			return
+		var data=card.card_data
+		if data.is_aoe or data.targeting_mode==CardData.TargetingMode.ALL_ENEMIES:
+			var area:=card
+			_clear()
+			scene.play_card(area)
+			return
+		scene._clear_tooltips()
+		scene._on_card_targeting_started(card)
+		var line=scene.targeting_line
+		if not line.is_active:return
+		aim=line.anchors.keys().filter(scene._get_target_validator(data))
+		if aim.is_empty():
+			line.stop_targeting()
+			scene._preview_card=null
+			card.set_targeting_active(false)
+			_pick()
+			return
+		aim.sort_custom(func(a,b):return line.anchors[a].x<line.anchors[b].x)
+		target=0
+		_point(0)
+		return
+	var choice=aim[target]
+	var played:=card
+	if scene.targeting_line.current_target!=choice or not scene._get_target_validator(played.card_data).call(choice):
+		_pick()
+		return
+	_clear()
+	scene.play_card(played,choice)
+
+func _free()->bool:
+	return scene._help_available() and not is_instance_valid(scene.epilogue) and not scene.combat_ui.log_panel.visible
+
+func _turn()->bool:
+	return scene.is_player_turn and not scene._action_in_progress and not scene._eye_action_pending
+
+func _process(_dt):
+	if pad<0:return
+	var view:=get_viewport().get_visible_rect().size
+	var text:=""
+	var y:=view.y-45
+	if mode=="map" and _map_free():
+		text="%s / %s  Rutas     %s  Entrar     %s  Menú"%[names[4],names[5],names[0],names[1]]
+	elif mode=="title":
+		text="%s  Elegir     %s / %s  Portada"%[names[0],names[4],names[5]] if scene.main_container.visible else "%s  Elegir     %s  Volver"%[names[0],names[1]]
+	elif mode=="combat" and scene.is_node_ready() and is_instance_valid(scene.targeting_line):
+		y=68
+		if (not scene._help_available() and aim.is_empty()) or not _turn():
+			if not aim.is_empty() or is_instance_valid(info) or is_instance_valid(card):_clear()
+		if scene.combat_ui.detail_overlay.visible:
+			scene.combat_ui.detail_overlay.get_node("CloseLabel").text="← →   Revisar cartas      %s  Cerrar"%names[1]
+		elif scene.results_ui.visible:
+			text="%s  Elegir     %s  Inspeccionar"%[names[0],names[2]]
+		elif _free() or not aim.is_empty():
+			if not aim.is_empty():
+				text="← →   Objetivo     %s  Confirmar     %s  Cancelar"%[names[0],names[1]]
+			elif _turn():
+				if not is_instance_valid(card) and not is_instance_valid(info) and scene.combat_ui.hand_container.get_child_count()>0:_pick()
+				if is_instance_valid(info):
+					y=119
+					text="%s / %s   Consultar     %s  Mano"%[names[4],names[5],names[1]]
+				else:
+					text="%s  Jugar     %s  Inspeccionar     %s / %s  Ayuda     %s  Fin de turno"%[names[0],names[2],names[4],names[5],names[6]]
+					if RunState.letania:text+="     "+names[3]+"  Convicción"
+	hint.visible=not text.is_empty()
+	if hint.visible:
+		if hint.text!=text:
+			hint.text=text
+			hint.reset_size()
+		var x:=roundf((view.x-hint.size.x)*.5)
+		if mode=="combat" and is_instance_valid(info):
+			x=26. if info.get_global_rect().get_center().x>view.x*.5 else view.x-hint.size.x-26.
+		hint.position=Vector2(x,y)
+
+func _input(e:InputEvent):
+	if e is InputEventMouseButton or e is InputEventMouseMotion or e is InputEventKey:
+		if pad>=0:_reset()
+		return
+	if not scene.is_node_ready():return
+	var key:=-1
+	if e is InputEventJoypadMotion:
+		if e.axis==JOY_AXIS_TRIGGER_RIGHT:
+			if e.axis_value<.35:trigger_down=false
+			if e.axis_value<.8 or trigger_down:return
+			trigger_down=true
+			key=100
+		elif e.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
+			if absf(e.axis_value)<.32:held[e.axis]=0
+			if absf(e.axis_value)<.58 or held[e.axis]!=0:
+				if mode=="combat" and pad>=0 and is_instance_valid(scene.targeting_line) and (_free() or not aim.is_empty()):get_viewport().set_input_as_handled()
+				return
+			held[e.axis]=1
+			key=(JOY_BUTTON_DPAD_LEFT if e.axis_value<0 else JOY_BUTTON_DPAD_RIGHT) if e.axis==0 else (JOY_BUTTON_DPAD_UP if e.axis_value<0 else JOY_BUTTON_DPAD_DOWN)
+		else:return
+	elif e is InputEventJoypadButton and e.pressed:key=e.button_index
+	else:return
+	if pad!=e.device:
+		pad=e.device
+		var device:=Input.get_joy_name(pad).to_lower()
+		if "dualsense" in device or "ps5" in device or "playstation" in device:names=["×","○","□","△","L1","R1","R2"]
+		elif "nintendo" in device or "switch" in device or "nyxi" in device:names=["B","A","Y","X","L","R","ZR"]
+		else:names=["×/A","○/B","□/X","△/Y","L1","R1","R2"]
+	var focus:=get_viewport().gui_get_focus_owner()
+	if mode=="map":
+		if not _map_free():return
+		if key in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
+			var routes:Array=scene._node_visuals.filter(func(n):return n.is_visible_in_tree() and n.node_data.is_available and not n.node_data.is_visited)
+			if routes.is_empty():return
+			var i:=routes.find_custom(func(n):return n.node_data==scene._focused_node)
+			var route=routes[posmod(i+(1 if key==JOY_BUTTON_RIGHT_SHOULDER else -1),routes.size())]
+			route.button.grab_focus()
+			scene._inspect_node(route.node_data)
+			scene._scroll_to_node(route.node_data,true)
+		elif key==JOY_BUTTON_START:scene.shell.open_menu()
+		else:return
+	elif mode=="title":
+		if scene.main_container.visible and key in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
+			var cover=scene.get_node("Portada")
+			cover.choose(posmod(cover.variant+(1 if key==JOY_BUTTON_RIGHT_SHOULDER else -1),3))
+		elif scene.slot_container.visible and key==BACK:scene._on_back_pressed()
+		elif not focus or not focus.is_visible_in_tree():
+			(scene.main_container.get_node("EnterButton") if scene.main_container.visible else scene.slot_container.get_node("Slot0/SelectButton")).grab_focus()
+			if key==ACCEPT:return
+		else:return
+	elif mode=="combat":
+		if not is_instance_valid(scene.targeting_line):return
+		if scene.targeting_line.is_active and aim.is_empty():return
+		if scene.combat_ui.detail_overlay.visible:
+			if key in [INSPECT,BACK]:scene._hide_card_detail()
+			else:return
+		elif scene.combat_ui.log_panel.visible and key==BACK:scene._on_toggle_log_pressed()
+		elif not _free() and aim.is_empty():
+			if key==INSPECT and focus is CardVisual and (scene.deck_viewer.visible or (scene.results_ui.visible and not scene.results_ui.deciding)):
+				scene._show_card_detail(focus)
+			else:return
+		else:
+			reading=scene.combat_ui.ritual_layout.reading
+			if reading:reading.cursor=Vector2(-1,-1)
+			if key==JOY_BUTTON_START or (key==BACK and aim.is_empty() and not is_instance_valid(info)):
+				_clear()
+				scene._show_pause_menu()
+			elif not _turn():return
+			elif key==BACK:_pick()
+			elif key==ACCEPT and not is_instance_valid(info):_confirm()
+			elif key in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
+				var delta:=1 if key in [JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_DOWN] else -1
+				if not aim.is_empty():_point(delta)
+				elif is_instance_valid(info):_browse(delta)
+				else:_pick(delta if is_instance_valid(card) else 0)
+			elif aim.is_empty():
+				if key in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:_browse(1 if key==JOY_BUTTON_RIGHT_SHOULDER else -1)
+				elif key==INSPECT and is_instance_valid(card):scene._show_card_detail(card)
+				elif key==PREPARE and RunState.letania:scene.toggle_letania()
+				elif key==JOY_BUTTON_BACK:
+					_clear()
+					scene._on_deck_viewer_button_pressed()
+				elif key==100:
+					_clear()
+					scene._on_end_turn_pressed()
+	else:return
+	get_viewport().set_input_as_handled()
+
+func _map_free()->bool:
+	if not scene.is_node_ready() or scene._transitioning or not is_instance_valid(scene.shell):return false
+	if scene.shell.modal.visible or scene.deck_viewer.visible:return false
+	for overlay in [scene.codex_ui,scene._event_ui,scene._rest_ui,scene._relic_selection_ui]:
+		if is_instance_valid(overlay) and overlay.visible:return false
+	return true

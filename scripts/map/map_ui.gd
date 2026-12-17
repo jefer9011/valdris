@@ -40,6 +40,7 @@ const RELIC_SELECTION_UI_SCRIPT = preload("res://scripts/ui/relic_selection_ui.g
 
 var loading
 func _ready() -> void:
+	preload("res://scripts/ui/mando.gd").attach(self,"map")
 	if RunState.letania and DisplayServer.get_name()!="headless":
 		loading=preload("res://scripts/map/encounter_cache.gd").new()
 		RunState.add_child(loading)
@@ -270,6 +271,10 @@ func _scroll_to_node(node: MapNodeData,animated: bool) -> void:
 		_scroll_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_scroll_tween.tween_property(scroll_container,"scroll_vertical",int(target),.4)
 	else: scroll_container.scroll_vertical = int(target)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton:
+		_unhandled_key_input(event)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel") or _transitioning: return

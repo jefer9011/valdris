@@ -38,6 +38,7 @@ func setup(combat):
 	help_layer.layer=35
 	add_child(help_layer)
 	help_layer.add_child(tip)
+	preload("res://scripts/ui/ritual/firmamento.gd").mount(tip,28.)
 	var column:=VBoxContainer.new()
 	column.mouse_filter=MOUSE_FILTER_IGNORE
 	tip.add_child(column)
@@ -185,7 +186,7 @@ func _process(dt:float):
 			content=entry.detail
 	for node in subjects:
 		if not node.is_visible_in_tree():continue
-		if node.get_global_rect().has_point(get_global_transform()*cursor) or (node.has_focus() and not node is Button):
+		if node.get_global_rect().has_point(get_global_transform()*cursor) or (node.has_focus() and (not node is Button or cursor==Vector2(-1,-1))):
 			active=node
 			title=tool_name[node]
 			content=subjects[node].call()
@@ -208,7 +209,7 @@ func _process(dt:float):
 	var bounds:=active.get_global_rect()
 	var x:=bounds.position.x-tip.size.x-17.0 if bounds.get_center().x>size.x*.5 else bounds.end.x+17
 	var y:=clampf(bounds.get_center().y-tip.size.y*.5,76,maxf(76,size.y-tip.size.y-18))
-	if active in chips and is_pack:
+	if active in chips and is_pack and bounds.position.y-tip.size.y>=80:
 		y=maxf(70,bounds.position.y-tip.size.y-10)
 		x=bounds.get_center().x-tip.size.x*.5
 	tip.position=Vector2(clampf(x,10,size.x-tip.size.x-10),y).round()

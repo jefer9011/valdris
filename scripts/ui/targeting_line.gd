@@ -144,14 +144,14 @@ func _draw():
 			r=43. if actor==neck else (83. if actor==eye else 58.)
 			if actor==neck: ink=Color("e2bdff")
 			gap=r+15.
-			draw_arc(center,r+6.,0,TAU,72,Color(ink,.65),1.2,true)
+			_constellation(center,r,ink,t)
 		var col:=ink if focus else Color("f0d39b")
 		for i in 4:
 			var a:=i*PI/2+.12*sin(t*2)
 			var v:=Vector2.from_angle(a)
 			var side:=v.orthogonal()*4
 			var p:=center+v*(r+2.)
-			draw_arc(center,r,a-.37,a+.37,16,Color("130d11aa"),5,true)
+			draw_arc(center,r,a-.37,a+.37,16,Color("0c0810ee"),8,true)
 			draw_arc(center,r,a-.37,a+.37,16,col,3 if focus else 2,true)
 			draw_colored_polygon(PackedVector2Array([p-v*9,p-side,p+v*13,p+side]),col)
 	var d:=dest-start_pos
@@ -163,10 +163,15 @@ func _draw():
 	var tip:=dest-axis*gap
 	var points:=PackedVector2Array()
 	for i in 49: points.append(start_pos.bezier_interpolate(a,b,tip,i/48.))
-	for layer in [[11.,Color("130d11d9")],[6.,ink],[3.,Color("644321")],[1.2,Color("fffbe6")]]:
+	for layer in [[23.,Color("06051036")],[15.,Color("0a0712b9")],[10.,Color("100a0efa")],[6.,ink],[3.,ink.darkened(.52)],[1.25,Color("fffbe6")]]:
 		draw_polyline(points,layer[1],layer[0],true)
-	for i in 11:
-		draw_circle(start_pos.bezier_interpolate(a,b,tip,fmod(i/11.+t*.45,1.)),3.3,Color("fff6cd"))
+	for i in 23:
+		var u:=fposmod(i*.618+t*(.22+.03*(i%3)),1.)
+		var base:=start_pos.bezier_interpolate(a,b,tip,u)
+		var normal:=start_pos.bezier_derivative(a,b,tip,u).normalized().orthogonal()
+		var flare:=sin(u*PI)
+		var p:=base+normal*flare*(9.+7.*sin(t*2.+i))*(1. if i%2 else -1.)
+		_star(p,ink,flare*(2.6 if i%4==0 else 1.45))
 	var wing:=axis.orthogonal()*16
 	var arrow:=PackedVector2Array([tip,tip-axis*40-wing,tip-axis*28,tip-axis*40+wing])
 	draw_colored_polygon(arrow,ink)
@@ -183,3 +188,25 @@ func _update_color() -> void:
 	var color := INVALID_COLOR if is_over_invalid_target() else VALID_COLOR
 	line.default_color = color
 	head.color = Color(color.r, color.g, color.b, 1.0)
+
+func _star(p:Vector2,col:Color,r:float):
+	if r<.3:return
+	draw_circle(p,r*3.4,Color(col,.13),true,-1,true)
+	draw_circle(p,r,col.lightened(.33),true,-1,true)
+	if r>2.:
+		for v in [Vector2.RIGHT,Vector2.DOWN]:
+			draw_line(p-v*r*2.5,p+v*r*2.5,col,1.1,true)
+
+func _constellation(center:Vector2,r:float,ink:Color,t:float):
+	draw_arc(center,r+7.,0,TAU,96,Color("0e0810c9"),10.,true)
+	draw_arc(center,r+7.,0,TAU,96,Color(ink,.83),1.65,true)
+	for i in 3:
+		var theta:=TAU*i/3.+t*.51
+		draw_arc(center,r+11.,theta-.86,theta,24,ink,2.,true)
+		var previous:=Vector2.ZERO
+		for k in 5:
+			var angle:=theta-k*.263
+			var p:=center+Vector2.from_angle(angle)*(r+12.+sin(t*1.6+k*2.)*5.)
+			if k:draw_line(previous,p,Color(ink,.6),1.,true)
+			_star(p,ink,3. if k==0 else 1.45)
+			previous=p

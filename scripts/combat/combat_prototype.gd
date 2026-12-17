@@ -164,6 +164,7 @@ var sanity_material: ShaderMaterial
 var murmur_timer: Timer
 
 func _ready() -> void:
+	preload("res://scripts/ui/mando.gd").attach(self,"combat")
 	_cache_codex_ui()
 
 	# 1. Resolver el enemigo de inmediato para tener sus datos

@@ -16,6 +16,7 @@ var trial := CheckBox.new()
 var debt_trial := CheckBox.new()
 
 func _ready() -> void:
+	preload("res://scripts/ui/mando.gd").attach(self,"title")
 	profile.text = "Nuevas expediciones · Letanía (V162)"
 	profile.button_pressed = true
 	profile.tooltip_text = "Convicción manual con F · 82 de cordura · 13 cartas. Las expediciones guardadas conservan sus reglas."
@@ -101,6 +102,7 @@ func _on_enter_pressed() -> void:
 		slot_container.visible = true
 		slot_container.modulate.a = 0
 		_update_slot_labels()
+		if $Mando.pad>=0:slot_container.get_node("Slot0/SelectButton").grab_focus()
 	)
 	tween.tween_property(slot_container, "modulate:a", 1.0, 0.3)
 
@@ -179,6 +181,7 @@ func _on_back_pressed() -> void:
 		slot_container.visible = false
 		main_container.visible = true
 		main_container.modulate.a = 0
+		if $Mando.pad>=0:main_container.get_node("EnterButton").grab_focus()
 	)
 	tween.tween_property(main_container, "modulate:a", 1.0, 0.3)
 
