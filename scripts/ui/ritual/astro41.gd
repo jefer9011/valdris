@@ -39,6 +39,8 @@ func _draw():
 	var p:=size*.5
 	var wave:=sin(clock*1.8)
 	match role:
+		"sanity":
+			if is_instance_valid(combat):_mind(combat.sanity_manager)
 		"painting":
 			for i in 12:
 				var a:=i*TAU/12.+clock*.06
@@ -82,3 +84,31 @@ func _draw():
 			for j in 4:
 				var pt:=Vector2(0 if j%2 else size.x,size.y*(.25+.5*(j/2)+.12*sin(clock*.72+j)))
 				star(self,pt,7.+2.*sin(clock+j),GOLD)
+
+func _mind(manager:SanityManager):
+	if not is_instance_valid(manager):return
+	var tint:Color=[GOLD,Color("9fdded"),Color("ff917a"),Color("d9acff")][manager.get_threshold()]
+	var state:=manager.get_threshold_name().get_slice(" (",0)
+	var value:=manager.current_sanity
+	var limit:=maxi(1,manager.max_sanity)
+	var font:=get_theme_default_font()
+	var title:=RitualDesign.heading_font()
+	draw_string(title,Vector2(2,27),"Cordura",0,-1,23,Color("f9e7c5"))
+	draw_string(font,Vector2(86,27),str(value)+"/"+str(limit),HORIZONTAL_ALIGNMENT_CENTER,84,22,Color.WHITE)
+	draw_string(font,Vector2(170,26),state,HORIZONTAL_ALIGNMENT_RIGHT,119,19,tint)
+	var left:=6.
+	var width:=size.x-12.
+	var start:=Vector2(left,42)
+	var end:=start+Vector2(width,0)
+	var cursor:=start.lerp(end,float(value)/limit)
+	draw_line(start,end,Color("584755"),10,true)
+	draw_line(start,end,Color("191523"),8,true)
+	if value>0:
+		draw_line(start,cursor,tint,6,true)
+		draw_line(start,cursor,Color(tint,.14),12,true)
+	for threshold in [SanityManager.THRESHOLD_RABIA,SanityManager.THRESHOLD_MURMULLOS,SanityManager.THRESHOLD_DORADO]:
+		var pos:=start.lerp(end,float(threshold)/limit)
+		draw_line(pos-Vector2(0,5),pos+Vector2(0,5),Color("100c17"),4,true)
+		draw_line(pos-Vector2(0,7),pos+Vector2(0,7),GOLD,1.4,true)
+	draw_circle(cursor,6.,Color("180e20"))
+	star(self,cursor,7.+.65*sin(clock*2.),Color("fff0cf"))
