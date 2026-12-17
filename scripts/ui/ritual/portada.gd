@@ -39,6 +39,7 @@ func setup(host):
 	dust.mouse_filter=MOUSE_FILTER_IGNORE
 	dust.draw.connect(_sky)
 	preload("res://scripts/ui/ritual/firmamento.gd").mount(dust,104.,22.)
+	_make_wisps()
 	seal=RitualDesign.label("",19,RitualDesign.GOLD,true)
 	seal.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(seal)
@@ -131,6 +132,7 @@ func _layout():
 	if not is_instance_valid(picker):return
 	var archive:=selection.visible
 	picker.visible=not archive
+	_place_sky(archive)
 	title.text="Expediciones" if archive else "V A L D R I S"
 	title.add_theme_font_size_override("font_size",54 if archive else 96)
 	title.add_theme_color_override("font_color",GOLD[variant].lightened(.24))
@@ -170,6 +172,7 @@ func _sky():
 			dust.draw_line(edge,edge+Vector2(72*side,0),Color(tint,.4),1,true)
 		var pulse:=5.+sin(clock*1.4)
 		dust.draw_colored_polygon([center+Vector2.UP*24,center+Vector2.RIGHT*pulse,center+Vector2.DOWN*24,center+Vector2.LEFT*pulse],ink)
+	if not selection.visible:_constellations()
 	for i in 154:
 		var t:float=clock*(.018+.004*(i%8))
 		var y:=fposmod(i*.618-t,1.)
@@ -179,3 +182,74 @@ func _sky():
 		var alpha:=sin(y*PI)*(.48+.32*sin(i+clock*1.5))
 		dust.draw_circle(point,r*3.5,Color(tint,alpha*.11),true,-1,true)
 		dust.draw_circle(point,r,Color(tint,alpha),true,-1,true)
+
+# Coordenadas de las estrellas en la pintura de referencia (1920 × 1080).
+# Espigas al viento, pliegues del dosel y arcos del astrolabio.
+const FIGURES=[
+	[[[8,198],[92,126],[155,142],[217,82],[320,65],[383,25],[497,40]],
+	 [[1515,1035],[1624,978],[1699,1003],[1810,940],[1868,858],[1912,873]]],
+	[[[1502,19],[1614,74],[1710,46],[1828,124],[1805,217],[1875,277],[1899,412]],
+	 [[18,741],[78,838],[51,918],[160,980],[267,958],[327,1061]]],
+	[[[16,284],[45,182],[132,116],[251,78],[360,109],[427,63],[560,44]],
+	 [[1344,1066],[1488,996],[1570,1009],[1692,944],[1786,865],[1839,754],[1903,726]]]
+]
+var wisps:Array[ColorRect]=[]
+
+func _make_wisps():
+	for i in 2:
+		var w:=ColorRect.new()
+		w.mouse_filter=MOUSE_FILTER_IGNORE
+		var mat:=ShaderMaterial.new()
+		mat.shader=preload("res://scripts/ui/ritual/bruma.gdshader")
+		mat.set_shader_parameter("clouds",preload("res://scripts/ui/ritual/firmamento.gd").cloud)
+		mat.set_shader_parameter("seed_offset",.47*i)
+		w.material=mat
+		dust.add_child(w)
+		wisps.append(w)
+
+func _place_sky(archive:bool):
+	dust.get_node("Firmamento").visible=archive
+	for i in wisps.size():
+		var w:=wisps[i]
+		w.visible=not archive
+		var path:Array=FIGURES[variant][i]
+		var start:=_star_at(path.front())
+		var end:=_star_at(path.back())
+		w.size=Vector2(start.distance_to(end)*1.72,410 if variant==2 else 346)
+		w.pivot_offset=w.size*.5
+		var centroid:=Vector2.ZERO
+		for pair in path:centroid+=_star_at(pair)
+		w.position=centroid/path.size()-w.pivot_offset
+		w.rotation=start.angle_to_point(end)
+
+func _star_at(pair:Array)->Vector2:
+	return Vector2(pair[0],pair[1])*size/Vector2(1920,1080)
+
+func _constellations():
+	var gold:=Color("ffda91")
+	for side in 2:
+		var path:Array=FIGURES[variant][side]
+		var previous:=Vector2.ZERO
+		for k in path.size():
+			var t:=clock*.54+k*1.71+side*3.5
+			var p:=_star_at(path[k])+Vector2(sin(t),cos(.78*t))*5.
+			if k:
+				var alpha:=.51+.16*sin(t)
+				_draw_link(previous,p,Color(gold,alpha),side,k)
+			var r:=(3.1 if k%3==1 else 1.85)+.48*cos(t*2.)
+			dust.draw_circle(p,r*4.,Color(gold,.085),true,-1,true)
+			dust.draw_circle(p,r,gold,true,-1,true)
+			if k%3==1:
+				for axis in [Vector2.RIGHT,Vector2.DOWN]:
+					dust.draw_line(p-axis*r*3.,p+axis*r*3.,Color(gold,.83),1.3,true)
+			previous=p
+
+func _draw_link(a:Vector2,b:Vector2,tint:Color,side:int,index:int):
+	var bend:Vector2=Vector2.from_angle(a.angle_to_point(b)+PI*.5)*[6.,-3.,10.][variant]*cos(index*.94+side)
+	var last:=a
+	for n in range(1,13):
+		var u:=n/12.
+		var point:=a.lerp(b,u)+bend*(4.*u*(1.-u))
+		var beam:=maxf(0.,1.-abs(fposmod(clock*.52+side*2.-index-u+4.,8.)-4.)*2.)
+		dust.draw_line(last,point,Color(tint,tint.a+.34*beam),1.4,true)
+		last=point
