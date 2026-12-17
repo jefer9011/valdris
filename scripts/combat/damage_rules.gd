@@ -23,13 +23,17 @@ static func hit(damage: int, block: int, health: int, ignore_block: bool = false
 	return {"damage": damage, "blocked": blocked, "lost": lost,
 		"block": max(0, block - blocked), "health": max(0, health - lost)}
 
+static func aplicar_nucleo(dano:int,porcentaje:int)->int:
+	return roundi(dano*porcentaje/100.)
+
 static func card_damage(data: CardData, context: Dictionary, vulnerable: bool = false) -> int:
 	if data.damage <= 0: return 0
 	var base := data.damage + int(context.get("relic_bonus", 0))
 	if context.get("sanity", 100) < 50: base += data.bonus_damage_low_sanity
 	if vulnerable: base += data.bonus_damage_vulnerable
 	if context.get("first", false): base += data.bonus_damage_first_card
-	return attack(base, context.get("strength", 0), context.get("weak", false), context.get("multiplier", 1.0), vulnerable)
+	var bruto=attack(base, context.get("strength", 0), context.get("weak", false), context.get("multiplier", 1.0), vulnerable)
+	return aplicar_nucleo(bruto,context.get("nucleo57",100))
 
 static func card_block(data: CardData, context: Dictionary) -> int:
 	var amount := data.block

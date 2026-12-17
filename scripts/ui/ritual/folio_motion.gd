@@ -15,17 +15,56 @@ var duration:=.54
 var finished:=false
 var fade:=1.
 
+# La misma estrella se repite hasta 84 veces por carta. Guardar el disco
+# antialias y sus ocho puntas en una malla unitaria evita triangular en vuelo.
+static var molde:ArrayMesh
+static func estrella_base():
+	if molde:return
+	var vertices:=PackedVector2Array([Vector2.ZERO])
+	var colores:=PackedColorArray([Color(1,1,1,.075)])
+	var indices:=PackedInt32Array()
+	for i in 32:
+		var eje=Vector2.from_angle(i*TAU/32.)
+		vertices.append(eje*1.91)
+		vertices.append(eje*2.29)
+		colores.append(Color(1,1,1,.075))
+		colores.append(Color(1,1,1,0.))
+		var j=1+2*i
+		var k=1+2*((i+1)%32)
+		indices.append_array([0,j,k,j,j+1,k,k,j+1,k+1])
+	var base=vertices.size()
+	vertices.append(Vector2.ZERO)
+	colores.append(Color.WHITE)
+	for i in 8:
+		vertices.append(Vector2.from_angle(i*PI/4.)*(.29 if i%2 else 1.)*Vector2(.84,1.28))
+		colores.append(Color.WHITE)
+		indices.append_array([base,base+1+i,base+1+(i+1)%8])
+	var datos=[]
+	datos.resize(Mesh.ARRAY_MAX)
+	datos[Mesh.ARRAY_VERTEX]=vertices
+	datos[Mesh.ARRAY_COLOR]=colores
+	datos[Mesh.ARRAY_INDEX]=indices
+	molde=ArrayMesh.new()
+	molde.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,datos)
+
+func estrella(p:Vector2,r:float,col:Color):
+	draw_mesh(molde,null,Transform2D(Vector2(r,0),Vector2(0,r),p),col)
+
 func _ready():
+	estrella_base()
 	mouse_filter=MOUSE_FILTER_IGNORE
 	set_process(live)
 
 func _draw():
+	if miniatura:
+		draw_texture_rect(miniatura,Rect2(Vector2.ZERO,size),false)
+		return
 	if finished or is_instance_valid(source_node):
 		var shade:=Color("99dafe") if cool else Color("ffd386")
 		for j in samples.size():
 			var f:=float(j+1)/samples.size()
 			var q:=samples[j]+Vector2.from_angle(j*2.4)*13*(1.-f)
-			Astro.star(self,q,1.+3.*f,Color(shade,f*fade*.78))
+			estrella(q,1.+3.*f,Color(shade,f*fade*.78))
 		return
 	if age>=0:
 		for i in 84:
@@ -33,7 +72,7 @@ func _draw():
 			var offset:=Vector2.from_angle(i*2.4)*(1.-t)*(28+i%75)
 			offset.y-=sin(t*PI)*133
 			var at:=offset+trail*t
-			Astro.star(self,at,5. if i%9==0 else 1.5+i%3,Color(.84,.66,1.,sin(t*PI)*.94))
+			estrella(at,5. if i%9==0 else 1.5+i%3,Color(.84,.66,1.,sin(t*PI)*.94))
 		return
 	var foil:=Color("d5b3fa") if violet else (Color("a1d7e3") if cool else Color("efcc88"))
 	var center:=size*.5
@@ -51,9 +90,12 @@ func _draw():
 			var a:=Vector2.from_angle(k*TAU/56.)*Vector2(42,88)*u
 			pts.append(center+a.rotated(.57*j))
 		draw_polyline(pts,Color(foil,.65),maxf(.75,u),true)
+	var rayos:=PackedVector2Array()
 	for j in 28:
 		var d:=Vector2.from_angle(TAU*j/28.+timer*.13)
-		draw_line(center+d*40*u,center+d*(51 if j%7==0 else 45)*u,Color(foil,.77),maxf(.85,u),true)
+		rayos.append(center+d*40*u)
+		rayos.append(center+d*(51 if j%7==0 else 45)*u)
+	draw_multiline(rayos,Color(foil,.77),maxf(.85,u),true)
 	draw_arc(center,39*u,0,TAU,60,foil,maxf(1.,u),true)
 	for side in [-1,1]:
 		var peak:=center+Vector2(0,side*99*u)
@@ -96,6 +138,25 @@ func _process(delta):
 func get_global_transform_inverse_point(p:Vector2)->Vector2:
 	return get_global_transform().affine_inverse()*p
 
+# Las cinco miniaturas del barajado tienen un dibujo idéntico y estático.
+# Se renderiza una sola vez a 4x, en GPU. Cada carta conserva su propio vuelo.
+const MINI=Vector2(66,86)
+static func reverso_mezcla(padre:Node)->Texture2D:
+	var lienzo=SubViewport.new()
+	lienzo.name="ReversoMezcla"
+	lienzo.size=Vector2i(MINI*4.)
+	lienzo.transparent_bg=true
+	lienzo.disable_3d=true
+	lienzo.gui_disable_input=true
+	lienzo.render_target_update_mode=SubViewport.UPDATE_ONCE
+	padre.add_child(lienzo)
+	var dorso=load("res://scripts/ui/ritual/folio_motion.gd").new()
+	dorso.size=MINI
+	dorso.scale=Vector2.ONE*4.
+	lienzo.add_child(dorso)
+	return lienzo.get_texture()
+
+var miniatura:Texture2D
 static func trace(card:CardVisual,blue:bool,seconds:float):
 	var trail_node=load("res://scripts/ui/ritual/folio_motion.gd").new()
 	trail_node.source_node=card

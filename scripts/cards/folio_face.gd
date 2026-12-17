@@ -26,8 +26,16 @@ func _ready():
 	mouse_filter=MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+# Una composición por zona visible de la carta. Solo se recompone al cambiar
+# el texto, el espacio disponible o el tamaño de letra.
+var letras:Dictionary={}
 func _letter(text:String,area:Rect2,point:int,ink:Color):
 	var font:=serif
+	var anterior=letras.get(area)
+	if anterior and anterior[0]==text and anterior[1]==point:
+		anterior[2].draw(get_canvas_item(),anterior[3],ink)
+		return
+	var inicial=point
 	var paragraph:=TextParagraph.new()
 	paragraph.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	paragraph.width=area.size.x
@@ -36,16 +44,18 @@ func _letter(text:String,area:Rect2,point:int,ink:Color):
 		paragraph.add_string(text,font,point)
 		if paragraph.get_size().y<=area.size.y:break
 		point-=1
-	paragraph.draw(get_canvas_item(),area.position+Vector2(0,(area.size.y-paragraph.get_size().y)/2),ink)
+	var origen=area.position+Vector2(0,(area.size.y-paragraph.get_size().y)/2)
+	if letras.size()>=12:letras.clear()
+	letras[area]=[text,inicial,paragraph,origen]
+	paragraph.draw(get_canvas_item(),origen,ink)
 
 func _rules(area:Rect2,point:int,desc:String):
-	var markup:=CombatPalette.words(desc)
-	var key:=[area,point,markup]
+	var key:=[area,point,desc]
 	if caption.get_meta("layout",[])==key:return
 	caption.set_meta("layout",key)
 	caption.position=area.position
 	caption.size=area.size
-	caption.text=markup
+	caption.text=CombatPalette.words(desc)
 	while point>=7:
 		caption.add_theme_font_size_override("normal_font_size",point)
 		if caption.get_content_height()<=area.size.y:break
@@ -53,6 +63,7 @@ func _rules(area:Rect2,point:int,desc:String):
 
 func _draw():
 	if not is_instance_valid(card) or not card.base_card_data:return
+	if card.dealing and card.preparar_frente:return
 	var offer:=card.view_mode==CardVisual.ViewMode.REWARD
 	var u:=size.x/211.
 	var box:=RitualDesign.box(Color("181411"),GOLD,roundi(2*u),0)

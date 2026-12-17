@@ -5,7 +5,11 @@ const CLIPS = preload("res://scripts/combat/capitan_clips.gd").DATA
 const DEFENSES = ["bv_escudo","bv_cenizas","bv_voto","escudo_de_la_fe","cenizas_de_giramecia","martirio_de_bronce","cera_de_los_palidos","vigilia","voto_del_alba","cilicio","hilo_de_carcosa"]
 const GOLD := Color("#efcf86")
 var battle
-var phase := 0
+# Las posturas identifican clips y sinergias, independientemente del orden del duelo.
+const FURY_HP := 27
+const CHARGE_BONUS := 8
+const COMPAS := [1, 3, 0, 2]
+var phase := 1
 var broken := false
 var charged := false
 var streak := 0
@@ -22,8 +26,24 @@ var notice: Label
 var fading := false
 var ash := 0.0
 
+# El atlas guarda los tajos y al espadachín en la misma celda de 896 × 352.
+# La franja vacía entre ambos permite componer el golpe sobre Clea.
+const FIN_CORTE := 320.0
+const CRUCE := Vector2(116,208)
+const ESCALA := 1.90
+var reverencia := Sprite2D.new()
+var reserva_clips
+const Banco=preload("res://scripts/map/encounter_cache.gd")
 func setup(combat, restoring: bool) -> void:
+	reserva_clips=Banco.en_combate(self,"capitan")
 	battle = combat
+	reverencia.name = "TajosReverencia"
+	reverencia.z_index = 1
+	reverencia.region_enabled = true
+	reverencia.region_filter_clip_enabled = true
+	reverencia.centered = false
+	reverencia.hide()
+	add_child(reverencia)
 	battle.combat_ui.ritual_layout.reflow()
 	battle.enemy.hide()
 	battle.enemy.detection_area.collision_layer = 0
@@ -50,16 +70,19 @@ func alive() -> bool:
 	return is_instance_valid(battle.enemy) and battle.enemy.current_health > 0
 
 func snapshot() -> Dictionary:
-	return {"broken":broken,"charged":charged,"streak":streak}
+	return {"compas":2,"broken":broken,"charged":charged,"streak":streak}
 
 func restore(state: Dictionary) -> void:
 	battle.enemy.hide()
 	battle.enemy.detection_area.collision_layer = 0
-	phase = battle.enemy.current_intention_index % 4
+	if not state.has("compas"):
+		# Un guardado anterior conserva la intención que Clea ya había visto.
+		battle.enemy.current_intention_index = COMPAS.find(battle.enemy.current_intention_index % 4)
+	phase = COMPAS[battle.enemy.current_intention_index % 4]
 	broken = state.get("broken",false)
 	charged = state.get("charged",false)
 	streak = state.get("streak",0)
-	anger = battle.enemy.current_health <= 14
+	anger = battle.enemy.current_health <= FURY_HP
 	rest()
 
 func mirror() -> bool:
@@ -67,8 +90,9 @@ func mirror() -> bool:
 
 func begin() -> void:
 	if not alive(): return
-	phase = battle.enemy.current_intention_index % 4
+	phase = COMPAS[battle.enemy.current_intention_index % 4]
 	broken = false
+	preparar_turno()
 	if phase == 3:
 		play("raise")
 		sound("raise")
@@ -76,11 +100,13 @@ func begin() -> void:
 	rest()
 
 func intent() -> Dictionary:
-	var move: Dictionary = battle.enemy.enemy_data.get_intention(phase).duplicate()
+	var move: Dictionary = battle.enemy.enemy_data.get_intention(COMPAS.find(phase)).duplicate()
 	if phase == 0:
-		if charged: move.value += 4
+		if charged: move.value += CHARGE_BONUS
 		if battle.bv.ataques >= 2: move.value += 6
-	elif phase == 3 and broken: move.name = "Espejo roto"
+	elif phase == 3 and broken:
+		move.name = "Espejo roto"
+		move.description = "Sin carga. Guardia activa."
 	return move
 
 func sound(key: String, pitch := 1.0) -> void:
@@ -101,6 +127,8 @@ func wait(seconds: float) -> void:
 func play(key: String, repeating := false) -> void:
 	var next := key+str(int(anger))
 	if next == clip and loop and repeating: return
+	reverencia.hide()
+	reverencia.texture = null
 	clip = next
 	if material is ShaderMaterial:
 		material.set_shader_parameter("solid",key in ["needle","charged","guard","goldguard"])
@@ -113,7 +141,20 @@ func play(key: String, repeating := false) -> void:
 	for page in ceili(data[0]/20.0):
 		sheets.append(load("res://art/capitan/%s_%d.png" % [clip,page]))
 
+func preparar_turno():
+	if not reserva_clips:return
+	var sufijo=str(int(anger))
+	var claves=["idle","counter","taunt"]
+	if phase==3:claves.append_array(["raise","mirror","break","charge","ready"])
+	elif phase==0:claves.append_array(["ready","charged","goldguard","goldcounter"] if charged else ["needle","guard"])
+	elif phase==1:claves.append_array(["cross","crossguard"])
+	else:claves.append_array(["void","voidguard","raise"])
+	var clips=claves.map(func(k):return k+sufijo)
+	if not anger and battle.enemy.current_health<=FURY_HP+18:clips.append_array(["idle1","counter1"])
+	reserva_clips.turno(clips)
+
 func rest() -> void:
+	preparar_turno()
 	play("mirror" if mirror() else ("ready" if charged else "idle"), true)
 
 func flash(text: String) -> void:
@@ -125,7 +166,7 @@ func flash(text: String) -> void:
 	tween.tween_property(notice,"modulate:a",0,0.32).set_delay(0.59)
 
 func fury() -> void:
-	if anger or not alive() or battle.enemy.current_health > 14: return
+	if anger or not alive() or battle.enemy.current_health > FURY_HP: return
 	anger = true
 	sound("ira")
 	battle.log_event("Furia · El Capitán pierde la compostura.","ENEMY")
@@ -148,6 +189,9 @@ func return_damage(amount: int, reason: String) -> void:
 	AudioManager.play("shield_block" if result.lost == 0 else "player_hit")
 	battle.log_event("%s · %d de daño · %d bloqueado" % [reason,result.lost,result.blocked],"DAMAGE")
 
+func guard_damage() -> int:
+	return 2 if anger else 1
+
 func counter(heavy: bool, damage: int) -> void:
 	flash("−%d" % damage)
 	fury()
@@ -158,7 +202,7 @@ func counter(heavy: bool, damage: int) -> void:
 	var impact := 0.192 if anger else 0.22
 	if not heavy: duration = impact+0.34
 	await wait(impact)
-	return_damage(1,"Guardia")
+	return_damage(guard_damage(),"Guardia")
 	await wait(duration-impact)
 	rest()
 
@@ -195,7 +239,7 @@ func act(move: Dictionary, multiplier: float) -> void:
 		if charged:
 			play("charge")
 			sound("charge")
-			flash("Aguja  +4")
+			flash("Aguja  +%d" % CHARGE_BONUS)
 			await wait(duration)
 			phase = 0
 			rest()
@@ -230,9 +274,35 @@ func dissolve() -> void:
 	sound("fall")
 	await wait(1.1)
 
+func _fotograma(data: Array) -> int:
+	return mini(data[0]-1,int(age/duration*data[0]))
+
+func centro_reverencia() -> Vector2:
+	var clea: Node2D = battle.player_visual.clea
+	var punto := Vector2(39 if clip.begins_with("crossguard") else 4, -123)
+	return clea.to_global(punto)
+
+func _actualizar_tajos() -> void:
+	if not clip.begins_with("cross"): return
+	var data: Array = CLIPS[clip]
+	var frame := _fotograma(data)
+	var sheet := sheets[frame/20]
+	var tile := Vector2(data[2],352)
+	var cell := Rect2(Vector2(frame%4,(frame%20)/4)*tile,tile)
+	var source := Stage.source(sheet,cell)
+	var density := source.size.x/tile.x
+	source.size.x = FIN_CORTE*density
+	reverencia.texture = sheet
+	reverencia.region_rect = source
+	reverencia.scale = Vector2.ONE*ESCALA/density
+	var pivot := CRUCE + Vector2(32 if clip.begins_with("crossguard") else 0, 0)
+	reverencia.position = to_local(centro_reverencia())-pivot*ESCALA
+	reverencia.visible = not fading
+
 func _process(delta: float) -> void:
 	age += delta
 	if loop: age = fmod(age,duration)
+	_actualizar_tajos()
 	if fading: ash = minf(1.0,ash+delta)
 	title.visible = false
 	action.visible = false
@@ -247,9 +317,8 @@ func _process(delta: float) -> void:
 		action.modulate = Color("#ff8874") if anger else Color.WHITE
 		var rule: String = move.description
 		if phase == 1: rule = "Tu primer ataque inflige +2 mientras prepara el cruce."
-		if phase == 0 and charged: rule = "Carga +4. "+rule
-		if phase == 3: rule = "Refleja el primer ataque al 100 % o carga Aguja +4." if mirror() else "Sin carga. Guardia activa."
-		var response := "Tu bloqueo absorbe el reflejo" if mirror() else "Guardia  ·  devuelve 1"
+		if phase == 0 and charged: rule = ("Carga +%d. " % CHARGE_BONUS)+rule
+		var response := "Tu bloqueo absorbe el reflejo" if mirror() else ("Furia" if anger else "Guardia") + "  ·  devuelve " + str(guard_damage())
 		detail.text = rule+"\n\n"+response+"\nBurla  ·  %d / 3 defensas seguidas" % streak
 	queue_redraw()
 
@@ -261,10 +330,10 @@ var last_drawn:Texture2D
 func _draw() -> void:
 	if clip.is_empty(): return
 	var data: Array = CLIPS[clip]
-	var frame := mini(data[0]-1,int(age/duration*data[0]))
+	var frame := _fotograma(data)
 	var tile := Vector2(data[2],352)
 	var region := Rect2(Vector2(frame%4,(frame%20)/4)*tile,tile)
-	var scale_factor := 1.90
+	var scale_factor := ESCALA
 	var pos := feet()-Vector2(1460-data[3],671)*0.5*scale_factor
 	# El efecto recorre la distancia hasta la posición de Clea en el HUD de Godot.
 	var fast := clip.begins_with("needle") or clip.begins_with("guard") or clip.begins_with("charged") or clip.begins_with("goldguard")
@@ -285,7 +354,14 @@ func _draw() -> void:
 		set_meta("track0",Vector2(pos.x+tile.x*scale_factor*fraction,feet().y))
 		if fast: Stage.shadow(self,get_meta("track0"),117,travel*(1-ash))
 		last_drawn=sheets[frame/20]
-		draw_texture_rect_region(last_drawn,Rect2(pos,extent),Stage.source(last_drawn,region),Color(1,1,1,1-ash))
+		var source := Stage.source(last_drawn,region)
+		if clip.begins_with("cross"):
+			var shift := source.size.x*FIN_CORTE/tile.x
+			source.position.x += shift
+			source.size.x -= shift
+			pos.x += FIN_CORTE*scale_factor
+			extent.x -= FIN_CORTE*scale_factor
+		draw_texture_rect_region(last_drawn,Rect2(pos,extent),source,Color(1,1,1,1-ash))
 		if fading:
 			for i in 115:
 				var p := feet()+Vector2(sin(i*31.7)*(80+82*ash),-ash*400-fmod(i*13.7,90)*ash)

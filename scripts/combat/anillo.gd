@@ -19,6 +19,8 @@ var variations := {}
 var labels := []
 var detail: Label
 
+var reserva_clips
+const Banco=preload("res://scripts/map/encounter_cache.gd")
 func setup(combat, restored: bool) -> void:
 	battle = combat
 	battle.combat_ui.ritual_layout.reflow()
@@ -47,6 +49,15 @@ func setup(combat, restored: bool) -> void:
 	add_child(detail)
 	for page in (2 if pack else 1):
 		pages.append(load("res://art/anillo/%s_%d.png" % ["tinta" if pack else "vigilia",page]))
+
+	if not pack and not reserva_clips and RunState.current_enemy_path.ends_with("/palido.tres"):
+		reserva_clips=Banco.en_combate(self,"anillo")
+		preparar_turno()
+
+func preparar_turno():
+	if not reserva_clips or pack:return
+	var golpe:String=["estocada","tajo","sentencia"][members[0].current_intention_index%3]
+	reserva_clips.turno(["golpe0","fuerte0",golpe+"0",golpe+"1","ceniza0"])
 
 func living(i:int) -> bool:
 	return is_instance_valid(members[i]) and members[i].current_health > 0

@@ -32,7 +32,12 @@ func _impact(lost:int,blocked:int):
 	var path:="acero"
 	if combat.harvest:path="espiga"
 	elif combat.dancer:path="sangre"
-	elif combat.captain:path="oro"
+	elif combat.captain:
+		# La X está en el atlas. Aquí solo añadimos chispas y el arco de bloqueo.
+		if combat.captain.clip.begins_with("cross"):
+			hits.append([0.0,combat.captain.centro_reverencia(),"reverencia",blocked>0,lost+blocked])
+			return
+		path="oro"
 	elif combat.witness or combat.interpreter:path="umbral"
 	elif combat.ring and combat.ring.pack:path="tinta"
 	elif combat.ring and combat.enemy.current_intention_index%3==2:path="rayo"
@@ -73,6 +78,7 @@ func _mark(i:int,point:Vector2,dt:float):
 	marks[i]=marks.get(i,point).lerp(point,1-exp(-dt*24))
 
 func _foot(i:int)->Vector2:
+	if combat.coro52:return Vector2(combat.coro52.axis(),combat.coro52.ground()+14)
 	if combat.witness:return combat.witness.origin()+Vector2(299,556)
 	var actor=combat.ring if combat.ring else (combat.captain if combat.captain else combat.dancer)
 	if actor:
@@ -123,6 +129,7 @@ func _draw():
 		var maxhp:int=model.enemy_data.max_health
 		var fill:float=float(model.current_health)/maxhp
 		var tag:String="Ojo abisal" if combat.witness else model.enemy_data.enemy_name
+		if combat.coro52:tag+="  ·  II" if combat.coro52.dark else "  ·  I"
 		if combat.captain and combat.captain.anger:tag+=" · Furia"
 		if combat.dancer and combat.dancer.coda:tag+=" · Coda"
 		_meter(i,pos,tag,model.current_health,maxhp,model.block)
@@ -132,7 +139,7 @@ func _sparks(event:Array):
 	var u:float=event[0]/.51
 	var origin:Vector2=event[1]
 	var kind:String=event[2]
-	var pigment:Color={"oro":Color("f7bc51"),"acero":Color("e5b69c"),"tinta":Color("26182a"),"sangre":Color("d11138"),"umbral":Color("a473e0"),"rayo":Color("b680ea"),"espiga":Color("ec9b35")}[kind]
+	var pigment:Color={"reverencia":Color("f7bc51"),"oro":Color("f7bc51"),"acero":Color("e5b69c"),"tinta":Color("26182a"),"sangre":Color("d11138"),"umbral":Color("a473e0"),"rayo":Color("b680ea"),"espiga":Color("ec9b35")}[kind]
 	var strength:=smoothstep(0,.08,u)*(1-smoothstep(.28,.99,u))
 	var size:=clampf(.7+event[4]*.035,.8,1.42)
 	for i in 37:

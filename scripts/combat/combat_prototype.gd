@@ -78,6 +78,52 @@ var ring
 const Green=preload("res://scripts/map/verde.gd")
 var harvest
 var interpreter
+# Reservar solo los nodos sin datos. El mazo sigue decidiendo qué se roba
+# y cuándo. No se reciclan cartas usadas, tweens, señales ni estados de mano.
+var reserva58:Array[CardVisual]=[]
+var reverso_mezcla:Texture2D
+var reserva_visual:Control
+
+func preparar_reparto():
+	if not Green.green():return
+	if not reserva_visual:
+		reserva_visual=Control.new()
+		reserva_visual.hide()
+		reserva_visual.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		add_child(reserva_visual)
+	while reserva58.size()<5:
+		await get_tree().process_frame
+		if not is_inside_tree() or not is_instance_valid(enemy) or enemy.current_health<=0:return
+		# Los @onready y el diseño de los controles se resuelven fuera del reparto.
+		var carta:CardVisual=card_scene.instantiate()
+		carta.is_locked=true
+		reserva_visual.add_child(carta)
+		carta.preparar_folio()
+		reserva58.append(carta)
+
+
+var coro52
+const CONGREGACION = "res://resources/enemies/la_congregacion.tres"
+const CISTERNA = "res://congregacion/cisterna.tscn"
+
+func _siete_mascaras() -> bool:
+	return Green.green() and RunState.current_enemy_path == CONGREGACION and RunState.run_metrics.has("coro_seed")
+
+func _pasar_a_la_cisterna() -> void:
+	# El mismo nodo de jefe encadena dos combates con un solo premio al final.
+	RunState.record_metric("combat_won", {"turns": turn_count, "sanity": sanity_manager.current_sanity, "offered": []})
+	RunState.player_current_health = player_current_health
+	RunState.player_max_health = player_max_health
+	RunState.player_current_sanity = sanity_manager.current_sanity
+	RunState.current_enemy_path = CONGREGACION
+	RunState.run_metrics["coro_seed"] = int(RunState.run_metrics.get("green_seed", 52))
+	RunState.run_metrics["cisterna_pendiente"] = true
+	RunState.combat_state = {}
+	RunState.is_in_combat = true
+	if RunState.save_run_to_slot(ProgressionManager.current_slot) != OK:
+		push_warning("No se pudo guardar la entrada a la cisterna.")
+	preload("res://scripts/ui/ritual/umbral.gd").cross(get_tree(), CISTERNA)
+
 var witness
 var escucha
 var epilogue
@@ -198,7 +244,7 @@ func _ready() -> void:
 	var saved_hp := int(saved_enemy.get("hp",RunState.combat_state.get("enemy_hp",enemy_res.max_health)))
 	var saved_max := int(saved_enemy.get("max_hp",125 if not RunState.combat_state.is_empty() and enemy_res.phase_two_health_ratio > 0 else enemy_res.max_health))
 	var resume_phase_two := bool(saved_enemy.get("phase_two",enemy_res.phase_two_health_ratio > 0 and saved_hp > 0 and float(saved_hp)/maxi(1,saved_max) <= enemy_res.phase_two_health_ratio))
-	AudioManager.set_context("vals" if RunState.current_enemy_path == "res://resources/umbral/bailarin.tres" else AudioManager.combat_context(enemy_res,resume_phase_two))
+	if not _siete_mascaras(): AudioManager.set_context("vals" if RunState.current_enemy_path == "res://resources/umbral/bailarin.tres" else AudioManager.combat_context(enemy_res,resume_phase_two))
 
 	RunState.is_in_combat = true
 	var is_restoring: bool = not RunState.combat_state.is_empty()
@@ -276,7 +322,7 @@ func _ready() -> void:
 	add_child(targeting_layer)
 
 	_initialize_combat.call_deferred(is_restoring)
-	if RunState.practice:
+	if RunState.practice and not RunState.dev_duel:
 		lesson=preload("res://scripts/combat/aprendizaje.gd").new()
 		add_child(lesson)
 		lesson.setup(self)
@@ -392,10 +438,11 @@ func _ready() -> void:
 				_add_card_to_hand(data)
 	)
 
-	if enemy_res and enemy_res.phase_two_health_ratio > 0 and not is_restoring:
+	if enemy_res and enemy_res.phase_two_health_ratio > 0 and not is_restoring and not _siete_mascaras():
 		AudioManager.play(AudioManager.SFX_BOSS_INTRO)
 
 func _initialize_combat(is_restoring: bool) -> void:
+	if not is_inside_tree():return
 	# FSM + deck: normal start or restore from save
 	bv.carga = RunState.letania and RunState.player_current_sanity > 0
 	if RunState.current_enemy_path == "res://resources/umbral/testigo.tres":
@@ -441,10 +488,18 @@ func _initialize_combat(is_restoring: bool) -> void:
 				ink.shader=preload("res://scripts/ui/ritual/grabado.gdshader")
 				ink.set_shader_parameter("clea",actor==player_visual.clea)
 				actor.material=ink
+	if _siete_mascaras():
+		coro52=preload("res://congregacion/coro.gd").new()
+		add_child(coro52)
+		move_child(coro52,$EnemyContainer.get_index()+1)
+		coro52.setup(self)
+	if Green.green() and DisplayServer.get_name()!="headless":
+		reverso_mezcla=Folio.reverso_mezcla(self)
 	fsm.setup(self)
 	if is_restoring:
 		_inject_combat_state()
 		if ring: ring.setup(self,true)
+		if coro52: coro52.restaurar(RunState.combat_state.get("congregacion", {}))
 		if dancer: dancer.restore(RunState.combat_state.get("bailarin",{}))
 		if captain: captain.restore(RunState.combat_state.get("capitan",{}))
 		if witness: witness.restore(RunState.combat_state.get("testigo", {}))
@@ -612,14 +667,28 @@ func _on_defeat_restart() -> void:
 
 	RunState.reset_run_state()
 	get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
-func draw_cards(count: int) -> void:
+func draw_cards(count: int, actualizar_mano: bool = true) -> void:
 	var is_locura = not RunState.letania and sanity_manager.get_threshold() == SanityManager.Threshold.LOCURA
 	if count>0 and deck_manager.draw_pile.size()+deck_manager.discard_pile.size()>0:
 		AudioManager.cue_162("robo" if count>1 else "papel")
+	var mano=combat_ui.hand_container
+	if Green.green() and count>1:
+		deck_manager.reparto_iniciado.connect(_reservar_plazas, CONNECT_ONE_SHOT)
 	await deck_manager.draw_cards(count, _get_live_hand_count(), is_locura)
+	if deck_manager.reparto_iniciado.is_connected(_reservar_plazas):
+		deck_manager.reparto_iniciado.disconnect(_reservar_plazas)
+	if mano is HandManager and mano.plazas_reparto>0:
+		var previstas=mano.plazas_reparto
+		mano.plazas_reparto=0
+		if _get_live_hand_count()!=previstas:mano.schedule()
+
 
 	_update_piles_ui()
-	_update_hand_playability()
+	if actualizar_mano:_update_hand_playability()
+
+func _reservar_plazas(total:int):
+	var mano=combat_ui.hand_container
+	if mano is HandManager:mano.plazas_reparto=total
 
 func _get_live_hand_count() -> int:
 	return combat_ui.hand_container.get_children().filter(func(c): return c is CardVisual and not c.is_leaving and not c.is_queued_for_deletion()).size()
@@ -648,7 +717,8 @@ func _animate_shuffle() -> void:
 	var count:=mini(deck_manager.discard_pile.size(),5)
 	for i in count:
 		var back:=Folio.new()
-		back.size=Vector2(66,86)
+		back.size=Folio.MINI
+		if reverso_mezcla:back.miniatura=reverso_mezcla
 		back.pivot_offset=back.size*.5
 		$DistortedUILayer/DistortedUI.add_child(back)
 		var origin:Vector2=discard_pos-back.pivot_offset
@@ -668,7 +738,7 @@ func _add_card_to_hand(card_data: CardData, index: int = 0, is_restoring: bool =
 		push_warning("Intento de añadir una carta inválida a la mano.")
 		return null
 
-	var card_inst = card_scene.instantiate()
+	var card_inst = reserva58.pop_back() if not reserva58.is_empty() else card_scene.instantiate()
 
 	# Estado dinámico que no depende de nodos internos.
 	card_inst.current_strength = player_strength
@@ -681,9 +751,13 @@ func _add_card_to_hand(card_data: CardData, index: int = 0, is_restoring: bool =
 	card_inst.is_locked = true
 	
 	# Añadir al contenedor (esto dispara reorganize_hand en HandManager)
-	combat_ui.hand_container.add_child(card_inst)
+	if card_inst.get_parent():
+		card_inst.reparent(combat_ui.hand_container,false)
+	else:
+		combat_ui.hand_container.add_child(card_inst)
 
 	# Inyectar datos después de entrar al árbol: aquí los @onready del CardVisual ya existen.
+	card_inst.preparar_frente=Green.green() and not is_restoring and RunState.letania and card_data.id.begins_with("bv_")
 	card_inst.card_data = card_data
 	if witness and is_player_turn: witness.badges()
 	card_inst.update_sanity_values(sanity_manager.current_sanity, sanity_manager.get_threshold())
@@ -916,6 +990,8 @@ func _on_card_targeting_started(card_node: CardVisual) -> void:
 	targeting_line.eye=enemy if witness else null
 	if targeting_line.friendly:
 		targeting_line.anchors[player_visual]=player_visual.detection_area.global_position
+	elif coro52:
+		coro52.anchors(card_node.card_data)
 	elif witness:
 		targeting_line.anchors[enemy]=witness.eye()
 		if witness.can_cut(card_node.card_data):targeting_line.anchors[witness]=witness.neck()
@@ -970,7 +1046,7 @@ func _get_target_validator(data: CardData) -> Callable:
 			CardData.TargetingMode.SELF:
 				return candidate == player_visual
 			CardData.TargetingMode.SINGLE_ENEMY:
-				return _is_valid_enemy_target(candidate) or (witness != null and candidate == witness and witness.can_cut(data))
+				return _is_valid_enemy_target(candidate) or (coro52!=null and coro52.valid(candidate,data)) or (witness != null and candidate == witness and witness.can_cut(data))
 			_:
 				return false
 
@@ -991,6 +1067,10 @@ func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false
 		card_node.shake()
 		return
 	var final_target := target
+	var face52 := -1
+	if coro52 and not is_free and coro52.valid(target,data):
+		face52=coro52.nodes.find(target)
+		final_target=enemy
 	var cutting: bool = witness != null and target == witness and not is_free
 	if cutting and not witness.can_cut(data): return
 	if data.targeting_mode == CardData.TargetingMode.SINGLE_ENEMY and not data.is_aoe:
@@ -1011,6 +1091,7 @@ func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false
 	if _skip_intro_callable.is_valid():
 		_skip_intro_callable.call()
 	_action_in_progress = true
+	if coro52: coro52.target=face52
 	if witness: witness.before(card_node, cutting)
 	_current_attack_multiplier = 1
 	_current_ignore_block = false
@@ -1057,6 +1138,7 @@ func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false
 				await effect_handler.apply_effects(data, enemy_node, self, first_card)
 	elif data.targeting_mode == CardData.TargetingMode.SINGLE_ENEMY:
 		await effect_handler.apply_effects(data, final_target, self, first_card)
+	if coro52: coro52.target=-1
 	await effect_handler.apply_effects(data, player_visual, self, first_card)
 	if data.has_tag("sacrificio"):
 		sacrifices_played_this_turn += 1
@@ -1109,6 +1191,7 @@ func get_card_damage_context(data: CardData, resolving := false) -> Dictionary:
 func _on_damage_preview_target_changed(target: Node) -> void:
 	if not is_instance_valid(_preview_card): return
 	var context := get_card_damage_context(_preview_card.card_data)
+	if coro52 and target==enemy:context["nucleo57"]=coro52.porcentaje56()
 	if captain and target == enemy and captain.mirror(): context["reflect"] = true
 	if witness and target == witness: context["cut_link"] = true
 	if _is_valid_enemy_target(target):
@@ -1221,9 +1304,12 @@ func _start_player_turn_logic() -> void:
 	RelicManager.call_on_player_turn_start(self)
 
 	_update_energy_ui()
-	await draw_cards(5 + draw_bonus)
+	if coro52:coro52.apertura()
+	# En el anillo se actualiza la mano una vez, tras resolver Convicción.
+	await draw_cards(5 + draw_bonus, not Green.green())
 	if witness: witness.begin()
 	if interpreter: interpreter.begin()
+	elif ring: ring.preparar_turno()
 	if dancer: dancer.begin()
 	if captain: await captain.begin()
 
@@ -1268,7 +1354,8 @@ func _start_enemy_turn_logic() -> void:
 		player_strength += 1
 		_flash_status("¡RABIA: +1 FUERZA!")
 	
-	# Pausa táctica
+	# Se distribuye la preparación en la pausa que ya existe, sin alargarla.
+	preparar_reparto()
 	await get_tree().create_timer(1.0).timeout
 
 func _execute_enemy_turn_logic() -> void:
@@ -1290,6 +1377,7 @@ func _execute_enemy_turn_logic() -> void:
 		# Fase 2 check (Desesperación)
 		var phase_multiplier := get_enemy_damage_multiplier(enemy)
 
+		if coro52 and enemy.stun_turns==0: await coro52.perform(intent)
 		if witness and enemy.stun_turns == 0: await witness.chant()
 		if ring and enemy.stun_turns == 0:
 			await ring.act(enemy,intent,phase_multiplier)
@@ -1311,6 +1399,7 @@ func _execute_enemy_turn_logic() -> void:
 			continue
 		
 		minion.start_turn()
+		if coro52: coro52.lunge(minion)
 		var m_intent = ring.intent(minion) if ring else minion.active_intention()
 		log_event(minion.enemy_data.enemy_name.to_upper() + " intenta: " + m_intent.name.to_upper(), "ENEMY")
 		
@@ -1472,7 +1561,7 @@ func _execute_enemy_action(source: EnemyVisual, intent: Dictionary, mult: float 
 
 		"SUMMON_AND_BLOCK":
 			source.play_buff()
-			if not minions_alive:
+			if not minions_alive and (not coro52 or coro52.summons):
 				_spawn_minions()
 			source.set_block(intent.value)
 			source.spawn_popup(intent.value, PopupType.BLOCK)
@@ -1530,6 +1619,7 @@ func _spawn_minions() -> void:
 		active_minions.append(m_visual)
 		encounter_names.append(m_res.enemy_name)
 		
+		if coro52:coro52.register(m_visual,i)
 		_connect_minion_signals(m_visual)
 		_refresh_enemy_previews()
 
@@ -1592,11 +1682,21 @@ func _check_all_enemies_dead() -> bool:
 			return false
 	return true
 
+func _terminar_ensayo(victoria: bool) -> void:
+	AudioManager.play("victory" if victoria else "defeat")
+	_flash_status("DEV · Victoria" if victoria else "DEV · Derrota")
+	await get_tree().create_timer(1.6).timeout
+	if is_inside_tree(): get_tree().change_scene_to_file("res://scenes/map/map.tscn")
+
 func _on_victory_logic() -> void:
+	if coro52: await coro52.cerrar(true)
 	if dancer: await dancer.dissolve()
 	if captain: await captain.dissolve()
 	if witness: await witness.release_body()
 	_stop_combat_presentation()
+	if RunState.dev_duel:
+		await _terminar_ensayo(true)
+		return
 	if witness:
 		epilogue = preload("res://scripts/combat/testigo_destinos.gd").new()
 		add_child(epilogue)
@@ -1604,10 +1704,15 @@ func _on_victory_logic() -> void:
 		await epilogue.continued
 		epilogue.queue_free()
 		epilogue = null
-	AudioManager.play("victory")
+	var sigue_coro := Green.green() and is_instance_valid(dancer) and _is_final_encounter()
+	if not sigue_coro: AudioManager.play("victory")
 	await get_tree().create_timer(0.35).timeout
 	RelicManager.call_on_combat_end(self, true)
 	RelicManager.clear_combat_context()
+	if sigue_coro:
+		if escucha: await escucha.after()
+		_pasar_a_la_cisterna()
+		return
 	_final_boss_victory = _is_final_encounter()
 	if Green.green() and RunState.last_visited_node_idx>=0:
 		var prize:=48 if RunState.current_map.nodes[RunState.last_visited_node_idx].type==MapNodeData.NodeType.ELITE else 24
@@ -1654,6 +1759,11 @@ func _on_victory_logic() -> void:
 		visual.inspection_requested.connect(_show_card_detail)
 
 func _on_defeat_logic() -> void:
+	if coro52: coro52.cerrar(false)
+	if RunState.dev_duel:
+		_stop_combat_presentation()
+		await _terminar_ensayo(false)
+		return
 	if escucha: escucha.archive(false)
 	_stop_combat_presentation()
 	RunState.record_metric("combat_lost", {"turns": turn_count, "sanity": sanity_manager.current_sanity, "hp": player_current_health})
@@ -1724,7 +1834,7 @@ func _play_random_card_free() -> void:
 		_flash_status("IMPULSO CONTENIDO")
 		_refresh_letania()
 		return
-	var chosen: CardVisual = hand.pick_random()
+	var chosen: CardVisual = hand[coro52.impulse.randi_range(0,hand.size()-1)] if coro52 else hand.pick_random()
 	madness_impulse_resolved = true
 	_eye_action_pending = true
 	chosen.set_eye_forced(true)
@@ -2140,6 +2250,7 @@ func save_combat_state() -> void:
 	RunState.combat_state = {
 		"lengua": interpreter.snapshot() if interpreter else {},
 		"cosecha": harvest.snapshot() if harvest else {},
+		"congregacion": coro52.snapshot() if coro52 else {},
 		"bailarin": dancer.snapshot() if dancer else {},
 		"capitan": captain.snapshot() if captain else {},
 		"testigo": witness.snapshot() if witness else {},
@@ -2352,13 +2463,18 @@ func _show_pause_menu() -> void:
 		_on_save_and_quit_pressed()
 	)
 	column.add_child(save)
-	if lesson:save.hide()
+	if lesson or RunState.dev_duel:save.hide()
 	var quit := RitualChoiceButton.new()
 	quit.name = "QuitWithoutSaving"
-	if lesson:quit.setup("Salir de la práctica","Volver al menú principal.","×",true)
+	if RunState.dev_duel:quit.setup("Volver al mapa", "Termina el ensayo sin guardar.", "×",true)
+	elif lesson:quit.setup("Salir de la práctica","Volver al menú principal.","×",true)
 	else:quit.setup("Salir sin guardar", "Los cambios desde el último guardado se perderán.", "×",true)
 	quit.pressed.connect(func():
 		if not _claim_pause_action(): return
+		if RunState.dev_duel:
+			_hide_pause_menu()
+			get_tree().change_scene_to_file("res://scenes/map/map.tscn")
+			return
 		var fade := ColorRect.new()
 		fade.color = Color.BLACK
 		fade.modulate.a = 0
@@ -2397,8 +2513,12 @@ func _sync_boss_phase(announce: bool = true) -> void:
 	if not is_instance_valid(enemy) or enemy.current_health <= 0 or enemy.enemy_data.phase_two_health_ratio <= 0: return
 	var threshold := enemy.enemy_data.phase_two_health_ratio
 	var crossed := float(enemy.current_health)/enemy.enemy_data.max_health <= threshold
+	if coro52 and coro52.hard and coro52.captures>=4:crossed=true
 	var changed := crossed and not enemy.phase_two_active
 	if changed: enemy.activate_phase_two()
+	if coro52:
+		if changed: coro52.second()
+		return
 	var desired := "boss" if enemy.phase_two_active else "boss_intro"
 	if AudioManager.current_context != desired:
 		AudioManager.set_context(desired,changed)

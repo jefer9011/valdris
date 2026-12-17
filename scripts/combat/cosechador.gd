@@ -9,6 +9,7 @@ var seen := 0.0
 var gaze := Vector2.ZERO
 
 func setup(combat,restored:bool) -> void:
+	reserva_clips=Banco.en_combate(self,"trigo")
 	battle = combat
 	members[0] = battle.enemy
 	battle.enemy.hide()
@@ -47,6 +48,13 @@ func setup(combat,restored:bool) -> void:
 	detail.size = Vector2(364,182)
 	add_child(detail)
 	rest()
+
+	preparar_turno()
+
+func preparar_turno():
+	if not reserva_clips:return
+	var golpe:String=["segar","atar","cosechar","campo"][battle.enemy.current_intention_index%4]
+	reserva_clips.turno(["reposo","leve","grave",golpe,"fin"])
 
 func snapshot() -> Dictionary:
 	return {"bound":bound,"exposed":exposed}

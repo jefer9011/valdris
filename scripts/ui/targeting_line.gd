@@ -143,10 +143,12 @@ func _draw():
 		var focus:bool=actor==current_target
 		var center:Vector2=anchors[actor]
 		var r:=42. if actor==neck else 50.
+		if actor.has_meta("mask52") and not focus:continue
 		if focus:
 			dest=center
 			r=43. if actor==neck else (83. if actor==eye else 58.)
 			if actor==neck: ink=Color("e2bdff")
+			if actor.has_meta("mask52"):r=38.
 			gap=r+15.
 			_constellation(center,r,ink,t)
 		var col:=ink if focus else Color("f0d39b")

@@ -4,9 +4,10 @@ extends RefCounted
 static func context(card: CardVisual) -> Dictionary:
 	if not card.combat_preview.is_empty(): return card.combat_preview.duplicate()
 	return {"strength":0,"sanity":card.current_sanity}
+static var patrones:Dictionary={}
 static func strip_start(text: String,pattern: String) -> String:
-	var regex := RegEx.new()
-	regex.compile(pattern)
+	if not patrones.has(pattern):patrones[pattern]=RegEx.create_from_string(pattern)
+	var regex:RegEx=patrones[pattern]
 	return regex.sub(text,"",false).strip_edges()
 static func compact(card: CardVisual) -> String:
 	var data := card.card_data

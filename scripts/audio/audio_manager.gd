@@ -72,6 +72,21 @@ func in_ring() -> bool:
 func cue_162(key:String) -> void:
 	play("v162/"+key)
 
+func preparar_combate58() -> void:
+	# Mismo banco y selección de variantes. Preparar no reproduce ni consume azar.
+	for clave in ["mano","elegir","papel","robo","pesado","ataque","impacto","herida","escudo","bloqueo","grave","luz","eco0","eco1","eco2","eco3","piano0","piano1","piano2","piano3","piano4"]:
+		_preparar_tomas("v162/"+clave)
+
+func _preparar_tomas(sound_name:String) -> void:
+	if not _sfx_variants.has(sound_name):
+		var takes:Array[AudioStream]=[]
+		if sound_name.begins_with("v162/piano"):
+			takes.append(load("res://audio/"+sound_name+".wav"))
+		else:
+			for i in 2:
+				takes.append(load("res://audio/"+sound_name+str(i)+".wav"))
+		_sfx_variants[sound_name]=takes
+
 func play(sound_name: String) -> void:
 	var requested:=sound_name
 	var now := Time.get_ticks_msec()
@@ -83,14 +98,7 @@ func play(sound_name: String) -> void:
 		sound_name="v162/"+CUES_162[sound_name]
 	var original:=sound_name.begins_with("v162/")
 	if not original: return
-	if not _sfx_variants.has(sound_name):
-		var takes:Array[AudioStream]=[]
-		if sound_name.begins_with("v162/piano"):
-			takes.append(load("res://audio/"+sound_name+".wav"))
-		else:
-			for i in 2:
-				takes.append(load("res://audio/"+sound_name+str(i)+".wav"))
-		_sfx_variants[sound_name]=takes
+	_preparar_tomas(sound_name)
 	var stream: AudioStream
 	if _sfx_variants.has(sound_name):
 		var variants: Array = _sfx_variants[sound_name]

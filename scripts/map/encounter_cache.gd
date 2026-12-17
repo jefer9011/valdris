@@ -16,22 +16,65 @@ func prepare():
 		common["res://audio/v162/"+key+".wav"]=true
 	focus("")
 
+var en_transito:=false
+func preparar_entrada(path:String):
+	# Al elegir muy rápido, un load síncrono de la escena puede bloquear
+	# el render. Mientras llegan los recursos sigue dibujándose el mapa.
+	focus(path)
+	en_transito=true
+	var limite:=Time.get_ticks_msec()+1800
+	while is_processing() and not closing and Time.get_ticks_msec()<limite:
+		await get_tree().process_frame
+
 func focus(path:String):
-	if closing:return
+	if closing or en_transito:return
 	wanted=common.duplicate()
 	var foe:=path.get_file().get_basename()
-	var dirs:={"jauria":"anillo/tinta_","palido":"anillo/vigilia_","capitan":"capitan/idle0_","bailarin":"bailarin/idle0_","interprete":"voz/idle0_","testigo":"testigo/","segador":"trigo/reposo_","cosechador":"trigo/reposo_"}
+	var dirs:={"jauria":"anillo/tinta_","palido":"anillo/vigilia_","capitan":"capitan/idle0_","bailarin":"bailarin/idle0_","interprete":"voz/idle","testigo":"testigo/","segador":"trigo/reposo_","cosechador":"trigo/reposo_"}
 	if foe in dirs:
 		var stem:String="res://art/"+dirs[foe]
 		var folder:=stem.get_base_dir()
 		if foe=="testigo":folder="res://art/testigo"
 		for file in ResourceLoader.list_directory(folder):
 			var entry:=folder+"/"+file
-			if entry.begins_with(stem) and file.ends_with(".png"):wanted[entry]=true
+			if entry.begins_with(stem) and file.ends_with(".png") and not file.begins_with("destino"):
+				wanted[entry]=true
 		if foe in ["jauria","capitan","bailarin","interprete","testigo"]:
 			wanted["res://art/escenarios/"+foe+".png"]=true
 	for key in loaded.keys():
 		if not wanted.has(key):loaded.erase(key)
+	set_process(true)
+
+# La instancia de combate retiene solo las láminas de la postura actual,
+# los golpes previsibles del turno y sus reacciones. El actor sigue siendo
+# dueño de las láminas en pantalla hasta que termina de dibujar su clip.
+static func en_combate(actor:Node, folder:String):
+	if DisplayServer.get_name()=="headless":return null
+	var banco=load("res://scripts/map/encounter_cache.gd").new()
+	RunState.add_child(banco)
+	actor.tree_exiting.connect(banco.finish,CONNECT_ONE_SHOT)
+	banco.indexar(folder)
+	return banco
+
+var grupos:Dictionary={}
+func indexar(folder:String):
+	var root:="res://art/"+folder+"/"
+	for file in ResourceLoader.list_directory(root):
+		if not file.ends_with(".png"):continue
+		var clave=file.get_basename().get_slice("_",0)
+		if not grupos.has(clave):grupos[clave]=[]
+		grupos[clave].append(root+file)
+
+func turno(clips:Array):
+	if closing:return
+	wanted.clear()
+	for clip in clips:
+		for path in grupos.get(clip,[]):
+			wanted[path]=true
+			if not loaded.has(path) and ResourceLoader.has_cached(path):
+				loaded[path]=ResourceLoader.get_cached_ref(path)
+	for path in loaded.keys():
+		if not wanted.has(path):loaded.erase(path)
 	set_process(true)
 
 func finish():
@@ -57,7 +100,7 @@ func _process(_dt):
 		if pending.is_empty():queue_free()
 		return
 	for path in wanted.keys():
-		if pending.size()>=3:break
+		if pending.size()>=(3 if grupos.is_empty() else 2):break
 		if loaded.has(path) or pending.has(path):continue
 		if ResourceLoader.load_threaded_request(path)==OK:pending[path]=true
 		else:wanted.erase(path)

@@ -213,6 +213,9 @@ var spent:Label
 var tint_tween:Tween
 var level:=1.0
 func _omen() -> String:
+	if combat.coro52:
+		var memoria=String(RunState.run_metrics.get("cisterna57",""))
+		return memoria if memoria!="" else "Pasaste de largo ante la cisterna."
 	var names:={}
 	for room in ["P","A"]:
 		for choice in preload("res://scripts/map/verde.gd").choices(room):names[choice[4]]=choice[0]
@@ -456,7 +459,8 @@ func _bind_encounter(mind:Control):
 	reading=preload("res://scripts/ui/ritual/lectura.gd").new()
 	hud.add_child(reading)
 	reading.setup(combat)
-	reading.explain(omen,"Último augurio",_omen)
+	var cisterna=combat.coro52 and RunState.run_metrics.get("cisterna57","")!=""
+	reading.explain(omen,"La cisterna del teatro" if cisterna else "Último augurio",_omen)
 	reading.explain(mind,"Cordura",func():return mind.sanity_label.text+"\nLas runas de las cartas cambian al cruzar 75, 50 y 25. Con poca cordura Clea comprende algunas señales del Umbral.\n\nPor debajo de 25, el Ojo puede jugar una carta al renovar la mano. Consume su coste de energía.")
 	faith.tooltip_text=""
 	reading.explain(faith,"Convicción",func():return conviction_help)

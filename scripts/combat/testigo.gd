@@ -206,6 +206,8 @@ func hit() -> void:
 	elif not cut: play("hurt"+str(phase),0.41)
 
 func release_body() -> void:
+	var banco=preload("res://scripts/map/encounter_cache.gd").en_combate(self,"testigo")
+	if banco:banco.turno(["destino1","destino2","destino3"] if battle.sanity_manager.current_sanity<25 else ["destino1","destino2"])
 	if clip != "free": play("free",1.55)
 	await get_tree().create_timer(maxf(0.01,duration-elapsed)).timeout
 

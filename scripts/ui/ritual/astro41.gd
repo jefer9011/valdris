@@ -19,13 +19,23 @@ static func mount(parent:Control,kind:String,battle=null):
 	a.name="Astro41"
 	return a
 
+# La misma silueta en todas las constelaciones. El halo y las puntas se
+# rasterizan una vez y se remuestrean con mipmaps a la escala del control.
+static var brillo:ImageTexture
 static func star(node:CanvasItem,p:Vector2,r:float,col:Color):
-	node.draw_circle(p,r*2.1,Color(col,col.a*.075),true,-1,true)
-	var pts:=PackedVector2Array()
-	for i in 8:
-		var v:=Vector2.from_angle(i*PI/4.)*r*(.29 if i%2 else 1.)
-		pts.append(p+v*Vector2(.84,1.28))
-	node.draw_colored_polygon(pts,col)
+	if not brillo:
+		var imagen=Image.create(64,64,false,Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var q=Vector2(x-31.5,y-31.5).abs()*(4.4/64.)
+				var a=q/Vector2(.84,1.28)
+				var d=maxf(a.x,a.y)+3.876*minf(a.x,a.y)
+				var halo=.075*(1.-smoothstep(2.,2.2,q.length()))
+				imagen.set_pixel(x,y,Color(1,1,1,maxf(halo,1.-smoothstep(.87,1.13,d))))
+		imagen.generate_mipmaps()
+		brillo=ImageTexture.create_from_image(imagen)
+	var radio=Vector2.ONE*r*2.2
+	node.draw_texture_rect(brillo,Rect2(p-radio,radio*2.),false,col)
 
 func _process(dt):
 	if not is_visible_in_tree():return

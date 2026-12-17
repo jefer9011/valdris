@@ -178,6 +178,8 @@ func _start_transition() -> void:
 	var tween = create_tween().set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 	tween.tween_property(fade_rect, "modulate:a", 1.0, 0.8)
 	var target: String = "res://scenes/combat/combat_prototype.tscn" if RunState.is_in_combat else "res://scenes/map/map.tscn"
+	if RunState.is_in_combat and RunState.run_metrics.get("cisterna_pendiente", false):
+		target = "res://congregacion/cisterna.tscn"
 	tween.tween_callback(func(): get_tree().change_scene_to_file(target))
 
 func _on_exit_pressed() -> void:

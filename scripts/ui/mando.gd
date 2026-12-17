@@ -264,7 +264,17 @@ func _input(e:InputEvent):
 	if pad!=e.device:use_device(e.device)
 	var focus:=get_viewport().gui_get_focus_owner()
 	if mode=="map":
+		var dev = scene.get_node_or_null("DebugMenu")
+		if dev and dev.panel.visible:
+			if key in [BACK, JOY_BUTTON_LEFT_STICK]:
+				dev.toggle_btn.pressed.emit()
+				get_viewport().set_input_as_handled()
+			return
 		if not _map_free():return
+		if key == JOY_BUTTON_LEFT_STICK and dev:
+			dev.toggle_btn.pressed.emit()
+			get_viewport().set_input_as_handled()
+			return
 		if key in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
 			var routes:Array=scene._node_visuals.filter(func(n):return n.is_visible_in_tree() and n.node_data.is_available and not n.node_data.is_visited)
 			if routes.is_empty():return
@@ -358,6 +368,8 @@ func _input(e:InputEvent):
 func _map_free()->bool:
 	if not scene.is_node_ready() or scene._transitioning or not is_instance_valid(scene.shell):return false
 	if scene.shell.modal.visible or scene.deck_viewer.visible:return false
+	var dev = scene.get_node_or_null("DebugMenu")
+	if dev and dev.panel.visible:return false
 	for overlay in [scene.codex_ui,scene._event_ui,scene._rest_ui,scene._relic_selection_ui]:
 		if is_instance_valid(overlay) and overlay.visible:return false
 	return true

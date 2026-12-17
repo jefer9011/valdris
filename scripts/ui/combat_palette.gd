@@ -35,9 +35,9 @@ static func intention(type: String) -> Color:
 		"BUFF": return STRENGTH
 		"REANIMATE","REVIVE_SELF": return MADNESS
 	return RitualDesign.IVORY
+static var regex:RegEx
 static func words(text: String) -> String:
-	var regex := RegEx.new()
-	regex.compile("(?i)(?:[+−-]?\\d+(?:\\.\\d+)?\\s*(?:de\\s+)?)?(daño|a vida|reflejo|bloqueo|bloqueado|luz|heridas?|convicción|escudo|cordura|locura|vulnerable|débil|debil|fuerza)\\b")
+	if not regex:regex=RegEx.create_from_string("(?i)(?:[+−-]?\\d+(?:\\.\\d+)?\\s*(?:de\\s+)?)?(daño|a vida|reflejo|bloqueo|bloqueado|luz|heridas?|convicción|escudo|cordura|locura|vulnerable|débil|debil|fuerza)\\b")
 	var matches := regex.search_all(text.to_lower())
 	var result := text
 	for i in range(matches.size()-1,-1,-1):

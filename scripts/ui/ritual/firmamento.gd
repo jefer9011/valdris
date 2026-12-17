@@ -24,7 +24,24 @@ static func mount(target:Control,width:=56.,margin:=0.):
 	target.add_child(sky)
 	if not target is BaseButton:target.move_child(sky,0)
 
+static var destello:GradientTexture2D
+
+func estrella(p:Vector2,r:float,c:Color):
+	var medio=Vector2.ONE*(r+.32)
+	draw_texture_rect(destello,Rect2(p-medio,medio*2.),false,c)
+
 func _ready():
+	if not destello:
+		destello=GradientTexture2D.new()
+		var g=Gradient.new()
+		g.offsets=PackedFloat32Array([0.,.54,1.])
+		g.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.96),Color(1,1,1,0)])
+		destello.gradient=g
+		destello.width=32
+		destello.height=32
+		destello.fill=GradientTexture2D.FILL_RADIAL
+		destello.fill_from=Vector2(.5,.5)
+		destello.fill_to=Vector2(1.,.5)
 	if not cloud:
 		var seed_noise:=FastNoiseLite.new()
 		seed_noise.seed=162
@@ -84,7 +101,7 @@ func _draw():
 		var star:=points[i]
 		var pulse:=.55+.4*sin(i*2.7+elapsed*(.7+star.z))
 		var p:=Vector2(star.x,star.y)+Vector2.from_angle(elapsed*.41+i)*reach*.024
-		draw_circle(p,star.z*(.78+.48*pulse),Color(ink if i%3 else Color("e1e1eb"),pulse),true,-1,true)
+		estrella(p,star.z*(.78+.48*pulse),Color(ink if i%3 else Color("e1e1eb"),pulse))
 	for corner in 4:
 		var axis:=Vector2(1 if corner%2==0 else -1,1 if corner<2 else -1)
 		var start:=span*(Vector2.ONE-axis)*.5
@@ -95,8 +112,8 @@ func _draw():
 			var p:=start+axis*Vector2(length*(k+.52+.22*cos(k*3.8+corner))/6.,reach*(.13*sin(k*1.21+corner*2.8)+.067*cos(t)))
 			if k:draw_line(prev,p,Color(ink,.54+.23*sin(t)+.19*hot),1.05,true)
 			var r:=(1.55+sin(t)*.54+hot*.52)*clampf(reach/66.,.65,1.22)
-			draw_circle(p,r*2.6,Color(ink,.11),true,-1,true)
-			draw_circle(p,r,ink,true,-1,true)
+			estrella(p,r*2.6,Color(ink,.11))
+			estrella(p,r,ink)
 			if k==2 or k==5:
 				for v in [Vector2.RIGHT,Vector2.DOWN]:
 					draw_line(p-v*r*2.6,p+v*r*2.6,Color(ink,.77),1.2,true)

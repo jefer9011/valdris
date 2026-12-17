@@ -25,6 +25,7 @@ var completed: bool = false
 var letania := false
 var pacto_grano := false
 var practice:=false
+var dev_duel := false
 var retry_practice:=false
 var practice_device:=-1
 var _before_practice:={}
@@ -47,12 +48,39 @@ func begin_practice(device:=-1):
 	for key in ["golpe","golpe","escudo","escudo","cenizas"]:
 		current_deck.append(load("res://resources/letania/"+key+".tres"))
 
+# Un duelo usa el mismo aislamiento que el tutorial, con la baraja de esta expedición.
+func begin_dev_duel(path: String, seven_masks: bool) -> void:
+	if practice: return
+	begin_practice()
+	dev_duel = true
+	if _before_practice.letania:
+		for key in ["player_current_health", "player_max_health", "player_current_sanity", "player_max_sanity", "pacto_grano", "pending_strength_bonus"]:
+			set(key, _before_practice[key])
+		current_deck.assign(_before_practice.current_deck)
+		RelicManager.active_relics.assign(_before_practice.relics)
+		for key in ["green_seed", "gold"]:
+			if _before_practice.run_metrics.has(key):
+				run_metrics[key] = _before_practice.run_metrics[key]
+	else:
+		iniciar_letania()
+	run_metrics.listener_roll = 6
+	current_map = load("res://scripts/map/verde.gd").generate(run_metrics.green_seed)
+	current_enemy_path = path
+	for i in current_map.nodes.size():
+		if current_map.nodes[i].target_enemy == path:
+			last_visited_node_idx = i
+			break
+	if seven_masks:
+		last_visited_node_idx = current_map.nodes.size() - 1
+		run_metrics.coro_seed = run_metrics.green_seed
+
 func end_practice():
 	if not practice:return
 	RelicManager.active_relics.assign(_before_practice.relics)
 	_before_practice.erase("relics")
 	for key in _before_practice:set(key,_before_practice[key])
 	_before_practice.clear()
+	dev_duel = false
 	practice=false
 
 

@@ -89,7 +89,14 @@ func _ready() -> void:
 		debug_menu.toggle_btn.theme = RitualDesign.get_theme()
 		debug_menu.toggle_btn.theme_type_variation = "RitualSecondary"
 		debug_menu.toggle_btn.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-		debug_menu.toggle_btn.offset_left = -110;debug_menu.toggle_btn.offset_right = -36
+		debug_menu.instalar_duelos(_ensayar_enemigo)
+		debug_menu.toggle_btn.text = "DEV · Combates   L3"
+		debug_menu.panel.visibility_changed.connect(func():
+			if not debug_menu.panel.visible: _select_next.call_deferred()
+		)
+		debug_menu.toggle_btn.add_theme_color_override("font_color", Color("edca85"))
+		debug_menu.toggle_btn.offset_left = -246
+		debug_menu.toggle_btn.offset_right = -36
 		debug_menu.toggle_btn.offset_top = -74;debug_menu.toggle_btn.offset_bottom = -30
 		debug_menu.add_all_cards_requested.connect(func():
 			RunState.add_all_cards_to_deck()
@@ -98,6 +105,22 @@ func _ready() -> void:
 		debug_menu.force_event_requested.connect(func(event_id: String):
 			_show_event_modal(event_id)
 		)
+
+func _ensayar_enemigo(clave: String) -> void:
+	if _transitioning or RunState.practice or shell.modal.visible or RestRules.has_pending_visit(): return
+	for overlay in [deck_viewer, codex_ui, _event_ui, _rest_ui, _relic_selection_ui]:
+		if is_instance_valid(overlay) and overlay.visible: return
+	var path := "res://resources/enemies/la_congregacion.tres"
+	if clave in Green.FOES.values():
+		path = "res://resources/umbral/" + clave + ".tres"
+	elif clave not in ["coro", "clasica"]:
+		return
+	_transitioning = true
+	RunState.begin_dev_duel(path, clave == "coro")
+	if get_tree().change_scene_to_file("res://scenes/combat/combat_prototype.tscn") != OK:
+		RunState.end_practice()
+		_transitioning = false
+		push_error("No se pudo abrir el duelo de prueba.")
 
 func _build_ritual_map() -> void:
 	$Background.color = RitualDesign.INK
@@ -218,6 +241,7 @@ func render_map() -> void:
 
 func _select_next():
 	if _transitioning or not is_inside_tree() or shell.modal.visible:return
+	if $DebugMenu.panel.visible:return
 	if get_viewport().gui_get_focus_owner() is LineEdit:return
 	for overlay in [deck_viewer,codex_ui,_event_ui,_rest_ui,_relic_selection_ui]:
 		if is_instance_valid(overlay) and overlay.visible:return
@@ -300,6 +324,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel") or _transitioning: return
+	if $DebugMenu.panel.visible:
+		$DebugMenu.panel.hide()
+		get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(_rest_ui) and _rest_ui.visible: return
 	if is_instance_valid(_relic_selection_ui) and _relic_selection_ui.visible: return
 	if deck_viewer.visible or (is_instance_valid(codex_ui) and codex_ui.visible) or (is_instance_valid(_event_ui) and _event_ui.visible): return
@@ -428,6 +456,9 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 		_unlock_map()
 		return
 	
+	if Green.green() and is_instance_valid(loading) and not node_data.target_enemy.is_empty():
+		await loading.preparar_entrada(node_data.target_enemy)
+		if not is_inside_tree():return
 	var fade_tween = create_tween()
 	fade_tween.tween_property(fade_rect, "modulate:a", 1.0, .16 if Green.green() else 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	

@@ -224,7 +224,15 @@ func _sync_eye_mark() -> void:
 func set_combat_preview(context: Dictionary) -> void:
 	if combat_preview==context: return
 	combat_preview = context.duplicate()
-	if is_node_ready(): _update_visuals()
+	if not is_node_ready():return
+	# Al apuntar cambia el cálculo, pero se mantienen ilustración, runas y estilo.
+	if folio and folio.visible and view_mode==ViewMode.HAND and base_card_data and base_card_data.id.begins_with("bv_"):
+		var texto=CardFaceRules.compact(self)
+		if description_label.text!=texto:
+			description_label.text=texto
+			folio.queue_redraw()
+		return
+	_update_visuals()
 
 ## Texto mecánico legible; no se alteran cifras mediante corrupción de texto.
 func get_effect_description() -> String:
@@ -480,7 +488,12 @@ var is_playable: bool = true
 var _conviction_discount_active: bool = false
 var _conviction_discount_cost: int = 0
 	
+var _ultimo_estado_folio:Variant=null
 func set_playable(value: bool) -> void:
+	if folio and folio.visible and view_mode==ViewMode.HAND and not is_madness_blocked:
+		if _ultimo_estado_folio==value and is_playable==value:return
+		_ultimo_estado_folio=value
+	else:_ultimo_estado_folio=null
 	is_playable = value
 	if not is_node_ready(): return
 
@@ -502,6 +515,7 @@ func set_playable(value: bool) -> void:
 	_apply_conviction_discount_visuals()
 
 func set_conviction_discount(active: bool, discounted_cost: int = 0) -> void:
+	if folio and folio.visible and view_mode==ViewMode.HAND and active==_conviction_discount_active and discounted_cost==_conviction_discount_cost:return
 	_conviction_discount_active = active
 	_conviction_discount_cost = max(0, discounted_cost)
 	if is_node_ready():
@@ -619,7 +633,7 @@ func animate_to_position_enhanced(
 	target_pos = pos
 	target_rot = rot
 	if dealing: return
-	if RunState.letania and is_locked and scale==Vector2.ZERO:
+	if RunState.letania and is_locked and (preparar_frente or scale==Vector2.ZERO):
 		_deal()
 		return
 	
@@ -733,8 +747,12 @@ func _update_visuals() -> void:
 	# mostrando el nombre de una carta que el jugador no posee.
 	var identity: CardData = base_card_data if base_card_data else card_data
 	var corrupted_name = _corrupt_text(identity.card_name, current_threshold)
-	name_label.text = corrupted_name
-	name_label.add_theme_color_override("font_color", CLEA_GOLD)
+	# FolioFace escribe el nombre del original. Evitar que la etiqueta
+	# oculta cargue fuentes de sustitución para runas y kanji aleatorios.
+	# Se conservan las llamadas aleatorias de _corrupt_text.
+	if view_mode!=ViewMode.HAND or not identity.id.begins_with("bv_"):
+		name_label.text = corrupted_name
+		name_label.add_theme_color_override("font_color", CLEA_GOLD)
 	
 	# Escalar dinámicamente el badge de coste
 	cost_badge.custom_minimum_size = Vector2(24, 24) * internal_scale
@@ -792,6 +810,14 @@ func _update_visuals() -> void:
 		glow_style.corner_radius_bottom_left = int(12 * internal_scale)
 		glow_node.add_theme_stylebox_override("panel", glow_style)
 		if not is_hovered: glow_node.modulate.a = 0.0
+
+	# FolioFace pinta directamente el arte, las runas y el coste. Se mantienen
+	# el contorno y el resplandor, sin maquetar el panel clásico oculto.
+	if view_mode==ViewMode.HAND and identity.id.begins_with("bv_") and identity.video_path.is_empty() and not is_madness_blocked:
+		description_label.text=CardFaceRules.compact(self)
+		_apply_ritual_face()
+		_apply_conviction_discount_visuals()
+		return
 
 	# 3. Badge de categoría
 	var badge_container = type_label.get_parent()
@@ -853,14 +879,18 @@ func _update_visuals() -> void:
 	_apply_conviction_discount_visuals()
 
 var folio:Control
+func preparar_folio():
+	if folio:return
+	folio=preload("res://scripts/cards/folio_face.gd").new()
+	folio.card=self
+	visual_root.add_child(folio)
+	folio.z_index=5
+	folio.visible=false
+
 func _apply_ritual_face() -> void:
 	var use_folio:=base_card_data.id.begins_with("bv_")
 	if use_folio or folio:
-		if not folio:
-			folio=preload("res://scripts/cards/folio_face.gd").new()
-			folio.card=self
-			visual_root.add_child(folio)
-			folio.z_index=5
+		preparar_folio()
 		visual_root.clip_children=CanvasItem.CLIP_CHILDREN_DISABLED if use_folio and view_mode==ViewMode.HAND else CanvasItem.CLIP_CHILDREN_AND_DRAW
 		folio.visible=use_folio and not is_madness_blocked and view_mode!=ViewMode.BACK
 		content_layer.visible=not use_folio and not is_madness_blocked
@@ -1134,6 +1164,7 @@ func _on_tooltip_dismissed() -> void:
 	tooltip_dismissed.emit()
 
 var dealing:=false
+var preparar_frente:=false
 var cover:Control
 const DEAL_TIME:=.265
 func _deal():
@@ -1147,6 +1178,10 @@ func _deal():
 		var phase:=smoothstep(0.,1.,p)
 		var arc:=sin(PI*p)
 		var y:=lerpf(.33,1.,phase)+arc*.15
+		# Se prepara la cara mientras aún está tapada por el reverso.
+		if preparar_frente and p>=.17:
+			preparar_frente=false
+			folio.queue_redraw()
 		cover.visible=p<.5
 		scale=Vector2(maxf(.025,y*absf(cos(PI*p))),y)
 		position=origin.lerp(target_pos,phase)+Vector2.UP*arc*138

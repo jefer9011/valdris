@@ -18,7 +18,7 @@ func setup(combat):
 	mouse_filter=MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	is_pack=c.ring!=null and c.ring.pack
-	if c.ring or c.captain or c.witness or c.dancer:
+	if c.ring or c.captain or c.witness or c.dancer or c.coro52:
 		for i in (3 if is_pack else 1):
 			var chip:=Control.new()
 			add_child(chip)
@@ -64,12 +64,14 @@ func explain(node:Control,title:String,content:Callable):
 	if not node is Button:node.focus_mode=FOCUS_ALL
 
 func _source(_i:int):
+	if c.coro52:return c.coro52
 	return c.ring if c.ring else (c.captain if c.captain else (c.dancer if c.dancer else c.witness))
 
 func _model(i:int):
 	return c.ring.members[i] if c.ring else c.enemy
 
 func _entry(i:int)->Dictionary:
+	if c.coro52:return c.coro52.intencion57()
 	var a=_source(i)
 	var m=_model(i)
 	var hidden:bool=c.interpreter!=null and not a.known()
@@ -113,9 +115,17 @@ func _entry(i:int)->Dictionary:
 		if rule and not details.contains(rule):details=rule+"\n"+details
 	if is_pack:details=details.replace("     /     "," · ").replace("     ·     "," · ")
 	if key.type=="BIND":col=CombatPalette.VULNERABLE
+	if c.captain and c.captain.phase == 3 and not m.stun_turns:
+		# Es una reacción, no una intención de ganar cero de bloqueo.
+		var refleja: bool = c.captain.mirror()
+		return {"icon":"mirror" if refleja else "guard", "color":Metal.GOLD,
+			"value":"100%" if refleja else str(c.captain.guard_damage()),
+			"ancho":134 if refleja else 96, "hidden":false, "text":text,
+			"title":m.enemy_data.enemy_name+"  ·  "+text, "detail":details}
 	return {"value":-1 if hidden else m.get_intent_value(key),"icon":icon,"text":text,"color":col,"title":(text if c.witness else m.enemy_data.enemy_name+"  ·  "+text),"detail":details,"hidden":hidden}
 
 func _panel(i:int)->Rect2:
+	if c.coro52:return Rect2(c.coro52.axis()-420.,95.,180.,56.)
 	if c.ring:return c.ring.panel(i)
 	var a=_source(i)
 	return Rect2(a.eye().x+199,132,230,44) if c.witness else Rect2(a.feet().x-115,86+preload("res://scripts/ui/ritual/escenario.gd").margin(size),230,44)
@@ -137,8 +147,13 @@ func _paint(i:int):
 		strip.set_corner_radius_all(14)
 		strip.shadow_size=7
 		strip.shadow_color=Color("06040966")
-		chip.draw_style_box(strip,Rect2(26,9,70,38))
-		chip.draw_string(font,Vector2(54,37),str(entry.value),HORIZONTAL_ALIGNMENT_CENTER,39,24,entry.color)
+		chip.draw_style_box(strip,Rect2(26,9,chip.size.x-26,38))
+		chip.draw_string(font,Vector2(54,37),str(entry.value),HORIZONTAL_ALIGNMENT_CENTER,chip.size.x-57,24,entry.color)
+		if entry.get("rito","")!="":
+			chip.draw_string_outline(font,Vector2(-37,77),entry.rito,HORIZONTAL_ALIGNMENT_CENTER,chip.size.x+74,17,4,Color("100914"))
+			chip.draw_string(font,Vector2(-37,77),entry.rito,HORIZONTAL_ALIGNMENT_CENTER,chip.size.x+74,17,Metal.GOLD)
+		if entry.get("hereda",false):
+			preload("res://scripts/ui/ritual/astro41.gd").star(chip,Vector2(chip.size.x-3,10),9.,Metal.GOLD)
 	var ink:Color=entry.color
 	chip.draw_circle(p,27,Color("0d090ad9" if hot else "0d090aa8"),true,-1,true)
 	chip.draw_arc(p,26,0,TAU,48,Metal.IVORY if chip==previous or chip.has_focus() else Metal.LINE,2,true)
@@ -178,17 +193,18 @@ func _process(dt:float):
 		chip.visible=is_instance_valid(m) and m.current_health>0 and a.visible
 		if not chip.visible:continue
 		var entry:=_entry(i)
-		var span:=Vector2(56 if entry.hidden else 96,56)
+		var span:=Vector2(56 if entry.hidden else entry.get("ancho",96),56)
 		var rect:=Rect2(_panel(i).get_center()-span*.5,span)
 		chip.position=rect.position
 		chip.size=rect.size
 		if entry!=chip.get_meta("entry",{}):
 			chip.set_meta("entry",entry)
 			chip.queue_redraw()
-		var foot:Vector2=a.origin()+Vector2(a.SIZE*.5,a.SIZE*.93) if c.witness else (a.feet(i) if c.ring else a.feet())
+		var foot:Vector2=rect.end if c.coro52 else a.origin()+Vector2(a.SIZE*.5,a.SIZE*.93) if c.witness else (a.feet(i) if c.ring else a.feet())
 		var width:=158 if is_pack else 170
 		var area:=Rect2(foot.x-width,rect.end.y,width*2,foot.y+62-rect.end.y)
 		if c.witness:area=Rect2(foot.x-202,86,404,618)
+		if c.coro52:area=rect.grow_individual(0,0,0,26 if entry.rito!="" else 0)
 		if rect.has_point(cursor) or area.has_point(cursor) or chip.has_focus():
 			active=chip
 			title=entry.title

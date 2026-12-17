@@ -32,8 +32,8 @@ func _process(delta:float) -> void:
 			target=float(battle.captain.mirror() or battle.captain.charged)
 			strike=battle.captain.clip.begins_with("cross")
 		"bailarin":
-			target=float(battle.dancer.coda)
-			strike=battle.dancer.clip.begins_with("llanto") or battle.dancer.clip.begins_with("giro")
+			target=float(battle.coro52.dark) if battle.coro52 else float(battle.dancer.coda)
+			strike=battle.coro52.gesture>.6 if battle.coro52 else (battle.dancer.clip.begins_with("llanto") or battle.dancer.clip.begins_with("giro"))
 		"interprete":
 			target=float(battle.interpreter.known())
 			strike=battle.interpreter.casting

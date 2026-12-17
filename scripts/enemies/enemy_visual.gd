@@ -343,6 +343,10 @@ func set_damage_context(multiplier: float, vulnerable: bool, player_block: int, 
 	_update_intention_ui()
 
 func get_intent_value(intent: Dictionary) -> int:
+	if stun_turns>0:return 0
+	return _base_value(intent)+int(intent.get("echo",0))
+
+func _base_value(intent: Dictionary) -> int:
 	if stun_turns > 0: return 0
 	match intent.get("type", ""):
 		"ATTACK", "ATTACK_DEBUFF", "ATTACK_IGNORE_BLOCK", "ATTACK_MULTI", "ATTACK_DRAIN":
@@ -384,7 +388,13 @@ func get_intent_description(intent: Dictionary) -> String:
 	if not enemy_data.tactical_hint.is_empty(): text += "\n" + enemy_data.combat_role + " · " + enemy_data.tactical_hint
 	return text
 
+var choir52
 func active_intention() -> Dictionary:
+	var original:=_base_intent()
+	if choir52:return choir52.order(original)
+	return original
+
+func _base_intent() -> Dictionary:
 	if is_downed:
 		return {"type":"REVIVE_SELF","name":"Volver del polvo","value":ceili(enemy_data.max_health*0.35),"description":"Se levanta con un 35% de su vida. Remátalo con otro ataque antes de que actúe."}
 	return enemy_data.get_intention(current_intention_index,phase_two_active)
@@ -488,6 +498,7 @@ func advance_turn() -> void:
 	if weak_turns > 0:
 		weak_turns -= 1
 	_update_status_ui()
+	if choir52 and choir52.ahead:choir52.sequence.advance()
 	current_intention_index += 1
 	_update_intention_ui()
 

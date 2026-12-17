@@ -1,5 +1,7 @@
 class_name DeckManager
 extends Node
+
+signal reparto_iniciado(total: int)
 ## Gestiona el mazo, el descarte y el robo de cartas.
 
 signal pile_counts_changed(draw_size: int, discard_size: int)
@@ -33,6 +35,7 @@ func draw_cards(count: int, current_hand_count: int, is_locura: bool) -> void:
 	if is_locura and not madness_card_blocked_this_turn:
 		blocked_idx = randi_range(0,actual_count-1)
 
+	reparto_iniciado.emit(current_hand_count+actual_count)
 	for i in range(actual_count):
 		if current_hand_count + i >= MAX_HAND_SIZE:
 			break

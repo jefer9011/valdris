@@ -9,6 +9,9 @@ class_name HandManager
 @export var max_rotation_deg: float = 4.0 # Inclinación máxima en extremos
 
 # Array estable de cartas en mano
+# La tanda conoce su tamaño antes del primer vuelo. Los huecos reservados
+# solo afectan a la geometría, nunca al recuento lógico ni al descarte.
+var plazas_reparto:=0
 var pending:=false
 func schedule():
 	if pending:return
@@ -47,7 +50,7 @@ func reorganize_hand(use_delay: bool = false) -> void:
 	var valid_cards = cards_in_hand.filter(
 		func(c): return is_instance_valid(c) and c is CardVisual and not c.is_leaving and not c.is_queued_for_deletion()
 	)
-	var card_count = valid_cards.size()
+	var card_count = maxi(valid_cards.size(),plazas_reparto)
 	if card_count == 0:
 		return
 
@@ -64,7 +67,7 @@ func reorganize_hand(use_delay: bool = false) -> void:
 	var total_span = (card_count - 1) * spacing
 	var start_x = center_x - (total_span / 2.0) - (card_w / 2.0)
 
-	for i in range(card_count):
+	for i in range(valid_cards.size()):
 		var card: CardVisual = valid_cards[i]
 		card.hand_index = i
 		var half_gap:float=minf(spacing,card_w)*.5

@@ -7,12 +7,12 @@
 script = ExtResource("2_script")
 enemy_name = "Capitán del Velo"
 combat_role = "Duelista"
-tactical_hint = "Guardia devuelve 1. El Espejo refleja el primer ataque o carga Aguja. Tres defensas seguidas provocan una burla."
-max_health = 58
+tactical_hint = "Guardia devuelve 1 y, con 27 de vida o menos, 2. El Espejo refleja el primer ataque o carga Aguja. Tres defensas seguidas provocan una burla."
+max_health = 82
 art_texture = ExtResource("1_art")
 intentions = [
-{"name":"Aguja","type":"ATTACK","value":11,"description":"Dos ataques suman 6 a Aguja."},
 {"name":"Reverencia","type":"ATTACK","value":14,"description":"Dos cortes cruzados."},
-{"name":"La sonrisa vacía","type":"ATTACK","value":10,"description":"Pierdes 8 de cordura."},
-{"name":"Espejo áureo","type":"BLOCK","value":0,"description":"Devuelve el primer ataque o carga Aguja."}
+{"name":"Espejo áureo","type":"BLOCK","value":0,"description":"Refleja el primer ataque al 100 % o carga Aguja +8."},
+{"name":"Aguja","type":"ATTACK","value":11,"description":"Dos ataques suman 6 a Aguja."},
+{"name":"La sonrisa vacía","type":"ATTACK","value":10,"description":"Pierdes 8 de cordura."}
 ]

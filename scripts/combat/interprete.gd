@@ -12,6 +12,7 @@ var casting := false
 var echo_label:Label
 
 func setup(combat,restored:bool) -> void:
+	reserva_clips=Banco.en_combate(self,"voz")
 	super.setup(combat,true)
 	pages.clear()
 	battle.madness_eye.modulate.a=0.35
@@ -72,6 +73,18 @@ func animate(key:String) -> void:
 
 func rest() -> void:
 	animate("idle")
+	preparar_turno()
+
+func preparar_turno():
+	if not reserva_clips:return
+	var w=str(word)
+	var siguiente=str((((1664525*verse+1013904223)&0xffffffff)*3)>>32)
+	if last_turn<0:
+		reserva_clips.turno(["idle"+w,"idle"+siguiente,"hurt"+siguiente,"heavy"+siguiente])
+		return
+	var clips=["idle"+w,"hurt"+w,"heavy"+w,"song"+w,"idle"+siguiente,"end"+w]
+	if word==2:clips.append("cut2")
+	reserva_clips.turno(clips)
 
 func hurt(model:EnemyVisual,strong:bool) -> void:
 	var dead:=model.current_health<=0

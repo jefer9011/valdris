@@ -17,7 +17,10 @@ var title: Label
 var action: Label
 var detail: Label
 var notice: Label
+var reserva_clips
+const Banco=preload("res://scripts/map/encounter_cache.gd")
 func setup(combat, restoring: bool) -> void:
+	reserva_clips=Banco.en_combate(self,"bailarin")
 	battle = combat
 	battle.combat_ui.ritual_layout.reflow()
 	battle.enemy.hide()
@@ -112,7 +115,18 @@ func play(key: String, repeating := false) -> void:
 	for page in ceili(data[0]/20.0):
 		sheets.append(load("res://art/bailarin/%s_%d.png" % [clip,page]))
 
+func preparar_turno():
+	if not reserva_clips:return
+	var sufijo=str(int(coda))
+	var golpe:String=["filo","giro","llanto"][phase]
+	var clips=["idle"+sufijo,"crush"+sufijo,"hit"+sufijo,golpe+sufijo,golpe+"guard"+sufijo]
+	if not coda and battle.enemy.current_health<=76:
+		clips.append_array(["coda1","idle1","crush1","hit1"])
+	if coda:clips.append("fall1")
+	reserva_clips.turno(clips)
+
 func rest() -> void:
+	preparar_turno()
 	play("idle",true)
 
 func flash(text: String) -> void:

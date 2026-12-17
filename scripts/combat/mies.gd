@@ -5,7 +5,51 @@ var foreground:=false
 var tick:=-1
 var omen:=false
 var breeze:=0.0
+# Cada instancia contiene 6 tramos de tallo, nueve granos y nueve aristas.
+# La geometría se comparte y el reloj sigue siendo el de la escena.
+static var tallo:ArrayMesh
+var viento:ShaderMaterial
+func _ready():
+	if foreground or omen or DisplayServer.get_name()=="headless":return
+	if not tallo:
+		var vertices=PackedVector2Array()
+		var indices=PackedInt32Array()
+		for tramo in 24:
+			var i=vertices.size()
+			for esquina in 4:vertices.append(Vector2(tramo,esquina))
+			indices.append_array([i,i+1,i+2,i+2,i+1,i+3])
+		var a=[]
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX]=vertices
+		a[Mesh.ARRAY_INDEX]=indices
+		tallo=ArrayMesh.new()
+		tallo.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+		tallo.custom_aabb=AABB(Vector3(-110,-210,-1),Vector3(220,230,2))
+	var campo=MultiMesh.new()
+	campo.transform_format=MultiMesh.TRANSFORM_2D
+	campo.use_colors=true
+	campo.use_custom_data=true
+	campo.mesh=tallo
+	campo.instance_count=304
+	for i in 304:
+		var x:=fmod(i*733.9,1920.)
+		var depth:=.5+.5*sin(i*41.6)
+		var y:=506+depth*87+sin(i*3.1)*18
+		var h:=46+depth*52+26*cos(i*7.1)+11*sin(x*.019)
+		var shade:=Color("93612f").lerp(Color("efd089"),.45+.45*sin(13*i))
+		shade.a=.17+depth*.28
+		campo.set_instance_transform_2d(i,Transform2D(0.,Vector2(x,y)))
+		campo.set_instance_color(i,shade)
+		campo.set_instance_custom_data(i,Color(x,h,9.+13.*sin(i),0.))
+	var lote=MultiMeshInstance2D.new()
+	lote.multimesh=campo
+	viento=ShaderMaterial.new()
+	viento.shader=preload("res://scripts/combat/espigas.gdshader")
+	lote.material=viento
+	lote.show_behind_parent=true
+	add_child(lote)
 func _process(_dt):
+	if viento:viento.set_shader_parameter("pulso",Vector2(farm.clock,farm.dark))
 	breeze+=_dt
 	var frame:=int((breeze if omen else farm.clock)*60)
 	if tick!=frame:
@@ -37,19 +81,16 @@ func _draw():
 			var mote:=base+Vector2(bend,-h*growth)-Vector2(35*phase,phase*(38+i%5*19))
 			draw_line(mote,mote+Vector2(3,6),Color(1,.87,.5,growth),2,true)
 		return
-	for i in 304:
+	for i in range(0,304,5):
 		var x:=fmod(i*733.9,1920.)
 		var depth:=.5+.5*sin(i*41.6)
 		var y:=506+depth*87+sin(i*3.1)*18
 		var wind:=sin(time*2.1-x*.006)+.42*sin(time*3.4-x*.012)
-		var length:=46+depth*52+26*cos(i*7.1)+11*sin(x*.019)
 		var shade:=Color("93612f").lerp(Color("efd089"),.45+.45*sin(13*i))
 		shade=shade.lerp(Color("806a66"),farm.dark*.76)
 		shade.a=.17+depth*.28
-		stalk(Vector2(x,y),length,9+wind*length*.21+13*sin(i),shade,1.0)
-		if i%5==0:
-			var seed_pos:=Vector2(fposmod(x+time*32,1920),y-124+22*sin(i+time))
-			draw_line(seed_pos,seed_pos+Vector2(5,wind*2),shade,1.7,true)
+		var seed_pos:=Vector2(fposmod(x+time*32,1920),y-124+22*sin(i+time))
+		draw_line(seed_pos,seed_pos+Vector2(5,wind*2),shade,1.7,true)
 
 func _border(time:float):
 	# Espigas a contraluz, en los márgenes del folio de augurio.

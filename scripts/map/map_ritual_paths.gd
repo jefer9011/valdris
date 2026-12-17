@@ -14,6 +14,8 @@ func _process(delta: float) -> void:
 	queue_redraw()
 const ATLAS=preload("res://art/votos/atlas.png")
 func _draw() -> void:
+	var vista:=get_global_transform_with_canvas().affine_inverse()*get_viewport_rect()
+	vista=vista.grow(34.)
 	var green:=preload("res://scripts/map/verde.gd").green()
 	if green:
 		draw_texture_rect(ATLAS,Rect2(Vector2.ZERO,size),false,Color(.29,.34,.51))
@@ -21,17 +23,20 @@ func _draw() -> void:
 		for j in 360:
 			var phase:=j*3.71
 			var spot:=Vector2(size.x*(.5+.48*sin(phase))+10*sin(time*.4+phase),size.y*(.5+.49*cos(phase*.67))+20*cos(time*.5+phase))
+			if motion_enabled and not vista.has_point(spot):continue
 			var light:=Color(1,.88,.64,.49+.31*sin(time*1.3+phase))
 			if j%8==0:preload("res://scripts/ui/ritual/astro41.gd").star(self,spot,3.,light)
 			else:draw_circle(spot,1.25,light)
 	for level in levels:
 		var y: float = level.y
+		if motion_enabled and (y<vista.position.y or y>vista.end.y):continue
 		draw_line(Vector2(34,y),Vector2(size.x-34,y),Color(RitualDesign.BRONZE,.12),1,true)
 		draw_string(RitualDesign.heading_font(),Vector2(14,y-10),"%02d" % (level.column+1),HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color(RitualDesign.MUTED,.5))
 	for route in routes:
 		var a: MapNodeData = route.from
 		var b: MapNodeData = route.to
 		var points: PackedVector2Array = route.points
+		if motion_enabled and (minf(points[0].y,points[-1].y)>vista.end.y or maxf(points[0].y,points[-1].y)<vista.position.y):continue
 		var travelled := a.is_visited and b.is_visited
 		var available := a.is_visited and b.is_available
 		var highlighted := hover_node != null and (b == hover_node or a == hover_node)
