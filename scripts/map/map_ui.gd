@@ -367,6 +367,8 @@ func _apply_auto_scroll() -> void:
 
 # --- Signal Handlers ---
 
+const Omens=preload("res://scripts/map/augurios.gd")
+
 func _on_node_selected(node_data: MapNodeData) -> void:
 	if RestRules.has_pending_visit() or (is_instance_valid(_rest_ui) and _rest_ui.visible): return
 	if _transitioning or node_data == null or not RunState.current_map.nodes.has(node_data): return
@@ -380,12 +382,25 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 	shell.enter_button.disabled = true
 	AudioManager.cue_162("papel")
 	_transition_title.text = Green.ROOMS[Green.mark(node_data.visual_symbol)][0] if Green.green() else MapRitualDesign.title(node_data.type)
+	var omen:Omens
+	var decision:Dictionary
 	if Green.green() and node_data.target_enemy.is_empty():
 		fade_rect.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		AudioManager.set_context("verde_augurio")
-		var choice:Array=await _green_choice("A" if node_data.visual_symbol=="?" else node_data.visual_symbol)
-		AudioManager.set_context("verde_mapa")
-		if choice.is_empty() or not Green.apply(choice):
+		var accepted:=false
+		if node_data.visual_symbol=="A" and Omens.ROOMS.has(node_data.column):
+			omen=Omens.new()
+			add_child(omen)
+			var key:String=Omens.ROOMS[node_data.column]
+			omen.show_chapter(key,shell.motion_enabled)
+			decision=await omen.chosen
+			accepted=Omens.apply(key,decision)
+		else:
+			var choice:Array=await _green_choice("A" if node_data.visual_symbol=="?" else node_data.visual_symbol)
+			accepted=not choice.is_empty() and Green.apply(choice)
+		if not accepted:
+			if omen:omen.queue_free()
+			AudioManager.set_context("verde_mapa")
 			_unlock_map()
 			return
 	var viewport_h = scroll_container.size.y
@@ -403,6 +418,10 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 	_update_node_availability()
 	if Green.green() and node_data.target_enemy.is_empty():
 		if RunState.save_run_to_slot(progression_manager.current_slot)!=OK: push_warning("No se guardó el tramo.")
+		if omen:
+			await omen.conclude(decision)
+			omen.queue_free()
+		AudioManager.set_context("verde_mapa")
 		render_map()
 		_apply_auto_scroll()
 		_unlock_map()

@@ -1,0 +1,264 @@
+extends CanvasLayer
+## El nombre prestado. Las salas A conservan sus símbolos y conexiones al guardar.
+const Green=preload("res://scripts/map/verde.gd")
+const Journal=preload("res://scripts/ui/ritual/journal.gd")
+const Astro=preload("res://scripts/ui/ritual/astro41.gd")
+const ROOMS={1:"pozo",3:"mercader",7:"oraculo",11:"teatro"}
+const ART={
+	"pozo":preload("res://art/events/el_pozo_de_voces.png"),
+	"mercader":preload("res://art/events/mercader_susurros.png"),
+	"oraculo":preload("res://art/events/el_oraculo_de_hueso.png"),
+	"teatro":preload("res://art/events/teatro_hali.png")
+}
+const CARDS={
+	"voz":preload("res://resources/letania/voz.tres"),
+	"hilo":preload("res://resources/letania/hilo.tres"),
+	"bronce":preload("res://resources/letania/bronce.tres"),
+	"vigilia":preload("res://resources/letania/vigilia.tres")
+}
+signal chosen(option:Dictionary)
+signal finished
+var book:Dictionary
+var stack:VBoxContainer
+var actions:VBoxContainer
+var picture:TextureRect
+var motion:=true
+var clock:=0.
+var resolved:=false
+var locked:=false
+var accent:=Color("ebc17b")
+var pen:Control
+var response:Label
+var skip:Button
+var ink_tween:Tween
+var receipt:=""
+
+static func option(id:String,text:String,reply:String,hp:=0,mind:=0,gold:=0,card:="")->Dictionary:
+	return {"id":id,"text":text,"reply":reply,"hp":hp,"mind":mind,"gold":gold,"card":card}
+
+static func chapter(key:String)->Dictionary:
+	var history:Dictionary=RunState.run_metrics.get("nombre_prestado",{})
+	var low:=RunState.player_current_sanity<50
+	var title:=""
+	var line:=""
+	var whisper:=""
+	var options:Array=[]
+	match key:
+		"pozo":
+			title="El pozo de las voces"
+			line="El cubo sube seco. En el fondo, alguien ensaya tu nombre hasta acertar con la voz de tu madre.\n\n—Clea, cuando llamen a los que faltan, ¿contesto por ti?"
+			whisper="Bajo el agua entiendes otra voz. «Me llamo Inés. Aquí abajo se me olvida»."
+			options=[
+				option("prestar","Prestarle tu nombre","—Solo hasta el alba —dices.\nEl eco te da las gracias antes de que abras la boca.",0,-9,0,"voz"),
+				option("tirar","Tirar de la cuerda","La soga te abre las palmas. Al otro extremo hay una campanilla de escuela. Por fin recuerdas la salida.",-4,14),
+				option("callar","Tapar el brocal","Una piedra basta. Un rato después, tus propias pisadas empiezan a llamarte.")]
+			if low:options.append(option("ines","Responder «Inés»","—¡Esa soy yo!\nEl cubo vuelve con una cinta de pelo. Te la anudas al pulso.",5,-6))
+		"mercader":
+			title="El mercader de susurros"
+			line="El mercader acerca una caja a tu oído. Dentro se oye el roce de un vestido al sentarse.\n\n—Vendo el último minuto antes de que se alzara el telón."
+			if history.get("pozo")=="prestar":line="—Ya viniste esta mañana, Clea.\n\nTe enseña un recibo con tu firma. La letra es de una niña. Dentro de la caja, alguien contiene la risa."
+			whisper="Lees el precio cosido al forro. «Un recuerdo de casa»."
+			options=[
+				option("comprar","Comprar el minuto","Oyes al acomodador contar las butacas. Al llegar a la trece, vuelve a empezar.",0,0,-16,"vigilia"),
+				option("vender","Vender el camino de vuelta","Te paga con monedas tibias. Sabes dónde naciste. Ya no sabes llegar.",0,-10,22),
+				option("pasar","Dejar la caja cerrada","El mercader se aparta. Desde la caja te desean buen viaje.")]
+			if low:options.append(option("coser","Descoser el forro","La hebra se desliza bajo tu piel. Ahora sabes por qué nunca se cierran las cortinas.",-4,0,0,"hilo"))
+		"oraculo":
+			title="El oráculo de hueso"
+			line="Tres vasijas tiemblan sobre una columna de vértebras.\n\n—Uno de estos cuencos guarda el aplauso que despertó al rey. ¿Cuál romperás?"
+			if history.get("mercader")=="comprar":line="Reconoces la voz del acomodador entre las vértebras.\n\n—Trece —susurra. La vasija del centro responde con un aplauso."
+			whisper="La inscripción cambia bajo tu dedo. «El público sigue dentro»."
+			options=[
+				option("romper","Romper el cuenco del centro","De los fragmentos sale un millar de manos aplaudiendo. Una de ellas se queda entre las tuyas.",-5,0,0,"bronce"),
+				option("agua","Beber del cuenco frío","Sabe a lluvia. Por un momento, el dolor pertenece a otra persona.",9,-11),
+				option("enterrar","Enterrar los tres","La tierra amortigua el aplauso hasta que parece un corazón.")]
+			if low:options.append(option("silencio","Pedir silencio en la lengua de la Obra","Por primera vez en años, el oráculo cierra la boca.",0,18,-8))
+		"teatro":
+			title="La última butaca de Hali"
+			line="Una máscara de cera espera en la butaca trece. Al inclinarte, oyes una voz pequeña.\n\n—Si nadie dice mi nombre, me toca salir a escena otra vez."
+			match history.get("pozo",""):
+				"prestar":line="En el programa figura tu nombre. Una niña con tu voz se asoma entre las cortinas.\n\n—Dijiste que al alba vendrías por él."
+				"ines":line="La cinta de tu muñeca se tensa hacia la butaca trece.\n\n—Inés —dices. Por primera vez, la niña se vuelve."
+			if history.get("oraculo")=="romper":line+="\nEl aplauso vuelve a nacer entre tus manos."
+			whisper="Al dorso del programa aparece la última indicación. «La suplente puede abandonar la sala»."
+			options=[
+				option("ocupar","Ocupar su lugar","La niña cruza el patio de butacas. Aguantas el peso de todas las miradas hasta que oyes cerrarse la puerta.",-6,20),
+				option("fuego","Quemar el programa","Las letras se enroscan como pelo al fuego. La máscara cae vacía.",12,-14),
+				option("irse","Salir antes del saludo","—Hasta mañana, Clea.\nLa función empieza de nuevo.")]
+			if low or history.get("pozo")=="ines":
+				options.append(option("libre","Llamar a Inés por su nombre","—Presente.\nLa puerta se abre. Esta vez oyes dos pares de pasos sobre la grava.",6,6))
+	return {"key":key,"title":title,"line":line,"whisper":whisper if low else "","options":options}
+
+static func allowed(o:Dictionary)->bool:
+	return RunState.player_current_health+o.hp>0 and Green.gold()+o.gold>=0
+
+static func cost(o:Dictionary)->String:
+	var terms:=PackedStringArray()
+	var hp:=mini(o.hp,RunState.player_max_health-RunState.player_current_health)
+	var mind:=clampi(o.mind,-RunState.player_current_sanity,RunState.player_max_sanity-RunState.player_current_sanity)
+	for pair in [[hp,"vida"],[mind,"cordura"],[o.gold,"oro"]]:
+		if pair[0]!=0:terms.append("%+d %s"%pair)
+	if o.card!="":terms.append("Añade "+CARDS[o.card].card_name)
+	return "  ·  ".join(terms) if terms.size() else "Sin coste"
+
+static func apply(key:String,o:Dictionary)->bool:
+	if o.is_empty() or not allowed(o):return false
+	var history:Dictionary=RunState.run_metrics.get("nombre_prestado",{})
+	if history.has(key) or not chapter(key).options.has(o):return false
+	if not Green.apply([o.text,o.hp,o.mind,o.gold,key+"_"+o.id]):return false
+	if o.card!="":RunState.current_deck.append(CARDS[o.card])
+	history[key]=o.id
+	RunState.run_metrics.nombre_prestado=history
+	return true
+
+func show_chapter(key:String,animate:bool):
+	layer=85
+	motion=animate
+	book=chapter(key)
+	accent={"pozo":Color("98d5e6"),"mercader":Color("ffca79"),"oraculo":Color("e9d9b8"),"teatro":Color("d5abfb")}[key]
+	var shade:=ColorRect.new()
+	shade.color=Color("05040ae9")
+	add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel:=PanelContainer.new()
+	shade.add_child(panel)
+	Journal.frame(panel,38)
+	panel.custom_minimum_size=Vector2(1390,814)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal=Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical=Control.GROW_DIRECTION_BOTH
+	var row:=HBoxContainer.new()
+	panel.add_child(row)
+	row.add_theme_constant_override("separation",48)
+	picture=TextureRect.new()
+	picture.texture=ART[key]
+	picture.custom_minimum_size=Vector2(486,729)
+	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.clip_contents=true
+	row.add_child(picture)
+	pen=Control.new()
+	pen.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	picture.add_child(pen)
+	pen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pen.draw.connect(_paint)
+	stack=VBoxContainer.new()
+	stack.theme=RitualDesign.get_theme()
+	stack.alignment=BoxContainer.ALIGNMENT_CENTER
+	stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	stack.add_theme_constant_override("separation",16)
+	row.add_child(stack)
+	stack.add_child(RitualDesign.label("EL NOMBRE PRESTADO     ✦     %d VIDA    ·    %d CORDURA    ·    %d ORO"%[RunState.player_current_health,RunState.player_current_sanity,Green.gold()],18,accent))
+	stack.add_child(RitualDesign.label(book.title,44,Color("ffdfac"),true))
+	response=RitualDesign.label(book.line,24)
+	response.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(response)
+	actions=VBoxContainer.new()
+	actions.add_theme_constant_override("separation",8)
+	stack.add_child(actions)
+	if book.whisper!="":
+		var voice:=RitualDesign.label(book.whisper,21,Color("d9baff"),true)
+		voice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		actions.add_child(voice)
+	var first:Button
+	for o in book.options:
+		var b:=Button.new()
+		b.disabled=not allowed(o)
+		Journal.choice(b,o.text,cost(o)+("   ·   Insuficiente" if b.disabled else ""))
+		b.custom_minimum_size.y=78
+		actions.add_child(b)
+		b.pressed.connect(_choose.bind(o))
+		if not b.disabled and first==null:first=b
+	skip=Button.new()
+	skip.text="Volver al mapa"
+	Journal.link(skip)
+	skip.custom_minimum_size.y=44
+	stack.add_child(skip)
+	skip.pressed.connect(_back)
+	var buttons:Array=actions.get_children().filter(func(n):return n is Button and not n.disabled)
+	buttons.append(skip)
+	for i in buttons.size():
+		var button:Button=buttons[i]
+		button.focus_neighbor_top=button.get_path_to(buttons[i-1])
+		button.focus_neighbor_bottom=button.get_path_to(buttons[(i+1)%buttons.size()])
+		button.focus_previous=button.focus_neighbor_top
+		button.focus_next=button.focus_neighbor_bottom
+		button.focus_neighbor_left=NodePath(".")
+		button.focus_neighbor_right=NodePath(".")
+	first.grab_focus()
+	if motion:
+		panel.modulate.a=0
+		panel.create_tween().tween_property(panel,"modulate:a",1.,.2)
+		response.visible_ratio=0
+		ink_tween=response.create_tween()
+		ink_tween.tween_property(response,"visible_ratio",1.,.6)
+	else:
+		set_process(false)
+		var sky=panel.get_node_or_null("Firmamento")
+		if sky:sky.hide()
+
+func _choose(o:Dictionary):
+	if locked or not allowed(o):return
+	locked=true
+	receipt=cost(o)
+	chosen.emit(o)
+
+func _back():
+	if locked:return
+	locked=true
+	if resolved:finished.emit()
+	else:chosen.emit({})
+
+func _unhandled_input(event):
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_back()
+
+func conclude(o:Dictionary):
+	resolved=true
+	actions.hide()
+	stack.get_child(0).text="EL NOMBRE PRESTADO     ✦     %d VIDA    ·    %d CORDURA    ·    %d ORO"%[RunState.player_current_health,RunState.player_current_sanity,Green.gold()]
+	if ink_tween:ink_tween.kill()
+	response.text=o.reply
+	response.visible_ratio=1.
+	var result:=RitualDesign.label(o.text+"    ·    "+receipt,20,accent)
+	result.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(result)
+	stack.move_child(result,skip.get_index())
+	skip.text="Continuar"
+	skip.focus_neighbor_top=NodePath(".")
+	skip.focus_neighbor_bottom=NodePath(".")
+	skip.focus_next=NodePath(".")
+	skip.focus_previous=NodePath(".")
+	skip.grab_focus()
+	AudioManager.cue_162("papel")
+	if motion:
+		response.modulate.a=.15
+		response.create_tween().tween_property(response,"modulate:a",1.,.32)
+	await get_tree().process_frame
+	locked=false
+	await finished
+
+func _process(dt):
+	clock+=dt
+	if is_instance_valid(pen):pen.queue_redraw()
+
+func _paint():
+	if not motion:return
+	var size:=pen.size
+	var t:=clock
+	var center:=size*Vector2(.5,.62)
+	if book.key=="pozo":
+		for j in 3:
+			var f:=fposmod(t*.32+j/3.,1.)
+			pen.draw_set_transform(size*Vector2(.245,.663),-.08,Vector2(1,.62))
+			pen.draw_arc(Vector2.ZERO,3+54*f,0,TAU,72,Color(accent,.35*sin(f*PI)),2,true)
+		pen.draw_set_transform(Vector2.ZERO)
+	for j in 40:
+		var f:=fposmod(t*(.055+.006*(j%6))+j*.618,1.)
+		var pos:=Vector2(size.x*(.5+.46*sin(j*7.34)+.035*sin(t+j)),size.y*(1.-f))
+		match book.key:
+			"mercader":pos.x+=38*sin(t+f*6+j)
+			"oraculo":pos=center+Vector2.from_angle(j*2.4+t*.22)*Vector2(173,238)*(.7+.25*sin(t+j))
+			"teatro":pos.y=size.y*f
+		Astro.star(pen,pos,(4. if j%6==0 else 1.8),Color(accent,(.86 if resolved else .53)*sin(f*PI)))
