@@ -20,6 +20,7 @@ var fx_at := Vector2.ZERO
 var impact_at := Vector2.ZERO
 var start_guard := 0.0
 var active_frame := 0
+var prepared41:=false
 var halo_time:=0.0
 
 func _ready() -> void:
@@ -130,18 +131,14 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO,108.0-i*8,Color(0.02,0.01,0.008,0.13-lift/460.0))
 	draw_set_transform(Vector2.ZERO)
 	tile(pose,active_frame,shift-FOOT-Vector2(0,lift))
-	if halo_time>0 and pose in ["guard","idle","lift"]:
-		var strength:=sin(PI*halo_time/0.88)
+	if (halo_time>0 or prepared41) and pose in ["guard","idle","lift"]:
+		var strength:=maxf(.68 if prepared41 else 0.,sin(PI*halo_time/0.88))
 		var halo:=Vector2(30 if pose=="idle" else 11,-247-8*(1-halo_time))
 		draw_set_transform(halo,0,Vector2(1,0.24))
 		for n in 4:
 			draw_arc(Vector2.ZERO,37+n,0,TAU,56,Color(1,.78,.36,strength*(.88 if n==0 else .13)),1.1,true)
 		draw_set_transform(Vector2.ZERO)
-		for i in range(-2,3):
-			var base:=halo+Vector2(i*14,4-abs(i)*2)
-			var tip:=base+Vector2(2*i,-strength*(21-4*abs(i)))
-			draw_line(base,tip,Color(1,.77,.32,.84*strength),1.25,true)
-			draw_circle(tip,1.65,Color(1,.9,.6,strength))
+		preload("res://scripts/ui/ritual/insignia.gd").symbol(self,halo+Vector2(0,-11),"crown",Color(1,.82,.42,strength),.92)
 	if not fx.is_empty():
 		var anchor := Vector2(224,304)
 		if fx == "fx0": anchor.y = 224

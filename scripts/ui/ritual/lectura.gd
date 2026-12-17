@@ -143,6 +143,10 @@ func _paint(i:int):
 	chip.draw_circle(p,27,Color("0d090ad9" if hot else "0d090aa8"),true,-1,true)
 	chip.draw_arc(p,26,0,TAU,48,Metal.IVORY if chip==previous or chip.has_focus() else Metal.LINE,2,true)
 	chip.draw_arc(p,22,0,TAU,48,Color(ink,.42),1,true)
+	if not entry.hidden:
+		var phase:=Time.get_ticks_msec()*.001
+		chip.draw_arc(p,30,phase,phase+2.25,36,Metal.GOLD,1.3,true)
+		preload("res://scripts/ui/ritual/astro41.gd").star(chip,p+Vector2.UP*30,5.5,Metal.IVORY)
 	if c.interpreter and entry.hidden:
 		chip.draw_texture_rect(c.interpreter.RUNES[c.interpreter.word],Rect2(p-Vector2(22,14),Vector2(44,28)),false)
 	else:
@@ -158,7 +162,12 @@ func _notification(what:int):
 	if what==NOTIFICATION_WM_MOUSE_EXIT:
 		cursor=Vector2(-1,-1)
 
+var arc_time:=0.
 func _process(dt:float):
+	arc_time+=dt
+	if arc_time>=.05:
+		arc_time=0.
+		for node in chips:node.queue_redraw()
 	var active:Control=null
 	var title:=""
 	var content:=""

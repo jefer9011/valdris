@@ -106,6 +106,7 @@ func _refresh_letania() -> void:
 	if not RunState.letania or not combat_ui.ritual_layout: return
 	var button := combat_ui.ritual_layout.faith
 	if not is_instance_valid(button): return
+	if is_instance_valid(player_visual):player_visual.clea.prepared41=bv.preparada
 	var state := "F · Cancelar −1" if bv.preparada else ("F · Preparar −1" if bv.carga else ("Agotada" if bv.recargada else "Plegaria ≥50"))
 	var controller=get_node_or_null("Mando")
 	var using_pad:bool=controller!=null and controller.pad>=0

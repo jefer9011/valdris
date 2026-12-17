@@ -60,22 +60,46 @@ func _render() -> void:
 	row.add_theme_constant_override("separation", 28)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.detail_overlay.get_node("CenterContainer").add_child(row)
-	var detail: CardVisual = CARD.instantiate()
-	row.add_child(detail)
-	source.copy_for_inspection(detail)
-	var reading := CardReadingPanel.new()
-	reading.custom_minimum_size = Vector2(480, 700)
-	row.add_child(reading)
-	reading.display(detail)
+	var art=source.base_card_data.art_texture if source.base_card_data else null
+	if full_art and art:
+		var image:=TextureRect.new()
+		image.texture=art
+		image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		var ratio:=float(art.get_width())/art.get_height()
+		var h:=minf(810.,1040./ratio)
+		image.custom_minimum_size=Vector2(h*ratio,h)
+		image.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		var mat:=ShaderMaterial.new()
+		mat.shader=preload("res://scripts/ui/ritual/arte41.gdshader")
+		image.material=mat
+		row.add_child(image)
+		preload("res://scripts/ui/ritual/astro41.gd").mount(image,"painting")
+	else:
+		var detail: CardVisual = CARD.instantiate()
+		row.add_child(detail)
+		source.copy_for_inspection(detail)
+		if source.base_card_data and source.base_card_data.id.begins_with("bv_"):
+			preload("res://scripts/ui/ritual/astro41.gd").mount(detail,"detail").z_index=20
+		var reading := CardReadingPanel.new()
+		reading.custom_minimum_size = Vector2(480, 700)
+		row.add_child(reading)
+		reading.display(detail)
 	var many := cards.size() > 1
 	ui.detail_prev_btn.visible = many
 	ui.detail_next_btn.visible = many
 	var hint: Label = ui.detail_overlay.get_node("CloseLabel")
 	hint.add_theme_color_override("font_color", RitualDesign.GOLD)
 	hint.text = ("‹   %d / %d   ›     Flechas para recorrer     ·     " % [index + 1, cards.size()] if many else "")
-	hint.text += "Suelta Z para cerrar" if temporary else "Clic derecho o Esc para cerrar"
+	hint.text += "Suelta Z para cerrar" if temporary else "V  Arte / Carta    ·    Clic derecho o Esc para cerrar"
+
+var full_art:=false
+
+func toggle_art():
+	full_art=not full_art
+	_render()
 
 func close() -> void:
+	full_art=false
 	if not ui.detail_overlay.visible: return
 	if _fade and _fade.is_valid(): _fade.kill()
 	set_process_input(false)
@@ -103,6 +127,8 @@ func _input(event: InputEvent) -> void:
 		step(-1)
 	elif event.is_action_pressed("ui_right"):
 		step(1)
-	elif not event.is_action_pressed("ui_accept"):
+	elif event.is_action_pressed("ui_accept") or (event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_V):
+		toggle_art()
+	else:
 		return
 	get_viewport().set_input_as_handled()

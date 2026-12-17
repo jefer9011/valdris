@@ -1127,16 +1127,15 @@ func _deal():
 	cover=preload("res://scripts/ui/ritual/folio_motion.gd").back(self)
 	pivot_offset=size/2
 	_tween=create_tween()
+	preload("res://scripts/ui/ritual/folio_motion.gd").trace(self,false,.475)
 	_tween.tween_method(func(p:float):
-		var folded:=minf(1,p/.37)
-		var opened:=clampf((p-.37)/.45,0,1)
-		var settle:=smoothstep(.82,1,p)
-		cover.visible=p<.37
-		scale=Vector2(lerpf(.33,.04,folded)+opened*.99,lerpf(.33,.81,folded)+opened*.22)-Vector2.ONE*.03*settle
-		var offset:=origin-target_pos
-		var hinge:=Vector2(.61*offset.x,-78)
-		position=target_pos+(offset-Vector2(0,91)).lerp(hinge,folded).lerp(Vector2(-8,-24),opened).lerp(Vector2.ZERO,settle)
-		rotation=lerpf(lerpf(lerpf(-.262,-.227,folded),.035,opened),target_rot,settle)
+		var phase:=smoothstep(0.,1.,p)
+		var arc:=sin(PI*p)
+		var y:=lerpf(.33,1.,phase)+arc*.15
+		cover.visible=p<.5
+		scale=Vector2(maxf(.025,y*absf(cos(PI*p))),y)
+		position=origin.lerp(target_pos,phase)+Vector2.UP*arc*171
+		rotation=lerpf(-.07,target_rot,phase)-.21*arc
 		modulate.a=smoothstep(0,.08,p)
 	,0.0,1.0,.475)
 	_tween.tween_callback(func():

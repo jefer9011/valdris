@@ -37,6 +37,8 @@ func _ready() -> void:
 
 func update_energy(current: int, max_val: int) -> void:
 	if not is_instance_valid(energy_label): return
+	energy_container.set_meta("current",current)
+	energy_container.set_meta("capacity",max_val)
 	energy_label.text = ("%d / %d\nEnergía" if RunState.letania else "Energía: %d / %d") % [current,max_val]
 
 func update_pile_counts(draw_size: int, discard_size: int) -> void:

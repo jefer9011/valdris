@@ -103,7 +103,7 @@ func _meter(id:int,p:Vector2,title:String,hp:int,limit:int,shield:int):
 	draw_line(rect.position+Vector2(7,0),rect.end-Vector2(7,29),Color(gold,.75),1.,true)
 	for dx in [6,230]:
 		var a:=p+Vector2(dx,41)
-		draw_colored_polygon([a+Vector2.UP*6,a+Vector2.RIGHT*6,a+Vector2.DOWN*6,a+Vector2.LEFT*6],gold)
+		preload("res://scripts/ui/ritual/astro41.gd").star(self,a,6.,gold)
 	font=ThemeDB.fallback_font
 	var label:="%d / %d"%[hp,limit]
 	draw_string_outline(font,p+Vector2(0,49),label,HORIZONTAL_ALIGNMENT_CENTER,236,20,2,Color("190b0c"))

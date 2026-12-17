@@ -298,6 +298,17 @@ func _folio() -> void:
 	name_plate.add_theme_font_size_override("font_size",22)
 	name_plate.add_theme_stylebox_override("normal",RitualDesign.box(Color("100c10d8"),Color.TRANSPARENT,0,0))
 	player.health_bar_ui.health_bar.color=Color("9e3028")
+	var astro=preload("res://scripts/ui/ritual/astro41.gd")
+	astro.mount(ui.energy_container,"energy")
+	ui.energy_container.move_child(ui.energy_container.get_node("Astro41"),0)
+	counters.self_modulate.a=0
+	astro.mount(counters,"counters",combat)
+	astro.mount(faith,"faith",combat)
+	astro.mount(ui.turn_button,"turn")
+	player.passive_icon.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	astro.mount(player.passive_icon,"passive")
+	player.passive_label.hide()
+	if player._passive_name:player._passive_name.hide()
 	var floating:=preload("res://scripts/ui/ritual/foothold.gd").new()
 	hud.add_child(floating)
 	floating.setup(combat,name_plate)
@@ -314,8 +325,11 @@ func _folio() -> void:
 		open.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		open.offset_bottom=27
 		var count:Label=spent if pile==spent else (ui.draw_count_label if pile==ui.draw_pile_container else ui.discard_count_label)
+		count.self_modulate.a=0
 		count.add_theme_font_override("font",RitualDesign.heading_font())
-		count.add_theme_font_size_override("font_size",32)
+		count.add_theme_font_size_override("font_size",23)
+		count.vertical_alignment=VERTICAL_ALIGNMENT_BOTTOM
+		count.add_theme_color_override("font_color",Color("e3c6ff") if pile==spent else (Color("afeaff") if tab=="DESCARTE" else Metal.IVORY))
 		count.add_theme_constant_override("outline_size",6)
 		count.add_theme_color_override("font_outline_color",Color("100b11"))
 		count.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -323,11 +337,14 @@ func _folio() -> void:
 		caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		pile.add_child(caption)
-		place(caption,Rect2(-22,88,110,27))
+		place(caption,Rect2(-22,91,110,27))
 		pile.add_theme_stylebox_override("normal" if pile==spent else "panel",StyleBoxEmpty.new())
 		for i in range(2,-1,-1):
 			var back:=preload("res://scripts/ui/ritual/folio_motion.gd").new()
 			back.violet=pile==spent
+			back.cool=pile==ui.discard_pile_container
+			back.live=i==0
+			back.stack_count=count
 			back.size=Vector2(65,88)
 			pile.add_child(back)
 			back.show_behind_parent=true
@@ -443,7 +460,7 @@ func _bind_encounter(mind:Control):
 	faith.tooltip_text=""
 	reading.explain(faith,"Convicción",func():return conviction_help)
 	reading.explain(counters,"Luz y heridas",func():return "✦   Luz  %d/3   ·   Juicio la consume.\n◆   Heridas  %d/6   ·   Diezmo las consume.\n%s"%[combat.bv.luz,combat.bv.dolor,chain_help])
-	reading.explain(ui.energy_container,"Energía",func():return "Arrastra una carta para apuntar. Doble clic si solo hay un objetivo válido. Mantén pulsado o usa el clic derecho para inspeccionarla.")
+	reading.explain(ui.energy_container,"Energía",func():return "Cada arco encendido equivale a 1 de energía. Arrastra una carta para apuntar. Doble clic si solo hay un objetivo válido. Mantén pulsado o usa el clic derecho para inspeccionarla.")
 	reading.explain(gold_line,"Anillo Verde",func():return combat.enemy.enemy_data.enemy_name if is_instance_valid(combat.enemy) else "Expedición de Clea")
 	hint.hide()
 	relic_heading.hide()

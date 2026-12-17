@@ -3,41 +3,106 @@ extends Control
 var violet:=false
 var age:=-1.0
 var trail:=Vector2.ZERO
+const Astro=preload("res://scripts/ui/ritual/astro41.gd")
+var live:=false
+var cool:=false
+var stack_count:Label
+var timer:=0.
+var interval:=0.
+var source_node:Control
+var samples:Array[Vector2]=[]
+var duration:=.54
+var finished:=false
+var fade:=1.
+
 func _ready():
 	mouse_filter=MOUSE_FILTER_IGNORE
-	set_process(false)
+	set_process(live)
+
 func _draw():
+	if finished or is_instance_valid(source_node):
+		var shade:=Color("99dafe") if cool else Color("ffd386")
+		for j in samples.size():
+			var f:=float(j+1)/samples.size()
+			var q:=samples[j]+Vector2.from_angle(j*2.4)*13*(1.-f)
+			Astro.star(self,q,1.+3.*f,Color(shade,f*fade*.78))
+		return
 	if age>=0:
-		for i in 26:
-			var progress:=clampf(age*1.25-(i%6)*0.05,0,1)
-			var offset:=Vector2.from_angle(i*2.4)*(1-progress)*87.0
-			offset.y-=sin(progress*PI)*95
-			var center:=offset+trail*progress
-			draw_line(center,center+Vector2(-7,3),Color(0.86,0.69,1,sin(progress*PI)),3,true)
+		for i in 84:
+			var t:=smoothstep(0.,1.,clampf(age*1.4-(i%9)*.05,0.,1.))
+			var offset:=Vector2.from_angle(i*2.4)*(1.-t)*(28+i%75)
+			offset.y-=sin(t*PI)*133
+			var at:=offset+trail*t
+			Astro.star(self,at,5. if i%9==0 else 1.5+i%3,Color(.84,.66,1.,sin(t*PI)*.94))
 		return
-	var ink:=Color("251527") if violet else Color("301b14")
-	var foil:=Color("c2a2d8") if violet else Color("d1a35f")
-	var box:=Rect2(Vector2.ZERO,size)
-	draw_rect(box,ink,true,-1,true)
-	var u:=size.x/80.0
-	draw_rect(box.grow(-u*1.5),foil,false,maxf(u,1.35),true)
-	draw_rect(box.grow(-u*4),Color(foil,0.61),false,maxf(1.,.65*u),true)
-	for i in range(1,12 if size.x>100 else 1):
-		var y:=size.y*i/12
-		draw_line(Vector2(u*6,y),Vector2(size.x-u*6,y),Color(foil,0.10),u/3)
-	for i in 2:
-		draw_arc(size/2,u*(21+3*i),0,TAU,44,Color(foil,0.62),maxf(.95,u*.48),true)
-	if size.x<100:
-		draw_circle(size/2,u*19,Color("1b0f1afa") if violet else Color("1e110cfa"))
-		return
-	for i in 8:
-		var a:=Vector2.from_angle(i*PI/4)
-		var side:=a.orthogonal()*u*3
-		draw_colored_polygon(PackedVector2Array([size/2-side,size/2+a*u*(17 if i%2 else 30),size/2+side]),foil)
+	var foil:=Color("d5b3fa") if violet else (Color("a1d7e3") if cool else Color("efcc88"))
+	var center:=size*.5
+	var u:=size.x/160.
+	var shape:=RitualDesign.box(Color("0d0c18"),foil,2,0)
+	shape.set_corner_radius_all(roundi(9*u))
+	draw_style_box(shape,Rect2(Vector2.ZERO,size))
+	if stack_count and not live:return
+	for j in 36:
+		var dot:=size*Vector2(.08+fmod(j*.347,.84),.06+fmod(j*j*.173,.88))
+		draw_circle(dot,maxf(.52,u*.8),Color(foil,.48+.31*sin(timer+j)),true,-1,true)
+	for j in 2:
+		var pts:=PackedVector2Array()
+		for k in 57:
+			var a:=Vector2.from_angle(k*TAU/56.)*Vector2(42,88)*u
+			pts.append(center+a.rotated(.57*j))
+		draw_polyline(pts,Color(foil,.65),maxf(.75,u),true)
+	for j in 28:
+		var d:=Vector2.from_angle(TAU*j/28.+timer*.13)
+		draw_line(center+d*40*u,center+d*(51 if j%7==0 else 45)*u,Color(foil,.77),maxf(.85,u),true)
+	draw_arc(center,39*u,0,TAU,60,foil,maxf(1.,u),true)
+	for side in [-1,1]:
+		var peak:=center+Vector2(0,side*99*u)
+		for x in [-1,1]:
+			draw_polyline([peak,center+Vector2(x*56,side*91)*u,center+Vector2(x*71,side*64)*u],Color(foil,.76),maxf(.85,u),true)
+		Astro.star(self,peak,6*u,foil)
+	var rose:=PackedVector2Array()
+	for j in 8:
+		var d:=Vector2.from_angle(j*PI/4.)
+		rose.append(center+d*(13. if j%2 else 54.)*u*Vector2(.83,1.29))
+	draw_colored_polygon(rose,Color("14101b"))
+	rose.append(rose[0])
+	draw_polyline(rose,foil,maxf(1.,u*1.6),true)
+	Astro.star(self,center,u*(22.+sin(timer*2.)),foil)
+	if stack_count:
+		var badge:=Vector2(center.x,size.y-13)
+		draw_circle(badge,17,Color("0e0916"),true,-1,true)
+		draw_arc(badge,16,0,TAU,36,foil,1.,true)
+		draw_string(RitualDesign.heading_font(),badge+Vector2(-19,8),stack_count.text, HORIZONTAL_ALIGNMENT_CENTER,38,23,foil)
+
 func _process(delta):
-	age+=delta/0.54
+	timer+=delta
+	if live:
+		interval+=delta
+		if interval<.05:return
+		interval=0.
+		modulate.a=.48 if stack_count and stack_count.text=="0" else 1.
+	elif age>=0:
+		age+=delta/duration
+		if age>=1:queue_free()
+	elif is_instance_valid(source_node) and not source_node.is_queued_for_deletion() and timer<duration:
+		samples.append(get_global_transform_inverse_point(source_node.get_global_transform()*source_node.pivot_offset))
+		if samples.size()>14:samples.pop_front()
+	else:
+		finished=true
+		fade-=delta*6
+		if fade<=0:queue_free()
 	queue_redraw()
-	if age>=1:queue_free()
+
+func get_global_transform_inverse_point(p:Vector2)->Vector2:
+	return get_global_transform().affine_inverse()*p
+
+static func trace(card:CardVisual,blue:bool,seconds:float):
+	var trail_node=load("res://scripts/ui/ritual/folio_motion.gd").new()
+	trail_node.source_node=card
+	trail_node.cool=blue
+	trail_node.duration=seconds
+	card.get_parent().get_parent().add_child(trail_node)
+	trail_node.set_process(true)
 
 static func pulse(pile:Control):
 	pile.pivot_offset=pile.size/2
@@ -74,24 +139,30 @@ static func depart(card:CardVisual,pile:Control,ashes:bool,played:=false) -> Twe
 	reverse.visible=false
 	card.visual_root.position=Vector2.ZERO
 	card.visual_root.scale=Vector2.ONE
+	var seconds:=(.37 if played else .55) if ashes else (.32 if played else .43)
+	reverse.cool=true
 	if ashes:
 		var dust=load("res://scripts/ui/ritual/folio_motion.gd").new()
 		card.get_parent().get_parent().add_child(dust)
-		dust.global_position=card.get_global_rect().get_center()
-		dust.trail=center-dust.global_position
-		dust.age=0.0
+		dust.position=dust.get_global_transform_inverse_point(card.get_global_transform()*card.pivot_offset)
+		dust.trail=dust.get_global_transform_inverse_point(center)
+		dust.duration=seconds+.07
+		dust.age=0.
 		dust.set_process(true)
+
+	else:trace(card,true,seconds)
 	var tween:=card.create_tween()
 	tween.tween_method(func(p:float):
-		var a:=minf(1.,p/.45)
-		var b:=maxf(0.,(p-.45)/.55)
-		var mid:=from.lerp(to,.24 if played else .45)-Vector2(0,66 if played else 98)
-		card.position=from.lerp(mid,a).lerp(to,b)
-		card.rotation=lerpf(lerpf(angle,.21,a),0,b)
-		var y:=lerpf(lerpf(1.,.67,a),.31,b)
-		card.scale=Vector2(y if ashes else lerpf(lerpf(1.,.04,a),.31,b),y)
-		reverse.visible=not ashes and p>=.45
-		card.modulate.a=1.-smoothstep(.34 if ashes else .72,1,p)*(1. if ashes or played else .2)
-	,0.0,1.0,(.29 if ashes else .235) if played else (.54 if ashes else .355))
+		var phase:=smoothstep(.18 if ashes else 0.,1.,p)
+		var arc:=sin(PI*p)
+		card.position=from.lerp(to,phase)+Vector2.UP*arc*(120 if played else 166)
+		card.rotation=lerpf(angle,0.,phase)+arc*(-.09 if ashes else .23)
+		var y:=lerpf(1.,.31,phase)+arc*.06
+		card.scale=Vector2(y if ashes else maxf(.025,y*absf(cos(PI*p))),y)
+		reverse.visible=not ashes and p>=.5
+		if ashes:
+			card.visual_root.modulate.a=1.-smoothstep(.18,.82,p)
+		card.modulate.a=1.-smoothstep(.76,1.,p)
+	,0.,1.,seconds)
 	tween.tween_callback(pulse.bind(pile))
 	return tween

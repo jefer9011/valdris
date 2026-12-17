@@ -6,14 +6,20 @@ const GOLD=Color("e4bf78")
 const PAPER=Color("ffe4aa")
 
 var caption:=RichTextLabel.new()
+const Astro=preload("res://scripts/ui/ritual/astro41.gd")
+const Icon=preload("res://scripts/ui/ritual/insignia.gd")
+static var serif:SystemFont
 func _ready():
+	if not serif:
+		serif=SystemFont.new()
+		serif.font_names=PackedStringArray(["Iowan Old Style","Palatino","Georgia","Liberation Serif","DejaVu Serif"])
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	caption.mouse_filter=MOUSE_FILTER_IGNORE
 	caption.bbcode_enabled=true
 	caption.scroll_active=false
 	caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	caption.add_theme_font_override("normal_font",RitualDesign.heading_font())
+	caption.add_theme_font_override("normal_font",serif)
 	caption.add_theme_color_override("default_color",Color("f7e8d1"))
 	caption.add_theme_constant_override("line_separation",1)
 	add_child(caption)
@@ -21,7 +27,7 @@ func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _letter(text:String,area:Rect2,point:int,ink:Color):
-	var font:=RitualDesign.heading_font()
+	var font:=serif
 	var paragraph:=TextParagraph.new()
 	paragraph.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	paragraph.width=area.size.x
@@ -32,8 +38,7 @@ func _letter(text:String,area:Rect2,point:int,ink:Color):
 		point-=1
 	paragraph.draw(get_canvas_item(),area.position+Vector2(0,(area.size.y-paragraph.get_size().y)/2),ink)
 
-func _rules(area:Rect2,point:int):
-	var desc:=card.description_label.get_parsed_text().strip_edges()
+func _rules(area:Rect2,point:int,desc:String):
 	var markup:=CombatPalette.words(desc)
 	var key:=[area,point,markup]
 	if caption.get_meta("layout",[])==key:return
@@ -59,17 +64,38 @@ func _draw():
 	inset.set_corner_radius_all(roundi(8*u))
 	draw_style_box(inset,Rect2(Vector2.ZERO,size).grow(-4*u))
 	var art:=card.base_card_data.art_texture
-	var window:=Rect2(7*u,7*u,size.x-14*u,153*u)
+	var w:=size.x
+	var h:=size.y
+	var arch:=PackedVector2Array()
+	var uv:=PackedVector2Array()
+	var window:=Rect2(w*.04,h*.035,w*.92,h*.568)
 	if art:
 		var source:=art.get_size()
 		var crop:=window.size/maxf(window.size.x/source.x,window.size.y/source.y)
-		draw_texture_rect_region(art,window,Rect2((source-crop)*Vector2(.5,.42),crop))
-	var band:=Rect2(5*u,160*u,size.x-10*u,34*u)
-	draw_rect(band,Color("362119"))
-	for y in [band.position.y,band.end.y]:
-		draw_line(Vector2(5*u,y),Vector2(size.x-5*u,y),Color("b59056"),u)
-	_letter(card.base_card_data.card_name,band.grow(-2*u),roundi(19*u),PAPER)
-	var body:=Rect2(10*u,199*u,size.x-20*u,size.y-207*u)
+		for j in 41:
+			var a:=PI+j*PI/40.
+			var v:=Vector2(.5+.5*cos(a),.38+.38*sin(a))
+			arch.append(window.position+window.size*v)
+		arch.append(window.end)
+		arch.append(Vector2(window.position.x,window.end.y))
+		for pt in arch:uv.append(((pt-window.position)/window.size*crop+(source-crop)*Vector2(.5,.42))/source)
+		draw_polygon(arch,PackedColorArray([Color.WHITE]),uv,art)
+		var shade:=Color("100d13")
+		draw_polygon([Vector2(w*.035,h*.36),Vector2(w*.965,h*.36),Vector2(w*.965,h*.60),Vector2(w*.035,h*.60)],[Color(shade,0),Color(shade,0),shade,shade])
+		draw_polyline(arch.slice(0,41),GOLD,u*1.55,true)
+	draw_rect(Rect2(6*u,h*.6,w-12*u,h*.36),Color("100d13"))
+	for side in [-1,1]:
+		var pt:=Vector2(w*.5,h*.955)
+		var line:=PackedVector2Array()
+		for pair in [Vector2(0,-.035),Vector2(.065,0),Vector2(.32,0),Vector2(.44,-.03),Vector2(.47,-.095)]:
+			line.append(pt+pair*Vector2(side*w,h))
+		draw_polyline(line,Color(GOLD,.76),u*1.25,true)
+		Astro.star(self,pt+Vector2(side*w*.21,0),2.4*u,GOLD)
+		draw_line(Vector2(w*.5,h*.625),Vector2(w*(.5+side*.42),h*.614),Color(GOLD,.7),u,true)
+	Astro.star(self,Vector2(w*.5,h*.95),5.5*u,GOLD)
+	var band:=Rect2(7*u,h*.493,w-14*u,h*.12)
+	_letter(card.base_card_data.card_name,band,roundi(21*u),PAPER)
+	var body:=Rect2(10*u,h*.634,w-20*u,h*.278)
 	if offer:
 		var vows=preload("res://scripts/combat/votos.gd")
 		var k:int=vows.family(card.base_card_data)
@@ -79,11 +105,22 @@ func _draw():
 		_letter(school,tag,20,PAPER)
 		if card.get_index()==3:
 			body.size.y-=31
-			_letter("Eco  ·  −8 cordura",Rect2(6,size.y-42,size.x-12,31),20,CombatPalette.SANITY)
+			_letter("Eco  ·  −8 cordura",Rect2(6,size.y-59,size.x-12,31),20,CombatPalette.SANITY)
 	if card.view_mode==CardVisual.ViewMode.DETAIL:
-		_letter(card.type_label.text,Rect2(7*u,136*u,size.x-14*u,23*u),roundi(12*u),Color.WHITE)
-	_rules(body,23 if offer else roundi(19*u))
-	var at:=Vector2(16,16)*u
+		_letter(card.type_label.text,Rect2(7*u,h*.418,size.x-14*u,23*u),roundi(12*u),Color.WHITE)
+	var desc:=card.description_label.get_parsed_text().strip_edges()
+	var first:=desc.get_slice("\n",0)
+	var guard:=first.ends_with(" BLOQUEO")
+	if (guard or first.ends_with(" DAÑO")) and first.get_slice(" ",0).is_valid_int() and first.count(" ")==1:
+		var ink:=CombatPalette.BLOCK if guard else Color("ff9781")
+		var line_h:=minf(h*.096,body.size.y*.42)
+		Icon.symbol(self,Vector2(w*.19,body.position.y+line_h*.5),"guard" if guard else "attack",ink,.66*u)
+		_letter(first,Rect2(w*.255,body.position.y,w*.62,line_h),roundi(20*u),ink)
+		body.position.y+=line_h
+		body.size.y-=line_h
+		desc=desc.trim_prefix(first).strip_edges()
+	_rules(body,23 if offer else roundi(19*u),desc)
+	var at:=Vector2(19,20)*u
 	draw_circle(at,24*u,Color("0e0b0a"),true,-1,true)
 	draw_circle(at,22*u,GOLD,true,-1,true)
 	draw_circle(at,20*u,Color("102631"),true,-1,true)

@@ -199,7 +199,7 @@ func _process(_dt):
 		if (not scene._help_available() and aim.is_empty()) or not _turn():
 			if not aim.is_empty() or is_instance_valid(info) or is_instance_valid(card):_clear()
 		if scene.combat_ui.detail_overlay.visible:
-			scene.combat_ui.detail_overlay.get_node("CloseLabel").text="← →   Revisar cartas      %s  Cerrar"%names[1]
+			scene.combat_ui.detail_overlay.get_node("CloseLabel").text="← →   Revisar cartas      %s  Arte / Carta      %s  Cerrar"%[names[0],names[1]]
 		elif scene.results_ui.visible:
 			text="%s  Elegir     %s  Inspeccionar"%[names[0],names[2]]
 		elif _free() or not aim.is_empty():
@@ -305,7 +305,12 @@ func _input(e:InputEvent):
 		if scene.targeting_line.is_active and aim.is_empty():return
 		if scene.combat_ui.detail_overlay.visible:
 			if key in [INSPECT,BACK]:scene._hide_card_detail()
+			elif key==ACCEPT:scene.inspector.toggle_art()
 			else:return
+		elif scene.deck_viewer.visible and key in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
+			var tabs=["MAZO","DESCARTE","AGOTADAS"]
+			var offset:=1 if key==JOY_BUTTON_RIGHT_SHOULDER else -1
+			scene.deck_viewer._on_tab_pressed(tabs[posmod(tabs.find(scene.deck_viewer.current_tab)+offset,3)])
 		elif scene.combat_ui.log_panel.visible and key==BACK:scene._on_toggle_log_pressed()
 		elif not _free() and aim.is_empty():
 			if key==INSPECT and focus is CardVisual and (scene.deck_viewer.visible or (scene.results_ui.visible and not scene.results_ui.deciding)):
