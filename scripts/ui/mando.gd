@@ -38,6 +38,7 @@ func sync_badges():
 	badge(scene.combat_ui.ritual_layout.faith,names[3],Color("7ff2cb") if names[3]=="△" else Color("8ddaff") if names[6]=="ZR" else Color("ffe084"))
 	if RunState.letania:scene._refresh_letania()
 var pad:=-1
+var pointer_at_switch:=Vector2.ZERO
 var held:=[0,0]
 var trigger_down:=false
 var card:CardVisual
@@ -237,7 +238,9 @@ func _process(_dt):
 
 func _input(e:InputEvent):
 	if e is InputEventMouseButton or e is InputEventMouseMotion or e is InputEventKey:
-		if mode=="map" and e is InputEventMouseMotion and e.relative.length_squared()<2.:return
+		if pad>=0 and e is InputEventMouseMotion:
+			if e.relative.is_zero_approx() or e.position.distance_squared_to(pointer_at_switch)<36.:return
+		if e is InputEventKey and (not e.pressed or e.echo):return
 		if pad>=0:_reset()
 		return
 	if not scene.is_node_ready():return
@@ -360,6 +363,7 @@ func _map_free()->bool:
 	return true
 
 func use_device(id:int):
+	if id!=pad:pointer_at_switch=get_viewport().get_mouse_position()
 	pad=id
 	var device:=Input.get_joy_name(pad).to_lower()
 	if "dualsense" in device or "ps5" in device or "playstation" in device:names=["×","○","□","△","L1","R1","R2"]

@@ -74,7 +74,7 @@ var is_hovered: bool = false
 var is_leaving: bool = false # Flag para ignorar esta carta en la reorganización de la mano
 var is_locked: bool = false   # Por defecto NO bloqueado
 var _tween: Tween
-var _tooltip_timer: SceneTreeTimer
+var _tooltip_delay:=0.0
 
 # --- Referencias a nodos ---
 @onready var visual_root: Control        = $VisualRoot
@@ -163,7 +163,12 @@ func _process(delta: float) -> void:
 	if is_locked: return
 	
 	# Prioridad absoluta al Hover
-	if is_hovered: return
+	if is_hovered:
+		if _tooltip_delay>0.:
+			_tooltip_delay-=delta
+			if _tooltip_delay<=0. and is_visible_in_tree() and not is_dragging and not is_leaving:
+				_request_tooltips()
+		return
 	
 	# Efectos de Locura (Solo Twitches)
 	if current_threshold >= 2:
@@ -348,6 +353,17 @@ func _apply_view_mode() -> void:
 
 	_update_visuals()
 
+var pick_left:=0.
+var pick_right:=0.
+func _has_point(point:Vector2)->bool:
+	if view_mode!=ViewMode.HAND or pick_right<=0 or not RunState.letania or is_dragging or is_targeting_active:
+		return Rect2(Vector2.ZERO,size).has_point(point)
+	if dealing or is_leaving:return false
+	# Slot bounds stay still while the art lifts and rotates.
+	var slot:=get_transform()*point-target_pos
+	var top:=minf(0.,visual_root.position.y) if is_hovered else 0.
+	return slot.x>=pick_left and slot.x<pick_right and slot.y>=top and slot.y<size.y
+
 func _setup_hover_events() -> void:
 	if view_mode == ViewMode.DETAIL: return
 	mouse_entered.connect(_on_mouse_entered)
@@ -382,7 +398,7 @@ func copy_for_inspection(detail: CardVisual) -> void:
 
 func cancel_drag() -> void:
 	_hold_timer = null
-	_tooltip_timer = null
+	_tooltip_delay=0.
 	is_dragging = false
 	set_targeting_active(false)
 
@@ -405,7 +421,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if not event is InputEventMouseButton: return
 	if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-		_tooltip_timer = null
+		_tooltip_delay=0.
 		inspection_requested.emit(self)
 		accept_event()
 		return
@@ -427,7 +443,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	is_dragging = true
 	quick_play=event.double_click
-	_tooltip_timer = null
+	_tooltip_delay=0.
 	tooltip_dismissed.emit()
 	if not inspection_requested.get_connections().is_empty():
 		_wait_for_inspection(event.global_position)
@@ -446,7 +462,7 @@ func set_targeting_active(active: bool) -> void:
 	if active:
 		is_hovered = true
 		z_index = 100
-		_tooltip_timer = null
+		_tooltip_delay=0.
 		tooltip_dismissed.emit()
 		_apply_targeting_visuals(true)
 		_animate_hover()
@@ -500,7 +516,7 @@ func _hover_light(alpha:float):
 	hover_light.tween_property(glow_node,"modulate:a",alpha,.105)
 
 func _on_mouse_entered() -> void:
-	if is_hovered and _currently_hovered_card==self and not is_locked:return
+	if is_hovered and _currently_hovered_card==self and z_index==50 and not is_locked:return
 	if view_mode == ViewMode.DETAIL: return
 	if is_leaving:return
 	if not is_locked:AudioManager.play("card_hover")
@@ -531,18 +547,7 @@ func _on_mouse_entered() -> void:
 	if glow_node and is_playable:
 		_hover_light(1.0)
 	
-	# Cancelar cualquier temporizador previo
-	_tooltip_timer = null
-	
-	# Creamos un temporizador para mostrar los tooltips tras un retraso ágil (0.5s)
-	var current_timer = get_tree().create_timer(0.5)
-	_tooltip_timer = current_timer
-	
-	await current_timer.timeout
-	
-	# Solo disparamos si el ratón sigue aquí y el temporizador es el actual
-	if is_hovered and is_visible_in_tree() and not is_dragging and not is_leaving and not is_locked and _tooltip_timer == current_timer:
-		_request_tooltips()
+	_tooltip_delay=.36
 
 func _request_tooltips() -> void:
 	if not card_data: return
@@ -556,7 +561,7 @@ func _request_tooltips() -> void:
 func _on_mouse_exited() -> void:
 	if view_mode == ViewMode.DETAIL: return
 	if is_targeting_active or is_dragging:
-		_tooltip_timer = null
+		_tooltip_delay=0.
 		tooltip_dismissed.emit()
 		return
 
@@ -573,7 +578,7 @@ func _on_mouse_exited() -> void:
 		if glow_node:
 			var reward_g_tween = create_tween()
 			reward_g_tween.tween_property(glow_node, "modulate:a", 0.0, 0.2)
-		_tooltip_timer = null
+		_tooltip_delay=0.
 		tooltip_dismissed.emit()
 		return
 
@@ -587,7 +592,7 @@ func _on_mouse_exited() -> void:
 		_hover_light(0.0)
 	
 	# Limpiar temporizador y ocultar tooltips inmediatamente
-	_tooltip_timer = null
+	_tooltip_delay=0.
 	tooltip_dismissed.emit()
 
 func _animate_grid_hover(hover: bool) -> void:
@@ -660,22 +665,23 @@ func _animate_hover() -> void:
 	if _twitch_tween:
 		_twitch_tween.kill()
 	if _tween: _tween.kill()
-	_tween = create_tween().set_parallel(true)
+	var seconds:=.074 if is_hovered else .092
+	_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if not position.is_equal_approx(target_pos):
-		_tween.tween_property(self,"position",target_pos,.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_tween.tween_property(self,"position",target_pos,seconds)
 	if not scale.is_equal_approx(Vector2.ONE):
-		_tween.tween_property(self,"scale",Vector2.ONE,.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_tween.tween_property(self,"scale",Vector2.ONE,seconds)
 	
-	_tween.tween_property(self, "rotation", 0.0 if is_hovered else target_rot, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "rotation", 0.0 if is_hovered else target_rot, seconds)
 	
 	var hover_offset = Vector2(0, -90.0 * SCALE_FACTOR) if is_hovered else Vector2.ZERO
 	var hover_content_scale = Vector2(1.17, 1.17) if is_hovered else (Vector2.ONE*1.045 if tutorial_hover else Vector2.ONE)
 
-	_tween.tween_property(visual_root, "position", hover_offset, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(visual_root, "scale", hover_content_scale, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(visual_root, "position", hover_offset, seconds)
+	_tween.tween_property(visual_root, "scale", hover_content_scale, seconds)
 	if is_instance_valid(glow_node):
-		_tween.tween_property(glow_node, "position", hover_offset, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		_tween.tween_property(glow_node, "scale", hover_content_scale, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_tween.tween_property(glow_node, "position", hover_offset, seconds)
+		_tween.tween_property(glow_node, "scale", hover_content_scale, seconds)
 
 func _apply_targeting_visuals(active: bool) -> void:
 	if not is_instance_valid(border_panel):
@@ -855,6 +861,7 @@ func _apply_ritual_face() -> void:
 			folio.card=self
 			visual_root.add_child(folio)
 			folio.z_index=5
+		visual_root.clip_children=CanvasItem.CLIP_CHILDREN_DISABLED if use_folio and view_mode==ViewMode.HAND else CanvasItem.CLIP_CHILDREN_AND_DRAW
 		folio.visible=use_folio and not is_madness_blocked and view_mode!=ViewMode.BACK
 		content_layer.visible=not use_folio and not is_madness_blocked
 		visual_root.get_node("BackgroundLayer").visible=not use_folio
@@ -1128,23 +1135,24 @@ func _on_tooltip_dismissed() -> void:
 
 var dealing:=false
 var cover:Control
+const DEAL_TIME:=.265
 func _deal():
 	dealing=true
 	var origin:=position
 	cover=preload("res://scripts/ui/ritual/folio_motion.gd").back(self)
 	pivot_offset=size/2
 	_tween=create_tween()
-	preload("res://scripts/ui/ritual/folio_motion.gd").trace(self,false,.475)
+	preload("res://scripts/ui/ritual/folio_motion.gd").trace(self,false,DEAL_TIME)
 	_tween.tween_method(func(p:float):
 		var phase:=smoothstep(0.,1.,p)
 		var arc:=sin(PI*p)
 		var y:=lerpf(.33,1.,phase)+arc*.15
 		cover.visible=p<.5
 		scale=Vector2(maxf(.025,y*absf(cos(PI*p))),y)
-		position=origin.lerp(target_pos,phase)+Vector2.UP*arc*171
+		position=origin.lerp(target_pos,phase)+Vector2.UP*arc*138
 		rotation=lerpf(-.07,target_rot,phase)-.21*arc
 		modulate.a=smoothstep(0,.08,p)
-	,0.0,1.0,.475)
+	,0.0,1.0,DEAL_TIME)
 	_tween.tween_callback(func():
 		cover.queue_free()
 		dealing=false

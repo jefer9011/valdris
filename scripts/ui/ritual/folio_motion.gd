@@ -139,7 +139,7 @@ static func depart(card:CardVisual,pile:Control,ashes:bool,played:=false) -> Twe
 	reverse.visible=false
 	card.visual_root.position=Vector2.ZERO
 	card.visual_root.scale=Vector2.ONE
-	var seconds:=(.37 if played else .55) if ashes else (.32 if played else .43)
+	var seconds:=(.37 if played else .55) if ashes else (.24 if played else .265)
 	reverse.cool=true
 	if ashes:
 		var dust=load("res://scripts/ui/ritual/folio_motion.gd").new()

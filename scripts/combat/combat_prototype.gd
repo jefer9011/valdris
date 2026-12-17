@@ -637,7 +637,7 @@ func _on_card_drawn(card_data: CardData, index: int, is_blocked: bool) -> void:
 	_update_eye_banner()
 
 func _on_shuffle_started() -> void:
-	await _animate_shuffle()
+	_animate_shuffle()
 
 const Folio=preload("res://scripts/ui/ritual/folio_motion.gd")
 func _animate_shuffle() -> void:
@@ -645,27 +645,22 @@ func _animate_shuffle() -> void:
 	var discard_pos = combat_ui.discard_pile_container.global_position + combat_ui.discard_pile_container.size / 2
 	var draw_pos = combat_ui.draw_pile_container.global_position + combat_ui.draw_pile_container.size / 2
 
-	# Crear cartas temporales volando del descarte al mazo
-	for i in range(min(deck_manager.discard_pile.size(), 8)):
-		var temp_card = Folio.new()
-		temp_card.size = Vector2(66, 86)
-		temp_card.pivot_offset=temp_card.size/2
-		$DistortedUILayer/DistortedUI.add_child(temp_card)
-		temp_card.global_position = discard_pos - temp_card.size / 2
-
-		var tween = create_tween().set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_QUAD)
-		tween.tween_interval(i * 0.025)
-		# Trayectoria curva (subiendo un poco)
-		var mid_point = (discard_pos + draw_pos) / 2 + Vector2(0, -136-i*7)
-		tween.tween_property(temp_card, "global_position", mid_point, 0.2)
-		tween.tween_property(temp_card, "global_position", draw_pos - temp_card.size / 2, 0.2)
-		tween.parallel().tween_property(temp_card, "rotation", -.18+i*.05, 0.2)
-		tween.tween_callback(func():
-			if is_instance_valid(temp_card):
-				temp_card.queue_free()
-		)
-
-	await get_tree().create_timer(0.6).timeout
+	var count:=mini(deck_manager.discard_pile.size(),5)
+	for i in count:
+		var back:=Folio.new()
+		back.size=Vector2(66,86)
+		back.pivot_offset=back.size*.5
+		$DistortedUILayer/DistortedUI.add_child(back)
+		var origin:Vector2=discard_pos-back.pivot_offset
+		var end:Vector2=draw_pos-back.pivot_offset
+		back.global_position=origin
+		var flight:=back.create_tween()
+		flight.tween_method(func(t:float):
+			var arc:=sin(t*PI)
+			back.global_position=origin.lerp(end,t)+Vector2.UP*arc*(110+i*7)
+			back.rotation=arc*(-.18+i*.055)
+		,0.,1.,DeckManager.SHUFFLE_TIME-.014*(count-1)).set_delay(i*.014).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		flight.tween_callback(back.queue_free)
 
 @warning_ignore("unused_parameter")
 func _add_card_to_hand(card_data: CardData, index: int = 0, is_restoring: bool = false) -> CardVisual:
@@ -734,9 +729,10 @@ func discard_hand() -> void:
 
 		var flight:=Folio.depart(card,combat_ui.discard_pile_container,false)
 		flight.tween_callback(card.queue_free)
-		await get_tree().create_timer(0.046).timeout
-	if not cards.is_empty():
-		await get_tree().create_timer(0.35).timeout
+		if i+1<cards.size():
+			await get_tree().create_timer(.026).timeout
+		else:
+			await flight.finished
 
 	_update_piles_ui()
 

@@ -67,6 +67,9 @@ func reorganize_hand(use_delay: bool = false) -> void:
 	for i in range(card_count):
 		var card: CardVisual = valid_cards[i]
 		card.hand_index = i
+		var half_gap:float=minf(spacing,card_w)*.5
+		card.pick_left=0. if i==0 else card_w*.5-half_gap
+		card.pick_right=card_w if i==card_count-1 else card_w*.5+half_gap
 
 		# Factor normalizado de -1.0 (izquierda) a 1.0 (derecha)
 		var t = 0.0
@@ -84,7 +87,7 @@ func reorganize_hand(use_delay: bool = false) -> void:
 		var target_rot = slot_rot
 
 		var delay = (i * 0.06) if use_delay else 0.0
-		var duration = 0.32 if use_delay else 0.22
+		var duration = 0.32 if use_delay else (.14 if RunState.letania else .22)
 
 		if not RunState.letania or card.target_pos!=target_pos or card.target_rot!=target_rot or card.scale==Vector2.ZERO:
 			card.animate_to_position_enhanced(target_pos, target_rot, delay, duration)

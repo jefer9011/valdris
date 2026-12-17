@@ -12,6 +12,7 @@ var discard_pile: Array[CardData] = []
 var exhaust_pile: Array[CardData] = []
 
 var madness_card_blocked_this_turn: bool = false
+const SHUFFLE_TIME := .29
 const MAX_HAND_SIZE: int = 10
 
 func setup(starting_deck: Array[CardData]) -> void:
@@ -53,8 +54,8 @@ func draw_cards(count: int, current_hand_count: int, is_locura: bool) -> void:
 			
 		pile_counts_changed.emit(draw_pile.size(), discard_pile.size())
 		
-		# Pausa entre robos
-		await get_tree().create_timer(0.066 if RunState.letania else 0.15).timeout
+		if i+1<actual_count or not RunState.letania:
+			await get_tree().create_timer(.032 if RunState.letania else .15).timeout
 
 func discard_card(data: CardData) -> void:
 	discard_pile.append(data)
@@ -66,10 +67,7 @@ func exhaust_card(data: CardData) -> void:
 
 func shuffle_discard_into_draw() -> void:
 	shuffle_started.emit()
-	# Esperar a que la animación de barajado (si la hay en la UI) termine
-	# O simplemente esperar un tiempo fijo
-	await get_tree().create_timer(0.6).timeout
-	
+	await get_tree().create_timer(SHUFFLE_TIME).timeout
 	draw_pile = discard_pile.duplicate()
 	discard_pile.clear()
 	draw_pile.shuffle()
