@@ -192,7 +192,7 @@ func render_map() -> void:
 		visual.controller=get_node_or_null("Mando")
 		visual.setup(node)
 		if Green.green():
-			var z:=String(node.visual_symbol)
+			var z:=Green.mark(node.visual_symbol)
 			visual.glyph.texture=Green.icon(z)
 			visual.caption.text=Green.SHORT.get(z,Green.ROOMS[z][0])
 			visual.button.accessibility_name=Green.ROOMS[z][0]
@@ -253,8 +253,10 @@ func _inspect_node(node: MapNodeData) -> void:
 	if node.sanity_requirement_min > 0: shell.detail_gate.text = "Requiere cordura ≥ %d" % node.sanity_requirement_min
 	elif node.sanity_requirement_max < 100: shell.detail_gate.text = "Requiere cordura ≤ %d" % node.sanity_requirement_max
 	if Green.green():
-		var info:Array=Green.ROOMS[node.visual_symbol]
-		shell.detail_icon.texture=Green.icon(node.visual_symbol)
+		var mark:=Green.mark(node.visual_symbol)
+		var info:Array=Green.ROOMS[mark]
+		shell.detail_icon.texture=Green.icon(mark)
+		shell.detail_icon.self_modulate=Color("f4d392")
 		shell.detail_title.text=info[0]
 		shell.detail_kicker.text=info[1].to_upper()
 		shell.detail_body.text=info[2]
@@ -377,11 +379,11 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP
 	shell.enter_button.disabled = true
 	AudioManager.cue_162("papel")
-	_transition_title.text = Green.ROOMS[node_data.visual_symbol][0] if Green.green() else MapRitualDesign.title(node_data.type)
+	_transition_title.text = Green.ROOMS[Green.mark(node_data.visual_symbol)][0] if Green.green() else MapRitualDesign.title(node_data.type)
 	if Green.green() and node_data.target_enemy.is_empty():
 		fade_rect.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		AudioManager.set_context("verde_augurio")
-		var choice:Array=await _green_choice(node_data.visual_symbol)
+		var choice:Array=await _green_choice("A" if node_data.visual_symbol=="?" else node_data.visual_symbol)
 		AudioManager.set_context("verde_mapa")
 		if choice.is_empty() or not Green.apply(choice):
 			_unlock_map()

@@ -220,15 +220,18 @@ func open_legend() -> void:
 	_clear_modal()
 	_text(modal_stack,"LAS MARCAS DE LA CIUDAD",13,RitualDesign.GOLD)
 	_text(modal_stack,"Símbolos de la ruta",38,RitualDesign.IVORY,true)
-	for kind in [0,4,1,2,3]:
+	var green=preload("res://scripts/map/verde.gd")
+	var celestial:bool=green.green()
+	var kinds:Array=["B","?","E","Q","R","T","V"] if celestial else [0,4,1,2,3]
+	for kind in kinds:
 		var row := HBoxContainer.new();row.add_theme_constant_override("separation",18);modal_stack.add_child(row)
-		var icon := TextureRect.new();icon.texture = MapRitualDesign.ICONS[kind]
+		var icon := TextureRect.new();icon.texture = green.icon(kind) if celestial else MapRitualDesign.ICONS[kind]
 		icon.custom_minimum_size = Vector2(44,44);icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.self_modulate = MapRitualDesign.accent(kind);row.add_child(icon)
+		icon.self_modulate = RitualDesign.GOLD if celestial else MapRitualDesign.accent(kind);row.add_child(icon)
 		var column := _stack(row,5);column.custom_minimum_size.x = 530
-		_text(column,MapRitualDesign.title(kind),22,RitualDesign.IVORY,true)
-		_text(column,MapRitualDesign.description(kind),16,RitualDesign.MUTED)
-	_text(modal_stack,"Dorado: ruta disponible  ·  Marca: nodo recorrido\nLas rutas especiales aparecen según tu cordura.",16,RitualDesign.GOLD)
+		_text(column,green.ROOMS[kind][0] if celestial else MapRitualDesign.title(kind),22,RitualDesign.IVORY,true)
+		_text(column,green.ROOMS[kind][2] if celestial else MapRitualDesign.description(kind),16,RitualDesign.MUTED)
+	_text(modal_stack,"Dorado · selección     Azul · rutas abiertas\nLas rutas especiales aparecen según tu cordura.",16,RitualDesign.GOLD)
 	close_button = MapRitualDesign.button("VOLVER AL MAPA")
 	modal_stack.add_child(close_button);close_button.pressed.connect(close_modal)
 	_show_modal()

@@ -15,8 +15,12 @@ func run():
 	RunState.iniciar_letania()
 	for seed_id in 128:
 		var m=G.generate(seed_id*371391)
-		check(m.nodes.size()==44 and m.nodes[0].visual_symbol=="J" and m.nodes.back().visual_symbol=="D","forma")
-		var reached={0:true}
+		check(m.nodes.size()==46 and m.nodes[2].column==0 and m.nodes[3].column==1 and m.nodes.back().visual_symbol=="D","forma")
+		var reached={0:true,1:true,2:true}
+		var marks:=[]
+		for k in 3:marks.append(G.mark(m.nodes[k].visual_symbol))
+		check(marks.count("B")==2 and marks.count("?")==1,"tres entradas")
+		check(m.nodes.filter(func(n):return n.visual_symbol=="Q").size()==2,"arcas")
 		for i in m.nodes.size():
 			var n=m.nodes[i]
 			check(reached.has(i),"aislado")
@@ -38,13 +42,15 @@ func run():
 			check(not ui._is_node_visible(n),"oculto")
 			RunState.player_current_sanity-=1
 			check(ui._is_node_visible(n),"abierto")
+	check(G.apply(G.choices("Q")[0]) and G.gold()==24,"tesoro")
+	RunState.run_metrics.gold=0
 	check(not G.apply(G.choices("Z")[0]),"saldo")
 	for z in ["X","P","A","Y","Z","R"]:
 		check(G.apply(G.choices(z)[2 if z=="A" else 0]),z)
 	check(G.gold()==6 and RunState.pacto_grano and RunState.current_deck.size()==15,"pacto")
 	RunState.run_metrics.gold=40
 	check(G.apply(G.choices("T")[3]) and G.gold()==0,"olvidar")
-	check(RunState.save_run_to_slot(91)==OK and RunState.load_run_from_slot(91) and G.green() and RunState.current_map.nodes.size()==44,"recarga")
+	check(RunState.save_run_to_slot(91)==OK and RunState.load_run_from_slot(91) and G.green() and RunState.current_map.nodes.size()==46,"recarga")
 	ui.queue_free()
 	AudioManager.stop_all()
 	await get_tree().create_timer(1.5).timeout

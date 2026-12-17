@@ -40,6 +40,7 @@ func update_visuals() -> void:
 	button.focus_mode = Control.FOCUS_ALL if node_data.is_available and not node_data.is_visited else Control.FOCUS_NONE
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if node_data.is_available and not node_data.is_visited else Control.CURSOR_HELP
 	var color := MapRitualDesign.accent(node_data.type)
+	if node_data.visual_symbol=="?":color=RitualDesign.GOLD
 	glyph.self_modulate = color.lightened(.25) if node_data.is_available else Color("b9b5ce")
 	caption.add_theme_color_override("font_color",RitualDesign.IVORY if node_data.is_available else (Color("#decea9") if preload("res://scripts/map/verde.gd").green() else RitualDesign.MUTED.darkened(.25)))
 	state_label.text = "AQUÍ" if selected else ("✦" if node_data.is_visited else ("✧" if node_data.is_available else ""))
