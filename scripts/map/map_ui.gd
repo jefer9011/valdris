@@ -380,7 +380,7 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 	_transitioning = true
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP
 	shell.enter_button.disabled = true
-	AudioManager.cue_162("papel")
+	if not (Green.green() and node_data.column==8 and node_data.visual_symbol=="A"):AudioManager.cue_162("papel")
 	_transition_title.text = Green.ROOMS[Green.mark(node_data.visual_symbol)][0] if Green.green() else MapRitualDesign.title(node_data.type)
 	var omen:Omens
 	var decision:Dictionary
@@ -392,6 +392,7 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 			omen=Omens.new()
 			add_child(omen)
 			var key:String=Omens.ROOMS[node_data.column]
+			if key=="barca" and not Omens.Shore.prior().is_empty():key="velo"
 			omen.show_chapter(key,shell.motion_enabled)
 			decision=await omen.chosen
 			accepted=Omens.apply(key,decision)

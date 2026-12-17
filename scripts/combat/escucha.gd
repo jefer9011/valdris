@@ -166,6 +166,10 @@ func prayers()->int:
 
 func tie(proposal:int)->int:
 	var votes:=[prayers(),int(RunState.pacto_grano),2 if state.get("answer","")=="sí" else 0]
+	if not trial:
+		var shore=preload("res://scripts/map/orilla.gd")
+		var sign:int=shore.SIGNS.find(shore.prior().get("id",""))
+		if sign>=0:votes[sign]+=1
 	for event in RunState.run_metrics.events:
 		if event.kind=="green_choice":
 			if event.choice in ["close","wax","return","well"]: votes[0]+=1

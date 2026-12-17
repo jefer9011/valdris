@@ -3,8 +3,14 @@ extends CanvasLayer
 const Green=preload("res://scripts/map/verde.gd")
 const Journal=preload("res://scripts/ui/ritual/journal.gd")
 const Astro=preload("res://scripts/ui/ritual/astro41.gd")
-const ROOMS={1:"pozo",3:"mercader",7:"oraculo",11:"teatro",5:"grajo",9:"campana"}
+const Shore=preload("res://scripts/map/orilla.gd")
+var beat:=0.
+var river:=false
+var bell_at:=.64
+const ROOMS={8:"barca",1:"pozo",3:"mercader",7:"oraculo",11:"teatro",5:"grajo",9:"campana"}
 const ART={
+	"barca":preload("res://art/events/barca.png"),
+	"velo":preload("res://art/events/velo.png"),
 	"grajo":preload("res://art/events/grajo.png"),
 	"campana":preload("res://art/events/campana.png"),
 	"pozo":preload("res://art/events/el_pozo_de_voces.png"),
@@ -48,6 +54,25 @@ static func chapter(key:String)->Dictionary:
 	var whisper:=""
 	var options:Array=[]
 	match key:
+		"barca","velo":
+			var past:=Shore.prior()
+			var mark:String=past.get("id","")
+			title="La barca que faltaba"
+			line="Alguien ha dejado un velo en el banco. La campanilla de la amarra suena una vez. Desde el agua, un niño pregunta…\n\n—¿Es mi hermana? Mamá dice que ya han vuelto todas las barcas."
+			whisper="Oyes una respuesta en el fondo del río. «Ella cuenta las luces. Yo cuento a los que faltan»."
+			if key=="velo":
+				title="El revés del velo"
+				match mark:
+					"guardar":line="La Escucha lleva al cuello la campanilla que envolviste. Tu nudo sigue intacto.\n\n—Mi hermano pudo dormir aquella noche. ¿Me dejarás oírlo hoy?"
+					"cortar":line="La Escucha te ofrece los dos extremos de la cuerda que cortaste. De cada uno gotea agua negra.\n\n—La barca volvió sola. Él todavía me espera en la otra orilla."
+					"llamar":line="La Escucha alza el velo. Tu nombre está cosido junto al de su hermano.\n\n—Contestaste por mí. Desde entonces, cuando intenta llamarme, pronuncia tu nombre."
+					_:line="En el velo de La Escucha descubres la puntada que aprendiste bajo el agua.\n\n—Hay sitio para un nombre más. ¿A quién quieres que recuerde?"
+				whisper="Descifras el bordado. «Los nombres se leen por el lado que toca la piel»."
+			options=[
+				option("guardar","Envolver la campana en lino" if key=="barca" else "Cubrirle la garganta","El río queda en silencio. Al otro lado, alguien apaga la última lámpara.",-3,12),
+				option("cortar","Cortar la amarra" if key=="barca" else "Cortar el cordón","El agua se lleva la cuerda. Entre las fibras encuentras un diente de oro con la marca del recaudador.",0,-9,16),
+				option("llamar","Contestar con un toque","Un segundo toque nace bajo tus costillas. La próxima vez que la llames, bastará con respirar.",0,-8,0,"voz")]
+			if low:options.append(option("bordar","Bordar el nombre del niño","La aguja te atraviesa la palma. Una voz de niño contesta desde la orilla. «Ya puedes dejar de contar».",-4,0,0,"hilo"))
 		"grajo":
 			title="La lengua del bronce"
 			line="Un grajo tira de una cinta atada al badajo de la parroquia. A cada tirón, una espiga se inclina hacia la aldea.\n\n—Ayúdame a enterrarlo —dice con voz de sacristán—. Ya han vuelto dos casas."
@@ -134,6 +159,7 @@ static func apply(key:String,o:Dictionary)->bool:
 	if o.is_empty() or not allowed(o):return false
 	var history:Dictionary=RunState.run_metrics.get("nombre_prestado",{})
 	if history.has(key) or not chapter(key).options.has(o):return false
+	if key in ["barca","velo"] and not Shore.save(o.id):return false
 	if not Green.apply([o.text,o.hp,o.mind,o.gold,key+"_"+o.id]):return false
 	if o.card!="":RunState.current_deck.append(CARDS[o.card])
 	history[key]=o.id
@@ -141,13 +167,15 @@ static func apply(key:String,o:Dictionary)->bool:
 	return true
 
 func _cycle()->String:
+	if river:return "LA ESCUCHA   ·   LA OTRA ORILLA"
 	return "LAS CASAS DEL BRONCE" if book.key in ["grajo","campana"] else "EL NOMBRE PRESTADO"
 
 func show_chapter(key:String,animate:bool):
 	layer=85
 	motion=animate
 	book=chapter(key)
-	accent={"grajo":Color("ecc288"),"campana":Color("faaf88"),"pozo":Color("98d5e6"),"mercader":Color("ffca79"),"oraculo":Color("e9d9b8"),"teatro":Color("d5abfb")}[key]
+	river=key in ["barca","velo"]
+	accent={"barca":Color("a4cde4"),"velo":Color("f1c485"),"grajo":Color("ecc288"),"campana":Color("faaf88"),"pozo":Color("98d5e6"),"mercader":Color("ffca79"),"oraculo":Color("e9d9b8"),"teatro":Color("d5abfb")}[key]
 	var shade:=ColorRect.new()
 	shade.color=Color("05040ae9")
 	add_child(shade)
@@ -164,6 +192,14 @@ func show_chapter(key:String,animate:bool):
 	row.add_theme_constant_override("separation",48)
 	picture=TextureRect.new()
 	picture.texture=ART[key]
+	if river:
+		Shore.sound(self,"aliento" if key=="velo" else "niebla",-15.)
+		if motion:
+			var fog:=ShaderMaterial.new()
+			fog.shader=preload("res://scripts/map/bruma_rio.gdshader")
+			fog.set_shader_parameter("veil",key=="velo")
+			picture.material=fog
+		else:Shore.sound(self,"toque",-9.)
 	picture.custom_minimum_size=Vector2(486,729)
 	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -263,7 +299,11 @@ func conclude(o:Dictionary):
 	skip.focus_next=NodePath(".")
 	skip.focus_previous=NodePath(".")
 	skip.grab_focus()
-	AudioManager.cue_162("papel")
+	if river:
+		bell_at=-1.
+		beat=clock
+		Shore.sound(self,{"guardar":"aliento","cortar":"niebla","llamar":"eco","bordar":"toque"}[o.id],-9.)
+	else:AudioManager.cue_162("papel")
 	if motion:
 		response.modulate.a=.15
 		response.create_tween().tween_property(response,"modulate:a",1.,.32)
@@ -273,12 +313,21 @@ func conclude(o:Dictionary):
 
 func _process(dt):
 	clock+=dt
+	if river:
+		picture.material.set_shader_parameter("clock",clock)
+		if bell_at>0. and clock>=bell_at:
+			beat=clock
+			Shore.sound(self,"eco" if book.key=="velo" else "toque",-10.)
+			bell_at=-1.
 	if is_instance_valid(pen):pen.queue_redraw()
 
 func _paint():
 	if not motion:return
 	var size:=pen.size
 	var t:=clock
+	if river:
+		Shore.draw(pen,book.key=="velo",clock,clock-beat if beat>0 else 12.)
+		return
 	var center:=size*Vector2(.5,.62)
 	if book.key=="campana":
 		for k in [Vector2(.427,.36),Vector2(.448,.399),Vector2(.461,.398),Vector2(.517,.414),Vector2(.382,.38)]:
