@@ -39,6 +39,10 @@ func _draw():
 	var p:=size*.5
 	var wave:=sin(clock*1.8)
 	match role:
+		"map_mind":
+			var bar:=host as SanityBarUI
+			var stage:=0 if bar.current_sanity>=75 else (1 if bar.current_sanity>=50 else (2 if bar.current_sanity>=25 else 3))
+			_gauge(bar.current_sanity,bar.max_sanity,stage)
 		"sanity":
 			if is_instance_valid(combat):_mind(combat.sanity_manager)
 		"painting":
@@ -87,15 +91,17 @@ func _draw():
 
 func _mind(manager:SanityManager):
 	if not is_instance_valid(manager):return
-	var tint:Color=[GOLD,Color("9fdded"),Color("ff917a"),Color("d9acff")][manager.get_threshold()]
-	var state:=manager.get_threshold_name().get_slice(" (",0)
-	var value:=manager.current_sanity
-	var limit:=maxi(1,manager.max_sanity)
+	_gauge(manager.current_sanity,manager.max_sanity,manager.get_threshold())
+
+func _gauge(value:int,maximum:int,stage:int):
+	var tint:Color=[GOLD,Color("9fdded"),Color("ff917a"),Color("d9acff")][stage]
+	var state:String=["Dorado","Murmullos","Rabia","Locura"][stage]
+	var limit:=maxi(1,maximum)
 	var font:=get_theme_default_font()
 	var title:=RitualDesign.heading_font()
 	draw_string(title,Vector2(2,27),"Cordura",0,-1,23,Color("f9e7c5"))
 	draw_string(font,Vector2(86,27),str(value)+"/"+str(limit),HORIZONTAL_ALIGNMENT_CENTER,84,22,Color.WHITE)
-	draw_string(font,Vector2(170,26),state,HORIZONTAL_ALIGNMENT_RIGHT,119,19,tint)
+	draw_string(font,Vector2(170,26),state,HORIZONTAL_ALIGNMENT_RIGHT,size.x-172,19,tint)
 	var left:=6.
 	var width:=size.x-12.
 	var start:=Vector2(left,42)

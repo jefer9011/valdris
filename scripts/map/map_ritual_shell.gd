@@ -27,6 +27,7 @@ var modal_panel: PanelContainer
 var modal_stack: VBoxContainer
 var close_button: Button
 var return_focus: Control
+var keyboard_hint:Label
 var motion_enabled := true
 var _modal_tween: Tween
 var _toast_tween: Tween
@@ -75,7 +76,7 @@ func _build() -> void:
 	menu_button = MapRitualDesign.button("MENÚ · ESC",preload("res://art/ui/map/menu.svg"))
 	row.add_child(menu_button);menu_button.pressed.connect(open_menu)
 	if RunState.letania:
-		subtitle.text=""
+		subtitle.text="✧    CARTA CELESTE"
 		for button in [deck,codex,legend_button,menu_button]:
 			preload("res://scripts/ui/ritual/journal.gd").link(button)
 			button.custom_minimum_size.x=158
@@ -141,6 +142,17 @@ func _build() -> void:
 	toast.autowrap_mode = TextServer.AUTOWRAP_OFF
 	var debug_space := Control.new();debug_space.custom_minimum_size.x = 84;footrow.add_child(debug_space)
 	_build_modal()
+	for panel in [header,side,route_header,footer,modal_panel]:
+		var ink:=RitualDesign.box(Color("100d1cee"),Color("775c4244"),0,14)
+		ink.border_width_bottom=1
+		panel.add_theme_stylebox_override("panel",ink)
+		preload("res://scripts/ui/ritual/firmamento.gd").mount(panel,26.)
+		panel.get_node("Firmamento").modulate.a=.48
+	for action in [center_button,enter_button]:
+		preload("res://scripts/ui/ritual/journal.gd").link(action)
+	center_button.text="Mi posición"
+	enter_button.text="Viajar al destino"
+	keyboard_hint=hint
 
 func _build_modal() -> void:
 	modal = Control.new();add_child(modal)
@@ -154,7 +166,7 @@ func _build_modal() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	modal_panel = PanelContainer.new();center.add_child(modal_panel)
-	modal_panel.custom_minimum_size.x = 660
+	modal_panel.custom_minimum_size.x = 710
 	modal_stack = _stack(modal_panel,18)
 	modal.hide()
 

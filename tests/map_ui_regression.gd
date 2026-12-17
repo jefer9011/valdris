@@ -100,7 +100,11 @@ func run() -> void:
 	map._rest_ui.close_refuge()
 	while is_instance_valid(map._rest_ui): await get_tree().process_frame
 	check(map._health_bar.current_health == 36,"Rest action heals exactly once")
-	check(rest.is_visited and map._focused_node == rest,"Travel preserves selected identity")
+	check(rest.is_visited and RunState.current_map.nodes[RunState.last_visited_node_idx]==rest,"Travel preserves current room")
+	await frames()
+	var next_focus:=get_viewport().gui_get_focus_owner()
+	check(map._focused_node!=null and map._focused_node.is_available and not map._focused_node.is_visited,"Preselect reachable next room")
+	check(next_focus!=null and next_focus.get_parent() in map._node_visuals and next_focus.get_parent().node_data==map._focused_node,"Controller focus matches destination")
 	var current_visual: Control
 	for visual in map._node_visuals:
 		if visual.node_data == rest: current_visual = visual

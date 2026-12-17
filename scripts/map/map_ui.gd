@@ -145,6 +145,10 @@ func _spawn_status_hud() -> void:
 	_health_bar.health_text.add_theme_font_size_override("font_size",17)
 	_sanity_bar = SANITY_BAR_SCENE.instantiate()
 	shell.status_stack.add_child(_sanity_bar)
+	_sanity_bar.custom_minimum_size.y=54
+	_sanity_bar.background.hide()
+	_sanity_bar.sanity_label.hide()
+	preload("res://scripts/ui/ritual/astro41.gd").mount(_sanity_bar,"map_mind")
 
 func _update_status_hud() -> void:
 	if _health_bar:
@@ -185,6 +189,7 @@ func render_map() -> void:
 		map_content.add_child(visual)
 		visual.position = _map_position(node)-Vector2(60,48)
 		visual.selected = map.nodes.find(node) == RunState.last_visited_node_idx
+		visual.controller=get_node_or_null("Mando")
 		visual.setup(node)
 		if Green.green():
 			var z:=String(node.visual_symbol)
@@ -193,7 +198,7 @@ func render_map() -> void:
 			visual.button.accessibility_name=Green.ROOMS[z][0]
 		visual.node_selected.connect(_on_node_selected)
 		visual.node_focused.connect(_inspect_node)
-		visual.node_unfocused.connect(func(_data): paths.hover_node = null;paths.queue_redraw())
+		visual.node_unfocused.connect(func(_data): paths.hover_node = _focused_node;paths.queue_redraw())
 		_node_visuals.append(visual)
 	paths.queue_redraw()
 	if shell.motion_enabled:
@@ -209,12 +214,27 @@ func render_map() -> void:
 	if Green.green():
 		shell.map_title.text="Anillo Verde   ·   %s   ·   %d oro"%[["Las afueras","El diezmo","El umbral"][mini(2,column/5)],Green.gold()]
 		if RunState.pacto_grano: shell.map_title.text+="   ·   Deuda"
-		_focused_node=null
-		for visual in _node_visuals:
-			if visual.node_data.is_available:
-				_focused_node=visual.node_data
+	_select_next.call_deferred()
+
+func _select_next():
+	if _transitioning or not is_inside_tree() or shell.modal.visible:return
+	if get_viewport().gui_get_focus_owner() is LineEdit:return
+	for overlay in [deck_viewer,codex_ui,_event_ui,_rest_ui,_relic_selection_ui]:
+		if is_instance_valid(overlay) and overlay.visible:return
+	var next_room:Control
+	for visual in _node_visuals:
+		if visual.is_visible_in_tree() and visual.node_data.is_available and not visual.node_data.is_visited:
+			if not next_room:next_room=visual
+			if visual.node_data==_focused_node:
+				next_room=visual
 				break
-	if _focused_node: _inspect_node(_focused_node)
+	if not next_room:
+		_focused_node=null
+		shell.enter_button.disabled=true
+		return
+	next_room.button.grab_focus()
+	_inspect_node(next_room.node_data)
+	_scroll_to_node(next_room.node_data,false)
 
 func _map_position(node: MapNodeData) -> Vector2:
 	return Vector2(92 + clampf(node.position.x/1920.0,0,1)*(map_content.custom_minimum_size.x-184),node.position.y)
@@ -248,7 +268,7 @@ func _inspect_node(node: MapNodeData) -> void:
 func _unlock_map() -> void:
 	_transitioning = false
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if _focused_node: _inspect_node(_focused_node)
+	_select_next.call_deferred()
 
 func _center_on_position() -> void:
 	var index := RunState.last_visited_node_idx
@@ -264,7 +284,7 @@ func _center_on_position() -> void:
 				visual.button.grab_focus();break
 
 func _scroll_to_node(node: MapNodeData,animated: bool) -> void:
-	var target := clampf(node.position.y-scroll_container.size.y*.68,0,maxf(0,map_content.custom_minimum_size.y-scroll_container.size.y))
+	var target := clampf(node.position.y-scroll_container.size.y*(.55 if Green.green() else .68),0,maxf(0,map_content.custom_minimum_size.y-scroll_container.size.y))
 	RunState.map_scroll_pos = target
 	if _scroll_tween: _scroll_tween.kill()
 	if animated and shell.motion_enabled:
@@ -587,7 +607,7 @@ func _render_relics() -> void:
 
 func _inspect_relic(relic: RelicData) -> void:
 	_focused_node = null
-	paths.hover_node = null;paths.queue_redraw()
+	paths.hover_node = _focused_node;paths.queue_redraw()
 	shell.detail_kicker.text = "RELIQUIA"
 	shell.detail_icon.texture = relic.icon if relic.icon else preload("res://art/ui/map/relic.svg")
 	shell.detail_icon.self_modulate = RitualDesign.IVORY

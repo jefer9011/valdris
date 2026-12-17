@@ -493,7 +493,14 @@ func set_conviction_discount(active: bool, discounted_cost: int = 0) -> void:
 
 static var _currently_hovered_card: CardVisual = null
 
+var hover_light:Tween
+func _hover_light(alpha:float):
+	if hover_light:hover_light.kill()
+	hover_light=create_tween()
+	hover_light.tween_property(glow_node,"modulate:a",alpha,.105)
+
 func _on_mouse_entered() -> void:
+	if is_hovered and _currently_hovered_card==self and not is_locked:return
 	if view_mode == ViewMode.DETAIL: return
 	if is_leaving:return
 	if not is_locked:AudioManager.play("card_hover")
@@ -522,8 +529,7 @@ func _on_mouse_entered() -> void:
 
 	# Solo activar brillo de borde si es jugable
 	if glow_node and is_playable:
-		var g_tween = create_tween()
-		g_tween.tween_property(glow_node, "modulate:a", 1.0, 0.15)
+		_hover_light(1.0)
 	
 	# Cancelar cualquier temporizador previo
 	_tooltip_timer = null
@@ -578,8 +584,7 @@ func _on_mouse_exited() -> void:
 	
 	# Desactivar brillo con desvanecimiento
 	if glow_node:
-		var g_tween = create_tween()
-		g_tween.tween_property(glow_node, "modulate:a", 0.0, 0.15)
+		_hover_light(0.0)
 	
 	# Limpiar temporizador y ocultar tooltips inmediatamente
 	_tooltip_timer = null
@@ -656,19 +661,21 @@ func _animate_hover() -> void:
 		_twitch_tween.kill()
 	if _tween: _tween.kill()
 	_tween = create_tween().set_parallel(true)
+	if not position.is_equal_approx(target_pos):
+		_tween.tween_property(self,"position",target_pos,.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if not scale.is_equal_approx(Vector2.ONE):
+		_tween.tween_property(self,"scale",Vector2.ONE,.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	
-	_tween.tween_property(self, "position", target_pos, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "rotation", 0.0 if is_hovered else target_rot, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "scale", Vector2.ONE, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "rotation", 0.0 if is_hovered else target_rot, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	
 	var hover_offset = Vector2(0, -90.0 * SCALE_FACTOR) if is_hovered else Vector2.ZERO
 	var hover_content_scale = Vector2(1.17, 1.17) if is_hovered else (Vector2.ONE*1.045 if tutorial_hover else Vector2.ONE)
 
-	_tween.tween_property(visual_root, "position", hover_offset, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(visual_root, "scale", hover_content_scale, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(visual_root, "position", hover_offset, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(visual_root, "scale", hover_content_scale, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if is_instance_valid(glow_node):
-		_tween.tween_property(glow_node, "position", hover_offset, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_tween.tween_property(glow_node, "scale", hover_content_scale, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_tween.tween_property(glow_node, "position", hover_offset, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_tween.tween_property(glow_node, "scale", hover_content_scale, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 func _apply_targeting_visuals(active: bool) -> void:
 	if not is_instance_valid(border_panel):

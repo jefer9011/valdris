@@ -10,9 +10,15 @@ static var icons:Dictionary={}
 static func generate(key:int)->MapData:
 	var map:=MapData.new()
 	map.encounter_distribution_version=162
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=key
 	var previous:=[]
 	for i in 15:
 		var row:=[]
+		var branch:=rng.randi_range(0,1)
+		var extra:=rng.randf()<.45
+		var shifts:=[rng.randi_range(0,1),rng.randi_range(1,2)]
+		var drift:=rng.randf_range(-68.,68.)
 		for lane in 4:
 			if i in [0,14] and lane!=1: continue
 			if lane==3 and not DOORS.has(i): continue
@@ -21,7 +27,8 @@ static func generate(key:int)->MapData:
 			var n:=MapNodeData.new()
 			n.column=i
 			n.row=lane
-			n.position=Vector2([195,832,1469,1900][lane] if i not in [0,14] else 832,104+(14-i)*162)
+			var x:float=960. if i in [0,14] else ([240,909,1578,1900][lane]+drift+rng.randf_range(-70.,70.) if lane!=3 else 1900.)
+			n.position=Vector2(x,134+(14-i)*222)
 			n.visual_symbol=z
 			if lane==3: n.sanity_requirement_max=49 if z=="X" else 24
 			n.type=TYPE.EVENT
@@ -30,7 +37,13 @@ static func generate(key:int)->MapData:
 				n.type=TYPE.BOSS if z=="D" else (TYPE.COMBAT if z in ["J","C"] else TYPE.ELITE)
 				n.target_enemy="res://resources/umbral/"+FOES[z]+".tres"
 			for parent in previous:
-				if lane==3 or parent.row==3 or absi(parent.row-lane)<=1:
+				var link:bool=i==1 or i==14 or parent.row==lane
+				if lane==3:link=parent.row==2 or i==1
+				elif parent.row==3:link=lane==2
+				elif absi(parent.row-lane)==1:
+					var gap:=mini(lane,parent.row)
+					link=link or ((extra or gap==branch) and shifts[gap]==parent.row)
+				if link:
 					parent.connections.append(map.nodes.size())
 			map.nodes.append(n)
 			row.append(n)
@@ -48,10 +61,18 @@ static func route(n:MapNodeData)->String:
 	if n.visual_symbol in ["J","C"]: return "Sello"
 	return "Eco" if n.visual_symbol in ["H","I","K","W"] else ""
 
+const STELLAR={
+	"J":"M3 5L12 11L16 8L20 11L29 5L25 19L16 29L7 19Z M8 14L13 17M24 14L19 17M13 22L16 25L19 22 M16 1V6 M13 4H19",
+	"C":"M16 2L26 9L24 22L16 30L8 22L6 9Z M6 12L16 17L26 12M16 17V29 M16 5V12M13 9H19",
+	"A":"M2 9Q9 6 16 12Q23 6 30 9V26Q22 23 16 29Q10 23 2 26Z M16 12V29 M16 1V8 M12 5H20 M6 14L12 16M20 16L26 14",
+	"P":"M19 3A13 13 0 1 0 29 20Q9 26 19 3Z M25 4L26 9L31 10L26 11L25 16L24 11L19 10L24 9Z",
+	"T":"M11 3H21 M13 3V12L4 25L7 29H25L28 25L19 12V3 M10 18H22 M16 20V26 M13 23H19",
+	"R":"M16 2C24 11 8 13 25 9Q34 26 16 30Q1 28 6 13L10 17Q10 8 16 2Z M16 17L19 24L16 28L13 24Z"
+}
 static func icon(z:String)->Texture2D:
 	if not icons.has(z):
 		var img:=Image.new()
-		img.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 32 32"><path fill="none" stroke="white" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" d="'+ROOMS[z][3]+'"/></svg>')
+		img.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 32 32"><path fill="none" stroke="white" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" d="'+str(STELLAR.get(z,ROOMS[z][3]))+'"/></svg>')
 		icons[z]=ImageTexture.create_from_image(img)
 	return icons[z]
 

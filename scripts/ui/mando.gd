@@ -110,6 +110,7 @@ func _cards()->Array:
 
 func _pick(delta:=0):
 	var list:=_cards()
+	if list.size()==1 and card==list[0] and card.is_hovered and aim.is_empty() and not is_instance_valid(info):return
 	_clear()
 	if list.is_empty():return
 	index=posmod(clampi(index,0,list.size()-1)+delta,list.size())
@@ -183,11 +184,14 @@ func _turn()->bool:
 
 func _process(_dt):
 	sync_badges()
+	if mode=="map" and scene.is_node_ready() and is_instance_valid(scene.shell):
+		scene.shell.keyboard_hint.visible=pad<0
 	if pad<0:return
 	var view:=get_viewport().get_visible_rect().size
 	var text:=""
 	var y:=view.y-45
 	if mode=="map" and _map_free():
+		y=view.y-73
 		text="%s / %s  Rutas     %s  Entrar     %s  Menú"%[names[4],names[5],names[0],names[1]]
 	elif mode=="title":
 		text="%s  Elegir     %s / %s  Portada"%[names[0],names[4],names[5]] if scene.main_container.visible else "%s  Elegir     %s  Volver"%[names[0],names[1]]
@@ -226,12 +230,14 @@ func _process(_dt):
 			hint.text=" ".join(parts)
 			hint.reset_size()
 		var x:=roundf((view.x-hint.size.x)*.5)
+		if mode=="map":x+=165
 		if mode=="combat" and is_instance_valid(info):
 			x=26. if info.get_global_rect().get_center().x>view.x*.5 else view.x-hint.size.x-26.
 		hint.position=Vector2(x,y)
 
 func _input(e:InputEvent):
 	if e is InputEventMouseButton or e is InputEventMouseMotion or e is InputEventKey:
+		if mode=="map" and e is InputEventMouseMotion and e.relative.length_squared()<2.:return
 		if pad>=0:_reset()
 		return
 	if not scene.is_node_ready():return
@@ -256,14 +262,17 @@ func _input(e:InputEvent):
 	var focus:=get_viewport().gui_get_focus_owner()
 	if mode=="map":
 		if not _map_free():return
-		if key in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
+		if key in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
 			var routes:Array=scene._node_visuals.filter(func(n):return n.is_visible_in_tree() and n.node_data.is_available and not n.node_data.is_visited)
 			if routes.is_empty():return
-			var i:=routes.find_custom(func(n):return n.node_data==scene._focused_node)
-			var route=routes[posmod(i+(1 if key==JOY_BUTTON_RIGHT_SHOULDER else -1),routes.size())]
+			var i:=routes.find_custom(func(n):return n.button.has_focus())
+			if i<0:i=routes.find_custom(func(n):return n.node_data==scene._focused_node)
+			var route=routes[posmod(i+(1 if key in [JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_DPAD_RIGHT] else -1),routes.size())]
 			route.button.grab_focus()
 			scene._inspect_node(route.node_data)
 			scene._scroll_to_node(route.node_data,true)
+		elif key==ACCEPT and focus and focus.get_parent() in scene._node_visuals:
+			scene._on_node_selected(focus.get_parent().node_data)
 		elif key==JOY_BUTTON_START:scene.shell.open_menu()
 		else:return
 	elif mode=="title":
