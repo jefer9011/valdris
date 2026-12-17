@@ -31,6 +31,7 @@ func run():
 	add_child(filter)
 	m=c.get_node("Mando")
 	await frames(100)
+	await key(JOY_BUTTON_A,10)
 	var r=c.results_ui
 	var cards:Array[CardData]=[]
 	for item in c.combat_ui.hand_container.get_children():

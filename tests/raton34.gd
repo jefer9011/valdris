@@ -41,6 +41,8 @@ func run():
 	menu.get_node("VBoxContainer/MainButtons/Tutorial").pressed.emit()
 	await frames(85)
 	c=get_tree().current_scene
+	c.lesson.start.pressed.emit()
+	await frames(4)
 	check(c.lesson!=null and c.lesson.action.text.contains("cursor"),"entrada por menú")
 	var r=c.combat_ui.ritual_layout.reading
 	var move:=InputEventMouseMotion.new()

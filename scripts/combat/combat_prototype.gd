@@ -107,12 +107,16 @@ func _refresh_letania() -> void:
 	var button := combat_ui.ritual_layout.faith
 	if not is_instance_valid(button): return
 	var state := "F · Cancelar −1" if bv.preparada else ("F · Preparar −1" if bv.carga else ("Agotada" if bv.recargada else "Plegaria ≥50"))
+	var controller=get_node_or_null("Mando")
+	var using_pad:bool=controller!=null and controller.pad>=0
+	if using_pad:state=state.trim_prefix("F · ")
 	button.text=("Convicción  −1" if bv.preparada else "Convicción")+"\n"+state
 	
 	var layout := combat_ui.ritual_layout
 	if layout.counters:
 		layout.counters.text="Luz  %d/3    Heridas  %d/6%s"%[bv.luz,bv.dolor,(" · Sello" if bv.serena else "")+(" · Ascua" if bv.ascua else "")]
 	layout.conviction_help="Plegaria Menor prepara Convicción si terminas con 50 o más de cordura. Si la carga está vacía, la recuperas una vez por combate.\nF prepara o cancela el descuento. Tu próxima carta de coste positivo este turno cuesta 1 menos."
+	if using_pad:layout.conviction_help=layout.conviction_help.replace("F prepara",controller.names[3]+" prepara")
 	layout.chain_help="Pira +%d · Represalia +%d · Golpe +%d · Avanzar +%d · Égida +%d"%[3*mini(3,deck_manager.exhaust_pile.size()),mini(bv.salvado,9),4 if bv.fe else 0,5 if bv.martirio else 0,5 if bv.herejia else 0]
 	button.add_theme_color_override("font_disabled_color",Color("#ccb895"))
 	button.add_theme_font_size_override("font_size",18)

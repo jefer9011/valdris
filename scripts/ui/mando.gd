@@ -6,7 +6,37 @@ const INSPECT=JOY_BUTTON_X
 const PREPARE=JOY_BUTTON_Y
 var scene
 var mode:String
-var hint:=Label.new()
+var hint:=RichTextLabel.new()
+var last_hint:=""
+var badges:Dictionary={}
+var shown_pad:=-2
+func badge(button:Button,code:String,ink:Color):
+	if not button:return
+	if not badges.has(button):
+		var tag:=Label.new()
+		tag.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		tag.add_theme_font_size_override("font_size",17)
+		tag.z_index=3
+		button.add_child(tag)
+		tag.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		tag.grow_horizontal=Control.GROW_DIRECTION_BOTH
+		tag.position=Vector2(button.size.x*.5-22,-23)
+		tag.custom_minimum_size.x=44
+		badges[button]=tag
+	var label:Label=badges[button]
+	label.text=code
+	label.add_theme_color_override("font_color",ink)
+	label.add_theme_stylebox_override("normal",RitualDesign.reading_panel(ink,3))
+	label.visible=pad>=0
+
+func sync_badges():
+	if mode!="combat" or not scene.is_node_ready() or not scene.combat_ui.ritual_layout:return
+	if shown_pad==pad:return
+	shown_pad=pad
+	badge(scene.combat_ui.turn_button,names[6],Color("ffbd79"))
+	badge(scene.combat_ui.ritual_layout.faith,names[3],Color("7ff2cb") if names[3]=="△" else Color("8ddaff") if names[6]=="ZR" else Color("ffe084"))
+	if RunState.letania:scene._refresh_letania()
 var pad:=-1
 var held:=[0,0]
 var trigger_down:=false
@@ -35,8 +65,12 @@ func _ready():
 	Input.joy_connection_changed.connect(_connection)
 	hint.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size",19)
-	hint.add_theme_color_override("font_color",Color("ffe5b2"))
+	hint.bbcode_enabled=true
+	hint.fit_content=true
+	hint.scroll_active=false
+	hint.autowrap_mode=TextServer.AUTOWRAP_OFF
+	hint.add_theme_font_size_override("normal_font_size",19)
+	hint.add_theme_color_override("default_color",Color("ffe5b2"))
 	hint.add_theme_stylebox_override("normal",RitualDesign.reading_panel(RitualDesign.GOLD,7))
 	add_child(hint)
 	hint.hide()
@@ -148,6 +182,7 @@ func _turn()->bool:
 	return scene.is_player_turn and not scene._action_in_progress and not scene._eye_action_pending
 
 func _process(_dt):
+	sync_badges()
 	if pad<0:return
 	var view:=get_viewport().get_visible_rect().size
 	var text:=""
@@ -157,7 +192,7 @@ func _process(_dt):
 	elif mode=="title":
 		text="%s  Elegir     %s / %s  Portada"%[names[0],names[4],names[5]] if scene.main_container.visible else "%s  Elegir     %s  Volver"%[names[0],names[1]]
 	elif mode=="combat" and scene.is_node_ready() and is_instance_valid(scene.targeting_line):
-		if scene.lesson and scene.lesson.finished:
+		if scene.lesson and (scene.lesson.finished or scene.lesson.welcome):
 			hint.hide()
 			return
 		y=68
@@ -171,7 +206,7 @@ func _process(_dt):
 			if not aim.is_empty():
 				text="← →   Objetivo     %s  Confirmar     %s  Cancelar"%[names[0],names[1]]
 			elif _turn():
-				if not is_instance_valid(card) and not is_instance_valid(info) and scene.combat_ui.hand_container.get_child_count()>0:_pick()
+				if not is_instance_valid(card) and not is_instance_valid(info) and scene.combat_ui.hand_container.get_child_count()>0 and (not scene.lesson or scene.lesson.step>=8):_pick()
 				if is_instance_valid(info):
 					y=119
 					text="%s / %s   Consultar     %s  Mano"%[names[4],names[5],names[1]]
@@ -180,8 +215,15 @@ func _process(_dt):
 					if RunState.letania:text+="     "+names[3]+"  Convicción"
 	hint.visible=not text.is_empty()
 	if hint.visible:
-		if hint.text!=text:
-			hint.text=text
+		if last_hint!=text:
+			last_hint=text
+			var parts:=text.split(" ")
+			var colors:=["89caff","ff9288","ffacd5","7ff2cb","ffe1a0","ffe1a0","ffbd79"]
+			if names[6]=="ZR":colors=["ffdb72","ff9288","79e6b1","8ddaff","ffe1a0","ffe1a0","ffbd79"]
+			for i in parts.size():
+				var token:=names.find(parts[i])
+				if token>=0:parts[i]="[color=#"+colors[token]+"]"+parts[i]+"[/color]"
+			hint.text=" ".join(parts)
 			hint.reset_size()
 		var x:=roundf((view.x-hint.size.x)*.5)
 		if mode=="combat" and is_instance_valid(info):
@@ -235,6 +277,11 @@ func _input(e:InputEvent):
 		else:return
 	elif mode=="combat":
 		if not is_instance_valid(scene.targeting_line):return
+		if scene.lesson and scene.lesson.welcome and scene.lesson.panel.visible:
+			if key==ACCEPT:
+				scene.lesson.begin()
+				get_viewport().set_input_as_handled()
+			return
 		if scene.lesson and scene.lesson.finished:
 			if key==BACK:
 				scene.lesson.exit_lesson()

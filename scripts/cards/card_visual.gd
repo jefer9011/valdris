@@ -626,7 +626,7 @@ func animate_to_position_enhanced(
 	_tween.tween_property(self, "scale", non_hover_scale, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(self, "modulate:a", 1.0, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	
-	var hover_offset = Vector2(0, -90.0 * SCALE_FACTOR) if is_hovered else Vector2.ZERO
+	var hover_offset = Vector2(0, -90.0 * SCALE_FACTOR) if is_hovered else (Vector2(0,-35) if tutorial_hover else Vector2.ZERO)
 	var hover_content_scale = Vector2(1.15, 1.15) if is_hovered else Vector2.ONE
 
 	_tween.tween_property(visual_root, "position", hover_offset, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -649,6 +649,7 @@ func _unlock_after_motion() -> void:
 		if not mouse_over and is_hovered and not is_targeting_active and not is_dragging:
 			_on_mouse_exited()
 
+var tutorial_hover:=false
 func _animate_hover() -> void:
 	if dealing or is_leaving:return
 	if _twitch_tween:
@@ -661,7 +662,7 @@ func _animate_hover() -> void:
 	_tween.tween_property(self, "scale", Vector2.ONE, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	
 	var hover_offset = Vector2(0, -90.0 * SCALE_FACTOR) if is_hovered else Vector2.ZERO
-	var hover_content_scale = Vector2(1.17, 1.17) if is_hovered else Vector2.ONE
+	var hover_content_scale = Vector2(1.17, 1.17) if is_hovered else (Vector2.ONE*1.045 if tutorial_hover else Vector2.ONE)
 
 	_tween.tween_property(visual_root, "position", hover_offset, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(visual_root, "scale", hover_content_scale, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

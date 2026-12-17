@@ -2,6 +2,50 @@ extends CanvasLayer
 ## Una lección en el combate real. El progreso sólo vive mientras dura la escena.
 enum Step { READ, INSPECT, STRIKE, SHIELD, FAITH, ASH, SECOND, PASS, TRIAL, RESOLVE, DONE }
 var step:=Step.READ
+var welcome:=true
+var start:=Button.new()
+var guide=preload("res://scripts/combat/guia35.gd").new()
+var raised:CardVisual
+var guided_step:=-1
+
+func begin():
+	welcome=false
+	start.hide()
+	leave.focus_mode=Control.FOCUS_NONE
+	if pad.pad>=0:pad._clear()
+	previous=""
+
+func illuminate(ui,reading):
+	guide.visible=panel.visible and not battle.targeting_line.is_active and step<Step.TRIAL
+	guide.welcome=welcome
+	var next:CardVisual
+	guide.focus=null
+	if guide.visible and not welcome:
+		if step==Step.READ and reading and not reading.chips.is_empty():guide.focus=reading.chips[0]
+		elif step==Step.PASS:guide.focus=ui.turn_button
+		elif step==Step.FAITH:guide.focus=ui.ritual_layout.faith
+		elif step in [Step.INSPECT,Step.STRIKE,Step.SECOND,Step.SHIELD,Step.ASH]:
+			var id:="bv_escudo" if step==Step.SHIELD else ("bv_cenizas" if step==Step.ASH else "bv_golpe")
+			for card in pad._cards():
+				if card.card_data.id==id:
+					next=card
+					if card.is_hovered:break
+			if next:guide.focus=next.visual_root
+	if guide.visible and not welcome and pad.pad>=0 and not is_instance_valid(pad.info) and guided_step!=step:
+		if next:
+			pad.index=pad._cards().find(next)
+			pad._pick()
+			guided_step=step
+		elif step in [Step.READ,Step.PASS,Step.FAITH]:
+			pad._clear()
+			guided_step=step
+	if is_instance_valid(raised) and raised!=next:
+		raised.tutorial_hover=false
+		if not raised.is_leaving:raised._animate_hover()
+	if next and next!=raised and pad.pad<0:
+		next.tutorial_hover=true
+		next._animate_hover()
+	raised=next if pad.pad<0 else null
 var battle
 var pad
 var panel:=PanelContainer.new()
@@ -24,6 +68,7 @@ func setup(c):
 	pad=c.get_node("Mando")
 	if RunState.practice_device>=0:pad.use_device(RunState.practice_device)
 	layer=31
+	add_child(guide)
 	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	panel.custom_minimum_size.x=614
 	panel.add_theme_stylebox_override("panel",RitualDesign.reading_panel(RitualDesign.GOLD,16))
@@ -48,7 +93,9 @@ func setup(c):
 	row.alignment=BoxContainer.ALIGNMENT_CENTER
 	row.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	page.add_child(row)
-	for button in [replay,leave]:
+	start.text="Comenzar"
+	start.pressed.connect(begin)
+	for button in [start,replay,leave]:
 		row.add_child(button)
 		preload("res://scripts/ui/ritual/journal.gd").link(button)
 		button.custom_minimum_size=Vector2(212,36)
@@ -111,7 +158,7 @@ func _process(dt):
 	if not battle.is_node_ready():return
 	var ui=battle.combat_ui
 	var reading=ui.ritual_layout.reading
-	if step==Step.READ and reading and reading.tip.visible and reading.previous in reading.chips:
+	if not welcome and step==Step.READ and reading and reading.tip.visible and reading.previous in reading.chips:
 		step=Step.INSPECT
 	if step==Step.INSPECT and ui.detail_overlay.visible:step=Step.STRIKE
 	if step==Step.FAITH and battle.bv.preparada:step=Step.ASH
@@ -128,6 +175,7 @@ func _process(dt):
 			leave.focus_mode=Control.FOCUS_ALL
 			if pad.pad>=0:leave.grab_focus()
 	panel.visible=ready_now and battle._help_available() and not ui.log_panel.visible and not (reading and reading.tip.visible) and (battle.active_tooltips.is_empty() or not is_instance_valid(pad.info))
+	illuminate(ui,reading)
 	if not panel.visible:return
 	warning=maxf(0.,warning-dt)
 	var joy:bool=pad.pad>=0
@@ -179,6 +227,11 @@ func _process(dt):
 			line="Detuviste 9 de los 14 de daño. «Ya sabes qué cuesta protegerte». Clea baja el escudo. Tras el yelmo solo queda silencio." if lost==5 else "Perdiste %d de vida. Podías bloquear 9 del Tajo de 14 con Cenizas de Ur o con dos escudos de 6."%lost
 			how="Práctica terminada. Tus expediciones permanecen intactas."
 	if warning>0.:how="Sigue el juramento. "+how
+	if welcome:
+		title="Bienvenido a VALDRIS"
+		line="«Clea, ¿recuerdas tu primer juramento?» En la capilla vacía, el Caballero Pálido desenvaina. Tendrás dos turnos para recordar sus enseñanzas."
+		how="Pulsa "+pad.names[0]+" para comenzar." if joy else "Esta práctica no afecta a tu expedición."
+		if joy and not start.has_focus():start.grab_focus()
 	var key:=title+line+how
 	if key!=previous:
 		heading.text=title
@@ -188,4 +241,4 @@ func _process(dt):
 		panel.reset_size()
 		panel.reset_size.call_deferred()
 	var view:=get_viewport().get_visible_rect().size
-	panel.position=Vector2(roundf((view.x-panel.size.x)*.5),roundf(view.y*.32 if finished else 138.))
+	panel.position=Vector2(roundf((view.x-panel.size.x)*.5),roundf(view.y*.32 if finished or welcome else 138.))
