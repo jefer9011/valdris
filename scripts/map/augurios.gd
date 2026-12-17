@@ -3,14 +3,18 @@ extends CanvasLayer
 const Green=preload("res://scripts/map/verde.gd")
 const Journal=preload("res://scripts/ui/ritual/journal.gd")
 const Astro=preload("res://scripts/ui/ritual/astro41.gd")
-const ROOMS={1:"pozo",3:"mercader",7:"oraculo",11:"teatro"}
+const ROOMS={1:"pozo",3:"mercader",7:"oraculo",11:"teatro",5:"grajo",9:"campana"}
 const ART={
+	"grajo":preload("res://art/events/grajo.png"),
+	"campana":preload("res://art/events/campana.png"),
 	"pozo":preload("res://art/events/el_pozo_de_voces.png"),
 	"mercader":preload("res://art/events/mercader_susurros.png"),
 	"oraculo":preload("res://art/events/el_oraculo_de_hueso.png"),
 	"teatro":preload("res://art/events/teatro_hali.png")
 }
 const CARDS={
+	"contricion":preload("res://resources/letania/contricion.tres"),
+	"plegaria":preload("res://resources/letania/plegaria.tres"),
 	"voz":preload("res://resources/letania/voz.tres"),
 	"hilo":preload("res://resources/letania/hilo.tres"),
 	"bronce":preload("res://resources/letania/bronce.tres"),
@@ -44,6 +48,31 @@ static func chapter(key:String)->Dictionary:
 	var whisper:=""
 	var options:Array=[]
 	match key:
+		"grajo":
+			title="La lengua del bronce"
+			line="Un grajo tira de una cinta atada al badajo de la parroquia. A cada tirón, una espiga se inclina hacia la aldea.\n\n—Ayúdame a enterrarlo —dice con voz de sacristán—. Ya han vuelto dos casas."
+			whisper="Entiendes lo que grazna entre palabras. «La tercera es la mía»."
+			options=[
+				option("llevar","Cargar con el badajo","El bronce pesa como una puerta. Al echarlo al hombro oyes tres golpes desde dentro.",-4,0,0,"contricion"),
+				option("enterrar","Enterrarlo entre las raíces","El ave apisona el barro con las patas. A lo lejos se apaga una ventana.",0,12,-7),
+				option("dejar","Seguir el surco","El grajo sigue tirando. Al volverte ves un camino de espigas dobladas que llega hasta la torre.")]
+			if low:options.append(option("nudo","Aprender el nudo del sacristán","El grajo te guía el pulgar con el pico. El último lazo queda abierto para que pase el aire.",0,-8,0,"hilo"))
+		"campana":
+			title="La aldea suspendida"
+			line="Abajo, las casas están vacías. Dentro de la campana arden las luces de esas mismas casas.\n\n—Toca a cena —pide una mujer desde una ventana—. Los niños no vuelven hasta que oyen el bronce."
+			match history.get("grajo",""):
+				"llevar":line="El badajo se agita en tu zurrón. Dentro de la campana, una aldea entera pone la mesa.\n\n—Un toque para que vuelvan —susurra una mujer—. Dos para que recuerden dónde murieron."
+				"enterrar":line="Tierra húmeda cae de la campana. Entre las casas encendidas en su interior, una permanece oscura.\n\n—El sacristán ya duerme —dice una mujer—. ¿Y nosotros?"
+				"nudo":line="Reconoces el nudo abierto. Por ese lazo pasan las voces de las familias atrapadas en el bronce.\n\n—Si tiras de la cinta, ¿cabremos todos?"
+			whisper="Las ventanas se encienden al ritmo de una frase. «Aquí todavía es la víspera de la Obra»."
+			options=[
+				option("cinta","Cortar la cinta","Una hilera de luces baja por la escalera. Al pasar junto a ti, cada una te deja un poco de su calor.",10,-12),
+				option("rezar","Rezar por las casas vacías","En la plaza, alguien retira un plato de cada mesa. Al fin se oye el ruido de los cubiertos.",0,0,-12,"plegaria"),
+				option("bajar","Bajar en silencio","Durante el descenso cuentas catorce escalones. En el último, una mujer vuelve a pedirte que toques a cena.")]
+			if history.get("grajo")=="llevar":
+				options.append(option("doblar","Devolver el badajo y tocar dos veces","Al primer toque se abren las puertas. Al segundo, las familias salen juntas. El grajo cierra la iglesia.",6,12))
+			elif low or history.get("grajo")=="nudo":
+				options.append(option("lazo","Abrir el último lazo","El hilo se desliza entre tus dedos. Un centenar de voces cruza la torre y se pierde en el trigo.",-3,16,12))
 		"pozo":
 			title="El pozo de las voces"
 			line="El cubo sube seco. En el fondo, alguien ensaya tu nombre hasta acertar con la voz de tu madre.\n\n—Clea, cuando llamen a los que faltan, ¿contesto por ti?"
@@ -111,11 +140,14 @@ static func apply(key:String,o:Dictionary)->bool:
 	RunState.run_metrics.nombre_prestado=history
 	return true
 
+func _cycle()->String:
+	return "LAS CASAS DEL BRONCE" if book.key in ["grajo","campana"] else "EL NOMBRE PRESTADO"
+
 func show_chapter(key:String,animate:bool):
 	layer=85
 	motion=animate
 	book=chapter(key)
-	accent={"pozo":Color("98d5e6"),"mercader":Color("ffca79"),"oraculo":Color("e9d9b8"),"teatro":Color("d5abfb")}[key]
+	accent={"grajo":Color("ecc288"),"campana":Color("faaf88"),"pozo":Color("98d5e6"),"mercader":Color("ffca79"),"oraculo":Color("e9d9b8"),"teatro":Color("d5abfb")}[key]
 	var shade:=ColorRect.new()
 	shade.color=Color("05040ae9")
 	add_child(shade)
@@ -148,7 +180,7 @@ func show_chapter(key:String,animate:bool):
 	stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	stack.add_theme_constant_override("separation",16)
 	row.add_child(stack)
-	stack.add_child(RitualDesign.label("EL NOMBRE PRESTADO     ✦     %d VIDA    ·    %d CORDURA    ·    %d ORO"%[RunState.player_current_health,RunState.player_current_sanity,Green.gold()],18,accent))
+	stack.add_child(RitualDesign.label(_cycle()+"     ✦     %d VIDA    ·    %d CORDURA    ·    %d ORO"%[RunState.player_current_health,RunState.player_current_sanity,Green.gold()],18,accent))
 	stack.add_child(RitualDesign.label(book.title,44,Color("ffdfac"),true))
 	response=RitualDesign.label(book.line,24)
 	response.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -217,7 +249,7 @@ func _unhandled_input(event):
 func conclude(o:Dictionary):
 	resolved=true
 	actions.hide()
-	stack.get_child(0).text="EL NOMBRE PRESTADO     ✦     %d VIDA    ·    %d CORDURA    ·    %d ORO"%[RunState.player_current_health,RunState.player_current_sanity,Green.gold()]
+	stack.get_child(0).text=_cycle()+"     ✦     %d VIDA    ·    %d CORDURA    ·    %d ORO"%[RunState.player_current_health,RunState.player_current_sanity,Green.gold()]
 	if ink_tween:ink_tween.kill()
 	response.text=o.reply
 	response.visible_ratio=1.
@@ -248,6 +280,19 @@ func _paint():
 	var size:=pen.size
 	var t:=clock
 	var center:=size*Vector2(.5,.62)
+	if book.key=="campana":
+		for k in [Vector2(.427,.36),Vector2(.448,.399),Vector2(.461,.398),Vector2(.517,.414),Vector2(.382,.38)]:
+			var pulse:=pow(.5+.5*sin(t*2.4+k.x*44),3.)
+			for n in 5:
+				pen.draw_circle(k*size,2.+n*2.,Color(accent,.12*pulse))
+		return
+	if book.key=="grajo":
+		var glint:=pow(.5+.5*cos(t*1.7),6.)
+		Astro.star(pen,size*Vector2(.485,.705),10.,Color(accent,glint*.72))
+		for j in 17:
+			var p:=Vector2(fposmod(j*.337+t*.028,1.),.18+.75*fposmod(j*.731,1.)+.04*sin(t+j))
+			pen.draw_line(p*size,p*size+Vector2(5,2*sin(t+j)),Color(accent,.37),1.4,true)
+		return
 	if book.key=="pozo":
 		for j in 3:
 			var f:=fposmod(t*.32+j/3.,1.)

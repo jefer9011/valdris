@@ -15,7 +15,7 @@ func run():
 	RunState.iniciar_letania()
 	for seed_id in 128:
 		var m=G.generate(seed_id*371391)
-		check(m.nodes.size()==46 and m.nodes[2].column==0 and m.nodes[3].column==1 and m.nodes.back().visual_symbol=="D","forma")
+		check(m.nodes.size()==48 and m.nodes[2].column==0 and m.nodes[3].column==1 and m.nodes.back().visual_symbol=="D","forma")
 		var reached={0:true,1:true,2:true}
 		var marks:=[]
 		for k in 3:marks.append(G.mark(m.nodes[k].visual_symbol))
@@ -37,7 +37,9 @@ func run():
 	await get_tree().create_timer(.6).timeout
 	for n in RunState.current_map.nodes:
 		if n.target_enemy: check(load(n.target_enemy)!=null,"recurso")
-		if n.row==3:
+		if n.row==3 and n.visual_symbol=="A":
+			check(n.column in [5,9] and ui._is_node_visible(n),"desvío del bronce")
+		elif n.row==3:
 			RunState.player_current_sanity=n.sanity_requirement_max+1
 			check(not ui._is_node_visible(n),"oculto")
 			RunState.player_current_sanity-=1
@@ -50,7 +52,7 @@ func run():
 	check(G.gold()==6 and RunState.pacto_grano and RunState.current_deck.size()==15,"pacto")
 	RunState.run_metrics.gold=40
 	check(G.apply(G.choices("T")[3]) and G.gold()==0,"olvidar")
-	check(RunState.save_run_to_slot(91)==OK and RunState.load_run_from_slot(91) and G.green() and RunState.current_map.nodes.size()==46,"recarga")
+	check(RunState.save_run_to_slot(91)==OK and RunState.load_run_from_slot(91) and G.green() and RunState.current_map.nodes.size()==48,"recarga")
 	ui.queue_free()
 	AudioManager.stop_all()
 	await get_tree().create_timer(1.5).timeout

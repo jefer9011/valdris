@@ -1,7 +1,7 @@
 extends RefCounted
 const ROWS=["JJJ","PAT","JCJ","ATR","CHJ","TRA","HIC","ART","IKH","RTA","KWC","TRA","WFK","TRA","DDD"]
 const FOES={"J":"jauria","C":"palido","H":"cosechador","I":"interprete","K":"capitan","W":"testigo","F":"segador","D":"bailarin"}
-const DOORS={1:"X",7:"Y",11:"Z"}
+const DOORS={1:"X",5:"A",7:"Y",9:"A",11:"Z"}
 const ROOMS={
 	"?":["Desconocida","Misterio","Una señal sin traducir. Puede anunciar una decisión o un combate.","M8 10C8 -1 26 0 24 11C23 16 16 15 16 21M16 25L19 28L16 31L13 28Z"],
 	"B":["Combate","Enemigo común","Una presencia hostil bloquea el camino.","M3 3L9 5L26 24M19 26L26 19M24 24L29 29M29 3L23 5L6 24M13 26L6 19M8 24L3 29"],
@@ -38,15 +38,16 @@ static func generate(key:int)->MapData:
 			var mirror:=((key >> (i*2)) ^ i)&1
 			var z:String=DOORS[i] if lane==3 else ROWS[i][2-lane if mirror else lane]
 			if i==0:z=opening[lane]
-			if i in [5,9] and z=="A":z="Q"
+			if lane!=3 and i in [5,9] and z=="A":z="Q"
 			var encounter:=secret if z=="?" else z
 			var n:=MapNodeData.new()
 			n.column=i
 			n.row=lane
 			var x:float=960. if i==14 else ([240,909,1578,1900][lane]+drift+rng.randf_range(-70.,70.) if lane!=3 else 1900.)
+			if i in [5,9]:x=[165.,696.,1227.,1758.][lane]+drift*.45
 			n.position=Vector2(x,134+(14-i)*222)
 			n.visual_symbol=z
-			if lane==3: n.sanity_requirement_max=49 if z=="X" else 24
+			if lane==3 and z!="A": n.sanity_requirement_max=49 if z=="X" else 24
 			n.type=TYPE.EVENT
 			if z=="R": n.type=TYPE.REST
 			if FOES.has(encounter):
