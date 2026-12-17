@@ -157,6 +157,9 @@ func _process(_dt):
 	elif mode=="title":
 		text="%s  Elegir     %s / %s  Portada"%[names[0],names[4],names[5]] if scene.main_container.visible else "%s  Elegir     %s  Volver"%[names[0],names[1]]
 	elif mode=="combat" and scene.is_node_ready() and is_instance_valid(scene.targeting_line):
+		if scene.lesson and scene.lesson.finished:
+			hint.hide()
+			return
 		y=68
 		if (not scene._help_available() and aim.is_empty()) or not _turn():
 			if not aim.is_empty() or is_instance_valid(info) or is_instance_valid(card):_clear()
@@ -207,12 +210,7 @@ func _input(e:InputEvent):
 		else:return
 	elif e is InputEventJoypadButton and e.pressed:key=e.button_index
 	else:return
-	if pad!=e.device:
-		pad=e.device
-		var device:=Input.get_joy_name(pad).to_lower()
-		if "dualsense" in device or "ps5" in device or "playstation" in device:names=["×","○","□","△","L1","R1","R2"]
-		elif "nintendo" in device or "switch" in device or "nyxi" in device:names=["B","A","Y","X","L","R","ZR"]
-		else:names=["×/A","○/B","□/X","△/Y","L1","R1","R2"]
+	if pad!=e.device:use_device(e.device)
 	var focus:=get_viewport().gui_get_focus_owner()
 	if mode=="map":
 		if not _map_free():return
@@ -237,6 +235,26 @@ func _input(e:InputEvent):
 		else:return
 	elif mode=="combat":
 		if not is_instance_valid(scene.targeting_line):return
+		if scene.lesson and scene.lesson.finished:
+			if key==BACK:
+				scene.lesson.exit_lesson()
+				get_viewport().set_input_as_handled()
+			elif not focus:scene.lesson.leave.grab_focus()
+			return
+		if scene.results_ui.visible and not scene.results_ui.deciding and not scene.combat_ui.detail_overlay.visible and not scene.results_ui.selected_card:
+			var result=scene.results_ui
+			var choices:Array=result.cards_container.get_children().filter(func(n):return n is CardVisual and n.is_visible_in_tree() and not n.is_queued_for_deletion())
+			if not choices.is_empty() and result.skip_btn.is_visible_in_tree():
+				var pos:int=choices.find(focus)
+				if key in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
+					choices[posmod(maxi(0,pos)+(1 if key==JOY_BUTTON_DPAD_RIGHT else -1),choices.size())].grab_focus()
+				elif key==JOY_BUTTON_DPAD_DOWN:result.skip_btn.grab_focus()
+				elif key==JOY_BUTTON_DPAD_UP:choices[maxi(0,pos)].grab_focus()
+				elif key==ACCEPT and pos>=0:result._select_card(focus)
+				elif key==INSPECT and pos>=0:scene._show_card_detail(focus)
+				else:return
+				get_viewport().set_input_as_handled()
+				return
 		if scene.targeting_line.is_active and aim.is_empty():return
 		if scene.combat_ui.detail_overlay.visible:
 			if key in [INSPECT,BACK]:scene._hide_card_detail()
@@ -279,3 +297,10 @@ func _map_free()->bool:
 	for overlay in [scene.codex_ui,scene._event_ui,scene._rest_ui,scene._relic_selection_ui]:
 		if is_instance_valid(overlay) and overlay.visible:return false
 	return true
+
+func use_device(id:int):
+	pad=id
+	var device:=Input.get_joy_name(pad).to_lower()
+	if "dualsense" in device or "ps5" in device or "playstation" in device:names=["×","○","□","△","L1","R1","R2"]
+	elif "nintendo" in device or "switch" in device or "nyxi" in device:names=["B","A","Y","X","L","R","ZR"]
+	else:names=["×/A","○/B","□/X","△/Y","L1","R1","R2"]

@@ -31,30 +31,30 @@ func setup(combat):
 	tip.name="BattleTip"
 	tip.z_index=190
 	tip.mouse_filter=MOUSE_FILTER_IGNORE
-	var box:=RitualDesign.reading_panel(RitualDesign.GOLD,16)
+	var box:=RitualDesign.tooltip_panel(RitualDesign.GOLD)
 	tip.add_theme_stylebox_override("panel",box)
 	# El tapete está en la capa 5 y la mano en la 20.
 	var help_layer:=CanvasLayer.new()
 	help_layer.layer=35
 	add_child(help_layer)
 	help_layer.add_child(tip)
-	preload("res://scripts/ui/ritual/firmamento.gd").mount(tip,28.)
 	var column:=VBoxContainer.new()
 	column.mouse_filter=MOUSE_FILTER_IGNORE
 	tip.add_child(column)
-	column.add_theme_constant_override("separation",9)
-	head=RitualDesign.label("",23,Color("ffd490"),true)
+	column.add_theme_constant_override("separation",4)
+	head=RitualDesign.label("",20,Color("ffd490"),true)
 	body=RichTextLabel.new()
 	body.bbcode_enabled=true
 	body.fit_content=true
 	body.scroll_active=false
 	RitualDesign.reading_text(body)
+	body.add_theme_font_size_override("normal_font_size",18)
 	for label in [head,body]:
 		label.add_theme_constant_override("outline_size",1)
 		label.add_theme_color_override("font_outline_color",Color("09060bd0"))
 		label.mouse_filter=MOUSE_FILTER_IGNORE
 		label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size.x=352
+		label.custom_minimum_size.x=280
 		column.add_child(label)
 	tip.hide()
 

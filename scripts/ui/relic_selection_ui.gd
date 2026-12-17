@@ -171,8 +171,10 @@ func show_modal(source: String = "elite") -> void:
 	for item in offered:
 		_relics_offered.append(item)
 		_add_relic_option(item)
-	
+
 	visible = true
+	if offered.is_empty():_skip_btn.grab_focus()
+	else:_relic_container.get_child(0)._select_btn.grab_focus()
 	var tween = create_tween().set_parallel(true).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUINT)
 	tween.tween_property(_background, "modulate:a", 1.0, 0.4)
 	tween.tween_property(_main_layout, "modulate:a", 1.0, 0.4)
@@ -221,3 +223,21 @@ func _on_skip_pressed() -> void:
 	if not _claim_decision(): return
 	skip_pressed.emit()
 	hide_modal()
+
+func _input(event:InputEvent)->void:
+	if not visible or _hiding or _decision_taken:return
+	if not event is InputEventJoypadButton or not event.pressed:return
+	var buttons:Array=_relic_container.get_children().map(func(panel):return panel._select_btn)
+	if buttons.is_empty():return
+	var focus:=get_viewport().gui_get_focus_owner()
+	var index:=buttons.find(focus)
+	match event.button_index:
+		JOY_BUTTON_DPAD_LEFT:buttons[posmod(index-1,buttons.size())].grab_focus()
+		JOY_BUTTON_DPAD_RIGHT:buttons[(index+1)%buttons.size()].grab_focus()
+		JOY_BUTTON_DPAD_DOWN:_skip_btn.grab_focus()
+		JOY_BUTTON_DPAD_UP:buttons[maxi(0,index)].grab_focus()
+		JOY_BUTTON_A:
+			if index<0 and focus!=_skip_btn:return
+			if not focus.disabled:focus.pressed.emit()
+		_:return
+	get_viewport().set_input_as_handled()

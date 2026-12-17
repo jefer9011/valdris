@@ -4,6 +4,8 @@ extends Control
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
+	preload("res://scripts/ui/ritual/firmamento.gd").mount(self,11.)
+	self.get_node("Firmamento").modulate.a=.28
 func _draw() -> void:
 	if size.x < 16 or size.y < 16: return
 	var inset := 2.5

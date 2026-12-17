@@ -92,6 +92,15 @@ func _ready() -> void:
 	add_child(cover)
 	move_child(cover,1)
 	cover.setup(self)
+	if RunState.retry_practice:
+		RunState.retry_practice=false
+		_practice.call_deferred(RunState.practice_device)
+
+func _practice(device:=-1):
+	if RunState.practice:return
+	RunState.begin_practice(device if device>=0 else $Mando.pad)
+	var error:=get_tree().change_scene_to_file("res://scenes/combat/combat_prototype.tscn")
+	if error!=OK:RunState.end_practice()
 
 func _on_enter_pressed() -> void:
 	# Show slots

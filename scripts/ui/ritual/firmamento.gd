@@ -7,6 +7,7 @@ var points:Array[Vector3]=[]
 var ink:=Color("ffdb93")
 var elapsed:=0.
 var hot:=0.
+var strength:=1.
 var inset:=0.
 var reach:=0.
 var host:Control
@@ -73,7 +74,7 @@ func _process(dt):
 	var next:=move_toward(hot,1. if active else 0.,dt*4)
 	if next!=hot:
 		hot=next
-		modulate.a=.44+.56*hot
+		modulate.a=strength*(.44+.56*hot)
 		for band in strips:band.material.set_shader_parameter("emphasis",hot)
 	queue_redraw()
 

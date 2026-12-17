@@ -62,6 +62,8 @@ func _check_for_targets(at: Vector2 = get_global_mouse_position()) -> void:
 	if zones.is_valid():
 		var zone = zones.call(at)
 		if zone != null: new_hover_target = zone
+	if is_instance_valid(neck) and not friendly and neck.empty_host(at):
+		new_hover_target=null
 	if not new_hover_target:
 		for candidate in anchors:
 			if is_instance_valid(candidate) and at.distance_to(anchors[candidate]) < 51:
@@ -104,6 +106,8 @@ func start_targeting(from_pos: Vector2, validator: Callable = Callable()) -> voi
 
 func stop_targeting() -> Node:
 	var final_target = current_target
+	if is_active and not friendly and not final_target and is_instance_valid(neck) and neck.empty_host(target_pos):
+		neck.flash("FALLO · Sin vínculo")
 	is_active = false
 	visible = false
 	_clear_hover_feedback()

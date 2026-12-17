@@ -46,6 +46,7 @@ func save_progression() -> Error:
 	return SaveManager.save_progression(current_slot, data)
 
 func add_stat(stat_name: String, amount: int) -> void:
+	if RunState.practice:return
 	if stats.has(stat_name):
 		stats[stat_name] += amount
 		stats_updated.emit(stat_name, stats[stat_name])

@@ -194,7 +194,13 @@ func flash(text: String) -> void:
 	tween.tween_property(popup,"position:y",popup.position.y-48,0.7)
 	tween.tween_property(popup,"modulate:a",0,0.45).set_delay(0.35)
 
+var impact:=0.
+
+func empty_host(at:Vector2)->bool:
+	return cut and alive() and at.distance_to(eye())>123 and at.distance_to(neck()+Vector2(0,46))<110
+
 func hit() -> void:
+	impact=.38
 	if not alive():
 		play("free",1.55)
 	elif not cut: play("hurt"+str(phase),0.41)
@@ -238,6 +244,7 @@ func _input(event:InputEvent) -> void:
 func _process(delta: float) -> void:
 	elapsed += delta
 	orbit += delta
+	impact=move_toward(impact,0.,delta)
 	if material!=iris:engraving=material
 	var cursor_screen:=pointer_position if pointer_position.is_finite() else get_viewport().get_mouse_position()
 	var pointer:Vector2=get_global_transform_with_canvas().affine_inverse()*cursor_screen
@@ -278,7 +285,7 @@ func _process(delta: float) -> void:
 		var pause:=.16 if period<5. else .066
 		var since:=period-start
 		var closed:=smoothstep(0.,.155,since)*(1.-smoothstep(.155+pause,.4+pause,since))
-		iris.set_shader_parameter("apertura",1.-closed)
+		iris.set_shader_parameter("apertura",(1.-closed)*(1.-.95*sin(PI*impact/.38)))
 	else:
 		material=engraving
 		frame=mini(int(elapsed/duration*count),count-1)
@@ -303,6 +310,21 @@ func _draw() -> void:
 	Stage.shadow(self,origin()+Vector2(SIZE*.5,SIZE*357/384),218,.88)
 	draw_texture_rect_region(sheets[clip],Rect2(origin(),Vector2.ONE*SIZE),Stage.source(sheets[clip],region))
 	if not alive(): return
+	if impact>0:
+		var t:=1.-impact/.38
+		var power:=sin(t*PI)
+		var center:=eye()+Vector2(9*power,-3*power)
+		draw_circle(center,76,Color("120919",.48*power))
+		for side in [-1,1]:
+			var lid:=PackedVector2Array()
+			for i in 25:
+				var x:=i/12.-1.
+				lid.append(center+Vector2(76*x,side*(1.-x*x)*(36.-34.*power)))
+			draw_polyline(lid,Color(GOLD,power),2.,true)
+		for i in 13:
+			var ray:=Vector2.from_angle(i*2.4)
+			var p:=center+ray*(50.+t*(58+i%4*11))
+			draw_line(p,p+ray*power*12,Color(GOLD,power),1.8,true)
 	if clip.begins_with("idle") or clip == "broken":
 		for i in 30:
 			var angle := orbit*(0.24+0.04*(i%4))+i*2.4
@@ -312,6 +334,8 @@ func _draw() -> void:
 	if battle.targeting_line.is_active and battle.targeting_line.target_validator.is_valid() and battle.targeting_line.target_validator.call(battle.enemy):
 		ring(eye(),103,"Ojo abisal · daño",GOLD)
 		if not cut: ring(neck(),45,"Cortar vínculo",COLORS[phase])
+		elif empty_host(to_local(battle.targeting_line.target_pos)):
+			ring(neck(),43,"Sin vínculo · 0 daño",Color("baa998"))
 	elif not cut:
 		draw_arc(neck(),39,0,TAU,60,Color(COLORS[phase],0.52),1.6,true)
 

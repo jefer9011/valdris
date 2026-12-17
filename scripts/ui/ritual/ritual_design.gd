@@ -84,6 +84,14 @@ static func reading_panel(accent:Color, padding:int) -> StyleBoxFlat:
 	panel.border_width_top=2
 	return panel
 
+static func tooltip_panel(accent:Color)->StyleBoxFlat:
+	var panel:=reading_panel(accent,10)
+	panel.bg_color=Color("0d0b15b8")
+	panel.set_border_width_all(0)
+	panel.border_width_left=2
+	panel.shadow_size=8
+	return panel
+
 static func reading_text(label:RichTextLabel) -> void:
 	label.add_theme_font_override("normal_font",ThemeDB.fallback_font)
 	label.add_theme_font_size_override("normal_font_size",22)

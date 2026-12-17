@@ -214,7 +214,10 @@ func _show() -> void:
 	if not is_inside_tree() or not is_visible_in_tree() or _navigation_started: return
 	if continue_btn.visible: continue_btn.grab_focus()
 	elif restart_btn.visible: restart_btn.grab_focus()
-	elif skip_btn.visible: skip_btn.grab_focus()
+	elif skip_btn.visible:
+		var choices:=cards_container.get_children().filter(func(n):return n is CardVisual and not n.is_queued_for_deletion())
+		if choices.is_empty():skip_btn.grab_focus()
+		else:choices[0].grab_focus()
 
 func _begin_navigation() -> bool:
 	if deciding or _navigation_started: return false

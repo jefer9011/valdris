@@ -61,6 +61,8 @@ func show_reward(cards: Array[CardData], title: String = "ELIGE UNA RECOMPENSA")
 	_title_label.text = title
 	_populate_cards()
 	visible = true
+	if cards.is_empty():_skip_btn.grab_focus()
+	else:_cards_row.get_child(0).grab_focus()
 	var tw := create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUINT)
 	tw.tween_property(self, "modulate:a", 1.0, 0.35)
 
@@ -150,6 +152,7 @@ func _build_ui() -> void:
 
 func _populate_cards() -> void:
 	for child in _cards_row.get_children():
+		_cards_row.remove_child(child)
 		child.queue_free()
 
 	for card in _cards:
@@ -253,6 +256,7 @@ func show_card(card: CardData, is_curse: bool = false) -> void:
 	detail.add_child(note)
 	var btn := _make_accept_button(accent,"ACEPTAR")
 	stack.add_child(btn)
+	btn.grab_focus.call_deferred()
 	var fade := create_tween()
 	fade.tween_property(self,"modulate:a",1.0,0.25)
 	await btn.pressed
@@ -340,6 +344,7 @@ func show_relic(relic: RelicData) -> void:
 
 	var btn := _make_accept_button(RitualDesign.GOLD, "ACEPTAR")
 	vbox.add_child(btn)
+	btn.grab_focus.call_deferred()
 
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(self, "modulate:a", 1.0, 0.28)

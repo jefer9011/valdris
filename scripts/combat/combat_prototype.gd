@@ -89,7 +89,11 @@ var is_conviccion_active: bool = false
 var bv := preload("res://scripts/combat/letania.gd").new()
 var _bonus_in_play := 0
 
+var lesson
 func toggle_letania() -> void:
+	if lesson and lesson.step not in [lesson.Step.FAITH,lesson.Step.ASH,lesson.Step.TRIAL]:
+		lesson.reject()
+		return
 	if not RunState.letania or not bv.carga or not _help_available(): return
 	if fsm.current_state != CombatStateMachine.State.PLAYER_TURN or _action_in_progress or _eye_action_pending: return
 	bv.preparada = not bv.preparada
@@ -267,6 +271,10 @@ func _ready() -> void:
 	add_child(targeting_layer)
 
 	_initialize_combat.call_deferred(is_restoring)
+	if RunState.practice:
+		lesson=preload("res://scripts/combat/aprendizaje.gd").new()
+		add_child(lesson)
+		lesson.setup(self)
 
 	# Conexiones
 	combat_ui.turn_button.pressed.connect(_on_end_turn_pressed)
@@ -977,6 +985,10 @@ func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false
 	var data: CardData = card_node.card_data
 	if not is_instance_valid(data):
 		return
+	if lesson and not lesson.accepts(data):
+		lesson.reject()
+		card_node.shake()
+		return
 	var final_target := target
 	var cutting: bool = witness != null and target == witness and not is_free
 	if cutting and not witness.can_cut(data): return
@@ -1072,6 +1084,7 @@ func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false
 	if flight.is_running():await flight.finished
 	combat_ui.hand_container.remove_child(card_node)
 	card_node.queue_free()
+	if lesson:lesson.played()
 	_action_in_progress = false
 	_update_hand_playability()
 	if player_current_health <= 0:
@@ -1665,6 +1678,7 @@ func _on_end_turn_pressed() -> void:
 	_clear_tooltips()
 	_cancel_card_drag()
 	if fsm.current_state == CombatStateMachine.State.PLAYER_TURN and not _action_in_progress and not _eye_action_pending:
+		if lesson and not lesson.pass_turn():return
 		_action_in_progress = true
 		combat_ui.set_turn_button_enabled(false)
 		_update_hand_playability()
@@ -2337,9 +2351,11 @@ func _show_pause_menu() -> void:
 		_on_save_and_quit_pressed()
 	)
 	column.add_child(save)
+	if lesson:save.hide()
 	var quit := RitualChoiceButton.new()
 	quit.name = "QuitWithoutSaving"
-	quit.setup("Salir sin guardar", "Los cambios desde el último guardado se perderán.", "×",true)
+	if lesson:quit.setup("Salir de la práctica","Volver al menú principal.","×",true)
+	else:quit.setup("Salir sin guardar", "Los cambios desde el último guardado se perderán.", "×",true)
 	quit.pressed.connect(func():
 		if not _claim_pause_action(): return
 		var fade := ColorRect.new()
@@ -2369,6 +2385,7 @@ func _hide_pause_menu() -> void:
 		_pause_menu = null
 
 func _exit_tree() -> void:
+	if RunState.practice:RunState.end_practice()
 	if RelicManager._combat_node == self: RelicManager.clear_combat_context()
 	if AudioManager.current_context in ["combat", "boss", "results", "vals","verde_combate","verde_jefe"]:
 		AudioManager.stop_all()

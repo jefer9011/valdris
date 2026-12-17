@@ -10,6 +10,9 @@ const FONT=18
 const TAG_WIDTH=230
 static func button(node:Button,primary:bool=false):
 	node.add_theme_font_override("font",RitualDesign.heading_font())
+	preload("res://scripts/ui/ritual/firmamento.gd").mount(node,14.)
+	node.get_node("Firmamento").strength=.45
+	node.get_node("Firmamento").modulate.a=.20
 	node.add_theme_font_size_override("font_size",20 if primary else FONT)
 	node.custom_minimum_size=Vector2.ZERO
 	node.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND

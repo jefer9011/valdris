@@ -24,6 +24,37 @@ var run_metrics: Dictionary = {}
 var completed: bool = false
 var letania := false
 var pacto_grano := false
+var practice:=false
+var retry_practice:=false
+var practice_device:=-1
+var _before_practice:={}
+
+func begin_practice(device:=-1):
+	if practice:return
+	for key in ["player_current_health","player_max_health","player_current_sanity","player_max_sanity","pending_rest_node_idx","current_deck","current_map","current_enemy_path","map_scroll_pos","last_visited_node_idx","is_in_combat","combat_state","last_combat_was_elite","last_combat_was_boss","pending_strength_bonus","run_metrics","completed","letania","pacto_grano"]:
+		_before_practice[key]=get(key)
+	_before_practice.relics=RelicManager.active_relics.duplicate()
+	practice=true
+	practice_device=device
+	current_deck=[]
+	_clear_memory()
+	iniciar_letania()
+	player_current_sanity=78
+	current_enemy_path="res://resources/umbral/palido.tres"
+	is_in_combat=true
+	run_metrics.listener_roll=6
+	current_deck.clear()
+	for key in ["golpe","golpe","escudo","escudo","cenizas"]:
+		current_deck.append(load("res://resources/letania/"+key+".tres"))
+
+func end_practice():
+	if not practice:return
+	RelicManager.active_relics.assign(_before_practice.relics)
+	_before_practice.erase("relics")
+	for key in _before_practice:set(key,_before_practice[key])
+	_before_practice.clear()
+	practice=false
+
 
 func iniciar_letania() -> void:
 	letania = true
@@ -46,9 +77,12 @@ func aceptar_deuda_fc() -> void:
 
 ## Resets the state for a new run and deletes the save file.
 func reset_run_state() -> void:
-	# Delete persistent save file
+	if practice:return
 	SaveManager.delete_run(current_slot)
-	
+	_clear_memory()
+	ProgressionManager.reset_session()
+
+func _clear_memory():
 	# Reset memory state
 	completed = false
 	run_metrics = {}
@@ -70,10 +104,10 @@ func reset_run_state() -> void:
 	last_combat_was_elite = false
 	last_combat_was_boss = false
 	RelicManager.clear_relics()
-	ProgressionManager.reset_session()
 
 ## Saves the entire run state to a specific slot file.
 func save_run_to_slot(slot_idx: int = -1) -> Error:
+	if practice:return ERR_UNAVAILABLE
 	if slot_idx != -1: current_slot = slot_idx
 	
 	var run_data = RunData.new()

@@ -37,6 +37,8 @@ func _build() -> void:
 	plate.add_theme_stylebox_override("panel",RitualDesign.box(RitualDesign.INK,RitualDesign.BRONZE))
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(plate)
+	preload("res://scripts/ui/ritual/firmamento.gd").mount(plate,19.)
+	plate.get_node("Firmamento").modulate.a=.36
 	hud.move_child(plate,0)
 	heading = RitualDesign.label("Valdris",32,RitualDesign.IVORY,true)
 	hud.add_child(heading)

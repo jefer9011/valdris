@@ -44,6 +44,13 @@ func setup(host):
 	seal.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(seal)
 	menu.move_child(seal,0)
+	var tutorial:=Button.new()
+	tutorial.name="Tutorial"
+	tutorial.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	tutorial.text="Tutorial de Clea"
+	tutorial.pressed.connect(host._practice)
+	host.main_container.add_child(tutorial)
+	host.main_container.move_child(tutorial,1)
 	for b in host.main_container.get_children():
 		Journal.link(b)
 		b.custom_minimum_size=Vector2(330,56)

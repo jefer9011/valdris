@@ -115,7 +115,7 @@ func act(model:EnemyVisual,move:Dictionary,mult:float) -> void:
 func _process(delta:float) -> void:
 	if clip.is_empty(): return
 	age+=delta
-	if clip.begins_with("idle"): age=fmod(age,duration)
+	if clip.begins_with("idle"): age=fmod(age,8.0)
 	var box:=panel(0)
 	for label in [labels[0],detail,echo_label]: label.visible=false
 	if living(0):
@@ -140,6 +140,10 @@ func _draw() -> void:
 	if pages.is_empty(): return
 	var n:int=TRACK[clip][0]
 	var f:=mini(n-1,int(age/duration*n))
+	if clip.begins_with("idle"):
+		# Conserva el gesto de la palabra y respira en torno a su pose inicial.
+		var breath:=.5-.5*cos(age*TAU/8.)
+		f=roundi(mini(6,n-1)*breath)
 	var tile:=Vector2(630,530)
 	shadow(feet(),1.0-age/duration if clip.begins_with("end") else 1.0)
 	previous=pages[f/20]
