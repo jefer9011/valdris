@@ -6,6 +6,7 @@ const Astro=preload("res://scripts/ui/ritual/astro41.gd")
 const Shore=preload("res://scripts/map/orilla.gd")
 var beat:=0.
 var river:=false
+var strikes:=0
 var bell_at:=.64
 const ROOMS={8:"barca",1:"pozo",3:"mercader",7:"oraculo",11:"teatro",5:"grajo",9:"campana"}
 const ART={
@@ -54,6 +55,26 @@ static func chapter(key:String)->Dictionary:
 	var whisper:=""
 	var options:Array=[]
 	match key:
+		"bronce","aula":
+			var mark:String=Shore.prior().get("id","")
+			title="El oído del bronce"
+			line="La hija del campanero apoyaba la mejilla en el bronce. Cada niño tenía un toque para pedir la barca.\n\n—Mi hermano daba dos cortos y uno largo. Hasta dormida sabía que era él."
+			whisper="Bajo el repique distingues una orden. «A la escuela. Cerrad por fuera»."
+			options=[
+				option("guardar","Amortiguar el badajo","La niña duerme por fin. En sueños sigue contando con los dedos.",-2,9),
+				option("cortar","Cortar el hilo rojo","Cae una moneda del recaudador. En el canto se lee «Una plaza en la barca».",0,-7,12),
+				option("llamar","Repetir los tres golpes","Del otro lado del río te contestan a la vez todas las campanas.",0,-5,0,"hilo")]
+			if low:options.append(option("bordar","Anudar el hilo a tu muñeca","El pulso de un niño se adelanta al tuyo.",-3,4,0,"hilo"))
+			if key=="aula":
+				title="La última lista"
+				var reply:String={"guardar":"El badajo envuelto golpea sin sonar.","llamar":"El aula repite tus tres golpes.","cortar":"El hilo cortado flota entre los pupitres.","bordar":"El hilo tira de tu muñeca."}.get(mark,"La campanilla se mueve.")
+				line=reply+"\n\n—El recaudador encerró a los niños aquí para salvar el grano en las barcas. El río subió. Oí a mi hermano hasta que el agua cubrió el campanario."
+				whisper="Una voz completa la lista. «Faltas tú, hermana»."
+				options=[
+					option("guardar","Pasar lista por ella","Al último nombre, La Escucha responde «Presente». Por primera vez se incluye entre los vivos.",-3,12),
+					option("cortar","Vender la campanilla","El comprador la pesa en la misma balanza que usaron para el grano.",0,-10,18),
+					option("llamar","Prometer volver por ellos","Una silla se aparta de la mesa. Desde ahora te guardan sitio.",0,-6,0,"hilo")]
+				if low:options.append(option("bordar","Coser los nombres al velo","Una puntada por cada niño. Para su hermano deja un hilo largo.",-4,5,0,"hilo"))
 		"barca","velo":
 			var past:=Shore.prior()
 			var mark:String=past.get("id","")
@@ -159,7 +180,7 @@ static func apply(key:String,o:Dictionary)->bool:
 	if o.is_empty() or not allowed(o):return false
 	var history:Dictionary=RunState.run_metrics.get("nombre_prestado",{})
 	if history.has(key) or not chapter(key).options.has(o):return false
-	if key in ["barca","velo"] and not Shore.save(o.id):return false
+	if key in ["barca","velo","bronce","aula"] and not Shore.save(o.id):return false
 	if not Green.apply([o.text,o.hp,o.mind,o.gold,key+"_"+o.id]):return false
 	if o.card!="":RunState.current_deck.append(CARDS[o.card])
 	history[key]=o.id
@@ -167,6 +188,7 @@ static func apply(key:String,o:Dictionary)->bool:
 	return true
 
 func _cycle()->String:
+	if book.key in ["bronce","aula"]:return "LA ESCUCHA   ·   LOS NIÑOS DE GIRAMECIA"
 	if river:return "LA ESCUCHA   ·   LA OTRA ORILLA"
 	return "LAS CASAS DEL BRONCE" if book.key in ["grajo","campana"] else "EL NOMBRE PRESTADO"
 
@@ -174,8 +196,8 @@ func show_chapter(key:String,animate:bool):
 	layer=85
 	motion=animate
 	book=chapter(key)
-	river=key in ["barca","velo"]
-	accent={"barca":Color("a4cde4"),"velo":Color("f1c485"),"grajo":Color("ecc288"),"campana":Color("faaf88"),"pozo":Color("98d5e6"),"mercader":Color("ffca79"),"oraculo":Color("e9d9b8"),"teatro":Color("d5abfb")}[key]
+	river=key in ["barca","velo","bronce","aula"]
+	accent={"bronce":Color("ffce81"),"aula":Color("99dade"),"barca":Color("a4cde4"),"velo":Color("f1c485"),"grajo":Color("ecc288"),"campana":Color("faaf88"),"pozo":Color("98d5e6"),"mercader":Color("ffca79"),"oraculo":Color("e9d9b8"),"teatro":Color("d5abfb")}[key]
 	var shade:=ColorRect.new()
 	shade.color=Color("05040ae9")
 	add_child(shade)
@@ -191,7 +213,14 @@ func show_chapter(key:String,animate:bool):
 	panel.add_child(row)
 	row.add_theme_constant_override("separation",48)
 	picture=TextureRect.new()
-	picture.texture=ART[key]
+	if key in ["bronce","aula"]:
+		var page:=AtlasTexture.new()
+		page.atlas=preload("res://art/events/giramecia49.png")
+		var half:=page.atlas.get_width()/2
+		page.region=Rect2(half if key=="aula" else 0,0,half,page.atlas.get_height())
+		page.filter_clip=true
+		picture.texture=page
+	else:picture.texture=ART[key]
 	if river:
 		Shore.sound(self,"aliento" if key=="velo" else "niebla",-15.)
 		if motion:
@@ -199,7 +228,9 @@ func show_chapter(key:String,animate:bool):
 			fog.shader=preload("res://scripts/map/bruma_rio.gdshader")
 			fog.set_shader_parameter("veil",key=="velo")
 			picture.material=fog
-		else:Shore.sound(self,"toque",-9.)
+		elif key in ["barca","velo"]:
+			Shore.sound(self,"toque",-9.)
+			bell_at=-1.
 	picture.custom_minimum_size=Vector2(486,729)
 	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -314,11 +345,16 @@ func conclude(o:Dictionary):
 func _process(dt):
 	clock+=dt
 	if river:
-		picture.material.set_shader_parameter("clock",clock)
+		if motion:picture.material.set_shader_parameter("clock",clock)
 		if bell_at>0. and clock>=bell_at:
 			beat=clock
-			Shore.sound(self,"eco" if book.key=="velo" else "toque",-10.)
-			bell_at=-1.
+			if book.key in ["bronce","aula"]:
+				strikes+=1
+				Shore.sound(self,"eco" if strikes==3 else "toque",-12.,.78 if strikes==3 else 1.33)
+				bell_at=clock+.32 if strikes<3 else -1.
+			else:
+				Shore.sound(self,"eco" if book.key=="velo" else "toque",-10.)
+				bell_at=-1.
 	if is_instance_valid(pen):pen.queue_redraw()
 
 func _paint():
@@ -326,6 +362,19 @@ func _paint():
 	var size:=pen.size
 	var t:=clock
 	if river:
+		if book.key in ["bronce","aula"]:
+			var deep:bool=book.key=="aula"
+			var source:=size*(Vector2(.575,.64) if deep else Vector2(.81,.627))
+			var power:=exp(-3.*(clock-beat)) if beat>0 else 0.
+			for i in 14:
+				pen.draw_circle(source,5.+i*4.,Color(Color("ffbf54"),power*.046))
+			for i in 44:
+				var f:=fposmod(t*(.055+.012*(i%6))+i*.618,1.)
+				var pt:=Vector2(.5+.46*sin(i*4.72)+.025*sin(i+t*1.4),1.-f)*size
+				var tint:=Color(accent,.58*sin(f*PI))
+				if deep:pen.draw_arc(pt,1.+i%4,2.9,5.3,9,tint,1.,true)
+				else:pen.draw_circle(pt,1.+i%2,tint)
+			return
 		Shore.draw(pen,book.key=="velo",clock,clock-beat if beat>0 else 12.)
 		return
 	var center:=size*Vector2(.5,.62)

@@ -392,7 +392,7 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 			omen=Omens.new()
 			add_child(omen)
 			var key:String=Omens.ROOMS[node_data.column]
-			if key=="barca" and not Omens.Shore.prior().is_empty():key="velo"
+			if key=="barca":key=Omens.Shore.next_chapter()
 			omen.show_chapter(key,shell.motion_enabled)
 			decision=await omen.chosen
 			accepted=Omens.apply(key,decision)

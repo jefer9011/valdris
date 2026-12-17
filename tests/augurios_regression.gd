@@ -16,7 +16,7 @@ func _ready():
 	ProgressionManager.load_progression(3306)
 	RunState.reset_run_state()
 	RunState.iniciar_letania()
-	for key in O.ROOMS.values()+["velo"]:
+	for key in O.ROOMS.values()+["velo","bronce","aula"]:
 		RunState.run_metrics.nombre_prestado={}
 		RunState.player_current_sanity=50
 		check(O.chapter(key).options.size()==3,"threshold")

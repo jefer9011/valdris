@@ -13,6 +13,11 @@ static func prior()->Dictionary:
 	if RunState.practice or entry.get("uid","")==RunState.run_metrics.get("listener_uid",""):return {}
 	return entry
 
+static func next_chapter()->String:
+	var visits:=int(prior().get("visits",0))
+	if visits<2:return "barca" if visits==0 else "velo"
+	return "bronce" if visits%2==0 else "aula"
+
 static func save(id:String)->bool:
 	if RunState.practice:return true
 	var uid:String=RunState.run_metrics.get("listener_uid","")
@@ -26,11 +31,12 @@ static func save(id:String)->bool:
 	push_warning("No se pudo guardar el recuerdo de La Escucha.")
 	return false
 
-static func sound(host:Node,key:String,db:float):
+static func sound(host:Node,key:String,db:float,pitch:=1.):
 	var player:=AudioStreamPlayer.new()
 	player.stream=TRACKS[key]
 	player.bus=AudioManager.mix162.BELL
 	player.volume_db=db
+	player.pitch_scale=pitch
 	host.add_child(player)
 	player.finished.connect(player.queue_free)
 	player.play()
