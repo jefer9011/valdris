@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/votos/rito.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "bv_rito"
+card_name = "Rito de ceniza"
+art_texture = ExtResource("2")
+description = "Agota la otra carta más a la derecha. Si la hay, pierde 6 de cordura y roba 2. Con Fe y Herejía prepara Letanía (+3 bloqueo en la próxima plegaria)."
+card_type = 1
+targeting_mode = 0
+tags = Array[String]([])
+energy_cost = 0

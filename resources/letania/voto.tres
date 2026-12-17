@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/votos/voto.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "bv_voto"
+card_name = "Voto del alba"
+art_texture = ExtResource("2")
+description = "Gana 6 de bloqueo. +1 Luz y recupera 2 de cordura por Luz tras el voto."
+card_type = 1
+targeting_mode = 0
+tags = Array[String](["sagrado"])
+block = 6

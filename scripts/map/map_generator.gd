@@ -17,7 +17,14 @@ const ENEMY_POOL = [
 	"res://resources/enemies/susurro_del_rey.tres",
 	"res://resources/enemies/los_acolitos_divididos.tres",
 	"res://resources/enemies/el_escriba_sin_ojos.tres",
-	"res://resources/enemies/la_viuda_del_ladrillo.tres"
+	"res://resources/enemies/la_viuda_del_ladrillo.tres",
+	"res://resources/enemies/el_insepulto.tres",
+	"res://resources/enemies/oficiante_del_ultimo_coro.tres",
+	"res://resources/enemies/custodio_de_las_urnas.tres",
+	"res://resources/enemies/penitente_del_bronce.tres",
+	"res://resources/enemies/guardia_funeraria.tres",
+	"res://resources/enemies/los_dos_insepultos.tres",
+	"res://resources/enemies/cortejo_del_ultimo_coro.tres"
 ]
 
 # Enemigos exclusivos de nodos ELITE (más vida y ciclos más duros)
@@ -217,10 +224,12 @@ static func generate_map() -> MapData:
 			node.remove_meta("temp_conns")
 			
 	map_data.nodes = flattened
+	assign_varied_encounters(map_data)
 	
 	# 4. Carcosa Pass: Apply sanity requirements only to non-bottleneck nodes
 	# This ensures there's always at least one visible path.
 	_apply_sanity_requirements(map_data)
+	ensure_open_routes(map_data)
 	
 	return map_data
 
@@ -260,7 +269,7 @@ static func _create_node(type: MapNodeData.NodeType) -> MapNodeData:
 		MapNodeData.NodeType.ELITE:  node.visual_symbol = "✦"
 	
 	if type == MapNodeData.NodeType.BOSS:
-		node.target_enemy = BOSS_POOL.pick_random()
+		node.target_enemy = "res://resources/umbral/bailarin.tres" if RunState.letania else BOSS_POOL.pick_random()
 	elif type == MapNodeData.NodeType.ELITE:
 		node.target_enemy = ELITE_POOL.pick_random()
 	elif type == MapNodeData.NodeType.COMBAT:
@@ -299,3 +308,94 @@ static func _get_distributed_rows(count: int, max_range: int) -> Array[int]:
 	for i in range(count):
 		rows.append(int(round(float(i) * (max_range - 1) / (count - 1))))
 	return rows
+
+## Garantía por padre: al menos una salida visible para cualquier cordura.
+static func ensure_open_routes(map: MapData) -> void:
+	for parent in map.nodes:
+		if parent.connections.is_empty():
+			continue
+		var has_open_route := false
+		for index in parent.connections:
+			var child: MapNodeData = map.nodes[index]
+			if child.sanity_requirement_min <= 0 and child.sanity_requirement_max >= 100:
+				has_open_route = true
+				break
+		if not has_open_route:
+			var child: MapNodeData = map.nodes[parent.connections[0]]
+			child.sanity_requirement_min = 0
+			child.sanity_requirement_max = 100
+			match child.type:
+				MapNodeData.NodeType.COMBAT: child.visual_symbol = "⚔"
+				MapNodeData.NodeType.EVENT: child.visual_symbol = "兆"
+				MapNodeData.NodeType.REST: child.visual_symbol = "⛺"
+				MapNodeData.NodeType.BOSS: child.visual_symbol = "👑"
+				MapNodeData.NodeType.ELITE: child.visual_symbol = "✦"
+
+## Distribución determinista y equilibrada. Respeta siempre los nodos ya visitados.
+static func assign_varied_encounters(map: MapData) -> void:
+	if map == null or map.encounter_distribution_version >= 2: return
+	var rng := RandomNumberGenerator.new()
+	var signature := "valdris-encounters-v2"
+	for node in map.nodes: signature += "|%d,%d,%s" % [node.column,node.row,str(node.position)]
+	rng.seed = hash(signature)
+	var parents: Array[Array] = []
+	parents.resize(map.nodes.size())
+	for i in parents.size(): parents[i] = []
+	for i in map.nodes.size():
+		for child in map.nodes[i].connections:
+			if child >= 0 and child < parents.size(): parents[child].append(i)
+	var indices := range(map.nodes.size())
+	indices.sort_custom(func(a,b): return map.nodes[a].column < map.nodes[b].column if map.nodes[a].column != map.nodes[b].column else map.nodes[a].row < map.nodes[b].row)
+	var usage := {}
+	for index in indices:
+		var node: MapNodeData = map.nodes[index]
+		if node.type not in [MapNodeData.NodeType.COMBAT,MapNodeData.NodeType.ELITE]: continue
+		if node.is_visited:
+			usage[node.target_enemy] = int(usage.get(node.target_enemy,0))+1
+			continue
+		var pool: Array = ELITE_POOL.duplicate() if node.type == MapNodeData.NodeType.ELITE else ENEMY_POOL.duplicate()
+		if RunState.letania and node.type == MapNodeData.NodeType.ELITE:
+			pool.append("res://resources/umbral/interprete.tres")
+		if RunState.letania and node.type == MapNodeData.NodeType.ELITE and node.column >= 7:
+			pool.append("res://resources/umbral/testigo.tres")
+			pool.append("res://resources/umbral/capitan.tres")
+		if node.type == MapNodeData.NodeType.COMBAT and node.column < 3:
+			pool = [ENEMY_POOL[0],ENEMY_POOL[3],ENEMY_POOL[4]]
+		elif node.type == MapNodeData.NodeType.COMBAT:
+			# Enseñar los rasgos antes de combinarlos: parejas desde 5, trío desde 9.
+			pool = pool.filter(func(path): return (node.column >= 5 or path not in ["res://resources/enemies/penitente_del_bronce.tres","res://resources/enemies/guardia_funeraria.tres","res://resources/enemies/los_dos_insepultos.tres"]) and (node.column >= 9 or path != "res://resources/enemies/cortejo_del_ultimo_coro.tres"))
+		if RunState.letania and node.type == MapNodeData.NodeType.COMBAT:
+			pool.erase(ENEMY_POOL[0])
+			pool.append("res://resources/umbral/cosechador.tres")
+			pool.append_array(["res://resources/umbral/palido.tres","res://resources/umbral/jauria.tres"])
+		var excluded := _previous_encounters(index,map,parents,node.type,2)
+		var available: Array = pool.filter(func(path): return path not in excluded)
+		if available.is_empty():
+			excluded = _previous_encounters(index,map,parents,node.type,1)
+			available = pool.filter(func(path): return path not in excluded)
+		if available.is_empty(): available = pool
+		var least := 2147483647
+		for path in available: least = mini(least,int(usage.get(path,0)))
+		var balanced: Array = available.filter(func(path): return int(usage.get(path,0)) == least)
+		node.target_enemy = balanced[rng.randi_range(0,balanced.size()-1)]
+		usage[node.target_enemy] = int(usage.get(node.target_enemy,0))+1
+	map.encounter_distribution_version = 2
+
+static func _previous_encounters(index: int,map: MapData,parents: Array[Array],kind: int,depth: int) -> Array[String]:
+	var result: Array[String] = []
+	var pending: Array = []
+	for parent in parents[index]: pending.append([parent,depth])
+	var seen := {}
+	while not pending.is_empty():
+		var entry: Array = pending.pop_back()
+		var key := "%d:%d" % [entry[0],entry[1]]
+		if seen.has(key): continue
+		seen[key] = true
+		var node: MapNodeData = map.nodes[entry[0]]
+		var remaining: int = entry[1]
+		if node.type == kind:
+			if node.target_enemy not in result: result.append(node.target_enemy)
+			remaining -= 1
+		if remaining > 0:
+			for parent in parents[entry[0]]: pending.append([parent,remaining])
+	return result

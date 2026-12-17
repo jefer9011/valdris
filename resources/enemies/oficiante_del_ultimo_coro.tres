@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/enemies/oficiante_del_ultimo_coro.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+art_texture = ExtResource("2")
+enemy_name = "Oficiante del Último Coro"
+combat_role = "Oficiante"
+max_health = 28
+tactical_hint = "Alzar levanta un aliado caído; si no hay ninguno, cura hasta 6 a un aliado herido. Rematar a los caídos impide que los levante."
+second_wind = 0
+shield_penitent = false
+intentions = [
+  {
+    "name": "Bastón de hueso",
+    "type": "ATTACK",
+    "value": 5,
+    "description": "Hace 5 de daño."
+  },
+  {
+    "name": "Alzar a los caídos",
+    "type": "REANIMATE",
+    "value": 6,
+    "description": "Levanta un aliado caído con un 35% de vida. Si no hay caídos, cura 6 a un aliado herido."
+  },
+  {
+    "name": "Letanía vacía",
+    "type": "SANITY_DAMAGE",
+    "value": 5,
+    "description": "Reduce 5 de Cordura."
+  }
+]

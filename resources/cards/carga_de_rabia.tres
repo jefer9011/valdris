@@ -18,3 +18,5 @@ tags = Array[String](["exhaust"])
 art_texture = ExtResource("2_art")
 damage = 8
 strength_gain = 1
+
+temporary_strength = true

@@ -21,12 +21,12 @@ func _ready() -> void:
 # --- Progression ---
 
 func save_progression(slot: int, data: ProgressionData) -> Error:
-	return ResourceSaver.save(data, get_progression_path(slot))
+	return _save_atomic(data, get_progression_path(slot))
 
 func load_progression(slot: int) -> ProgressionData:
 	var path = get_progression_path(slot)
 	if ResourceLoader.exists(path):
-		var data = ResourceLoader.load(path)
+		var data = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
 		if data is ProgressionData:
 			return data
 	return ProgressionData.new()
@@ -34,12 +34,12 @@ func load_progression(slot: int) -> ProgressionData:
 # --- Run ---
 
 func save_run(slot: int, data: RunData) -> Error:
-	return ResourceSaver.save(data, get_run_path(slot))
+	return _save_atomic(data, get_run_path(slot))
 
 func load_run(slot: int) -> RunData:
 	var path = get_run_path(slot)
 	if ResourceLoader.exists(path):
-		var data = ResourceLoader.load(path)
+		var data = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
 		if data is RunData:
 			return data
 	return null
@@ -50,4 +50,16 @@ func delete_run(slot: int) -> void:
 		DirAccess.remove_absolute(path)
 
 func has_run_save(slot: int) -> bool:
-	return ResourceLoader.exists(get_run_path(slot))
+	if not FileAccess.file_exists(get_run_path(slot)): return false
+	var data := load_run(slot)
+	return data != null and not data.completed
+
+## Primero termina de escribir el recurso; solo entonces reemplaza el archivo anterior.
+func _save_atomic(data: Resource, path: String) -> Error:
+	var temporary_path := path.get_basename() + ".pending.tres"
+	var result := ResourceSaver.save(data, temporary_path)
+	if result == OK:
+		result = DirAccess.rename_absolute(temporary_path, path)
+	if result != OK:
+		push_error("No se pudo guardar %s: %s" % [path, error_string(result)])
+	return result

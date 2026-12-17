@@ -1,11 +1,14 @@
 [gd_resource type="Resource" script_class="EnemyData" format=3 uid="uid://valdris_enemy_guardian_v1"]
 
-[ext_resource type="Texture2D" path="res://art/enemies/el_cosechador.png" id="1_art"]
+[ext_resource type="Texture2D" path="res://art/enemies/el_guardian_del_umbral_ritual.png" id="1_art"]
 [ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
 
 [resource]
 script = ExtResource("2_script")
+art_faces_right = true
 enemy_name = "El Guardián del Umbral"
+combat_role = "Bastión"
+tactical_hint = "Su defensa anuncia una embestida. Prepara el bloqueo para su golpe fuerte."
 max_health = 110
 art_texture = ExtResource("1_art")
 intentions = [

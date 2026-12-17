@@ -3,6 +3,7 @@ extends CanvasLayer
 
 signal card_selected(card_data: CardData)
 signal closed
+signal inspection_requested(card: CardVisual)
 
 @export var card_visual_scene: PackedScene = preload("res://scenes/cards/card_visual.tscn")
 
@@ -16,6 +17,10 @@ signal closed
 @onready var title_label: Label = %TitleLabel
 @onready var tab_container: HBoxContainer = %TabHeader
 @onready var search_input: LineEdit = %SearchInput
+
+var _closing: bool = false
+var _selection_made: bool = false
+var _inspection_placeholder: RitualOrnament
 
 var current_mode: String = "info"
 var inspection_card: CardVisual
@@ -34,6 +39,17 @@ var current_strength: int = 0
 const CLEA_GOLD := Color(0.92, 0.76, 0.35, 1)
 
 func _ready() -> void:
+	main_layout.theme = RitualDesign.get_theme()
+	title_label.visible = true
+	title_label.add_theme_font_override("font", RitualDesign.heading_font())
+	close_button.theme_type_variation = "RitualSecondary"
+	var trim := RitualOrnament.new()
+	trim.compact = true
+	main_layout.get_node("Frame").add_child(trim)
+	%GridScroll.resized.connect(_fit_columns)
+	_inspection_placeholder = RitualOrnament.new()
+	_inspection_placeholder.custom_minimum_size = Vector2(370,420)
+	inspection_card_container.add_child(_inspection_placeholder)
 	visible = false
 	background.modulate.a = 0
 	main_layout.modulate.a = 0
@@ -55,8 +71,12 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
 		close()
+		get_viewport().set_input_as_handled()
 
 func open_all_piles(draw: Array[CardData], discard: Array[CardData], exhaust: Array[CardData], sanity: int, threshold: int, strength: int, mode: String = "info") -> void:
+	_closing = false
+	_selection_made = false
+	title_label.text = "Archivo del mazo" if mode == "info" else "Elige una carta"
 	current_mode = mode
 	piles["MAZO"] = draw
 	piles["DESCARTE"] = discard
@@ -78,33 +98,20 @@ func open_all_piles(draw: Array[CardData], discard: Array[CardData], exhaust: Ar
 	_show_initial_lore()
 
 func _show_initial_lore() -> void:
-	inspection_card.visible = true
-	inspection_card.view_mode = CardVisual.ViewMode.BACK
-	inspection_card.current_strength = current_strength
-	inspection_card.update_sanity_values(current_sanity, current_threshold)
-	inspection_type.text = "LORE"
-	inspection_type.add_theme_color_override("font_color", CLEA_GOLD)
-	
-	# Limpiar keywords
+	inspection_card.visible = false
+	_inspection_placeholder.visible = true
+	_inspection_placeholder.sanity = current_sanity
+	inspection_type.text = "INSPECCIONA UNA CARTA"
+	inspection_type.add_theme_color_override("font_color", RitualDesign.GOLD)
 	for child in keyword_container.get_children():
+		keyword_container.remove_child(child)
 		child.queue_free()
-	
-	# Buscar lore aleatorio en las cartas disponibles
-	var all_cards = piles["MAZO"] + piles["DESCARTE"] + piles["AGOTADAS"]
-	if not all_cards.is_empty():
-		var random_card = all_cards.pick_random()
-		if not random_card.flavor_text.is_empty():
-			var lore_label = RichTextLabel.new()
-			lore_label.bbcode_enabled = true
-			lore_label.text = "[center][i][color=#EBC259]%s[/color][/i][/center]" % random_card.flavor_text
-			lore_label.fit_content = true
-			lore_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			lore_label.add_theme_font_size_override("normal_font_size", 14)
-			keyword_container.add_child(lore_label)
-		else:
-			_add_empty_lore_message()
-	else:
-		_add_empty_lore_message()
+	var hint := RitualDesign.label("Pasa sobre una carta o selecciónala con el teclado para consultar sus efectos y transformaciones.", 18, RitualDesign.MUTED)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	keyword_container.add_child(hint)
+
+func _fit_columns() -> void:
+	grid_container.columns = maxi(1, int((minf(%GridScroll.size.x, get_viewport().get_visible_rect().size.x - 780) + 24) / (192.5 + 24)))
 
 func _add_empty_lore_message() -> void:
 	var lore_label = RichTextLabel.new()
@@ -159,13 +166,18 @@ func _update_grid() -> void:
 			return name_match or desc_match or flavor_match or type_match or tags_match
 		)
 	
+	%EmptyMessage.visible = cards_to_show.is_empty()
+	%EmptyMessage.text = "No hay cartas que coincidan con la búsqueda." if not filter.is_empty() else "No hay cartas en esta pila."
+	%DeckSummary.text = "%d cartas en %s · Cordura %d · %d resultados" % [piles[current_tab].size(), current_tab.to_lower(), current_sanity, cards_to_show.size()]
 	_populate_grid(cards_to_show)
+	_fit_columns()
 
 func _update_tab_visuals() -> void:
 	for btn in tab_container.get_children():
 		if btn is Button:
 			var is_active = btn.name.to_upper() == current_tab
-			btn.modulate = Color.WHITE if is_active else Color(0.5, 0.5, 0.5)
+			btn.theme_type_variation = "RitualPrimary" if is_active else "RitualSecondary"
+			btn.modulate = Color.WHITE
 
 func _update_tab_labels() -> void:
 	for btn in tab_container.get_children():
@@ -175,6 +187,8 @@ func _update_tab_labels() -> void:
 			btn.text = " %s (%d) " % [tab_key, count]
 
 func close() -> void:
+	if _closing or not visible: return
+	_closing = true
 	# Detener audio e imagen de inspección
 	inspection_card.visible = false
 	if inspection_card.has_method("stop_video"):
@@ -189,6 +203,7 @@ func close() -> void:
 
 func _clear_grid() -> void:
 	for child in grid_container.get_children():
+		grid_container.remove_child(child)
 		child.queue_free()
 
 func _populate_grid(cards: Array[CardData]) -> void:
@@ -211,15 +226,23 @@ func _populate_grid(cards: Array[CardData]) -> void:
 		card_node.mouse_exited.connect(_on_card_unhovered.bind(card_node))
 		
 		# Si estamos en modo selección, conectar clic
-		if current_mode == "selection":
-			card_node.gui_input.connect(_on_card_gui_input.bind(card_node))
+		card_node.focus_mode = Control.FOCUS_ALL
+		card_node.focus_entered.connect(_on_card_hovered.bind(card_node))
+		card_node.inspection_requested.connect(_inspect)
+		card_node.gui_input.connect(_on_card_gui_input.bind(card_node))
+
+func _inspect(card: CardVisual) -> void:
+	if _closing: return
+	_on_card_hovered(card)
+	inspection_requested.emit(card)
 
 func _on_card_hovered(card_node: CardVisual) -> void:
-	if inspection_card.card_data == card_node.card_data and inspection_card.view_mode == CardVisual.ViewMode.DETAIL: return
+	if inspection_card.visible and inspection_card.card_data == card_node.card_data and inspection_card.view_mode == CardVisual.ViewMode.DETAIL: return
 	
+	_inspection_placeholder.visible = false
 	inspection_card.visible = true
 	inspection_card.view_mode = CardVisual.ViewMode.DETAIL
-	inspection_card.card_data = card_node.card_data
+	inspection_card.card_data = card_node.base_card_data
 	inspection_card.current_strength = current_strength
 	inspection_card.update_sanity_values(current_sanity, current_threshold)
 	
@@ -242,6 +265,11 @@ func _on_card_hovered(card_node: CardVisual) -> void:
 			card_type_color = Color(0.3, 0.8, 0.5)
 	
 	inspection_type.text = card_type_text
+	var reading_parent := inspection_type.get_parent()
+	if not reading_parent.has_node("ReadingHint"):
+		var hint := RitualDesign.label("Desplaza para leer reglas, lore y transformaciones",14,RitualDesign.MUTED)
+		hint.name = "ReadingHint";hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		reading_parent.add_child(hint);reading_parent.move_child(hint,1)
 	inspection_type.add_theme_color_override("font_color", card_type_color)
 	
 	# Actualizar Keywords en el sidebar
@@ -259,6 +287,9 @@ func _update_keywords(card_data: CardData) -> void:
 	for child in keyword_container.get_children():
 		child.queue_free()
 	
+	var reading := CardReadingPanel.new()
+	reading.custom_minimum_size = Vector2(0,500)
+	keyword_container.add_child(reading);reading.display(inspection_card)
 	var keywords = []
 	
 	# Colores para estados/keywords
@@ -282,7 +313,7 @@ func _update_keywords(card_data: CardData) -> void:
 	if card_data.is_exhaust():
 		keywords.append({"name": "AGOTAR", "desc": "Esta carta se elimina del mazo por el resto del combate tras ser jugada."})
 	if card_data.sanity_restore > 0 or card_data.card_type == CardData.CardType.SANITY:
-		keywords.append({"name": "CORDURA", "desc": "Representa la estabilidad mental de Clea. Si llega a 0, Clea cae en la locura."})
+		keywords.append({"name": "CORDURA", "desc": "Representa la estabilidad mental de Clea. Por debajo de 25, Clea cae en Locura y el ojo reclama su mano."})
 
 	if card_data.rarity == CardData.Rarity.LEGENDARY:
 		keywords.append({"name": "LEGENDARIA", "desc": "Carta de poder absoluto. Solo existe una copia en el universo."})
@@ -311,7 +342,7 @@ func _update_keywords(card_data: CardData) -> void:
 		kw_desc.text = kw.desc
 		kw_desc.fit_content = true
 		kw_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		kw_desc.add_theme_font_size_override("normal_font_size", 13)
+		kw_desc.add_theme_font_size_override("normal_font_size", 16)
 		
 		kw_vbox.add_child(kw_title)
 		kw_vbox.add_child(kw_desc)
@@ -321,7 +352,11 @@ func _on_card_unhovered(card_node: CardVisual) -> void:
 	pass
 
 func _on_card_gui_input(event: InputEvent, card_node: CardVisual) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		card_selected.emit(card_node.card_data)
-		if current_mode == "selection":
+	if _closing: return
+	if (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed) or event.is_action_pressed("ui_accept"):
+		_on_card_hovered(card_node)
+		get_viewport().set_input_as_handled()
+		if current_mode == "selection" and not _selection_made:
+			_selection_made = true
+			card_selected.emit(card_node.base_card_data)
 			close()

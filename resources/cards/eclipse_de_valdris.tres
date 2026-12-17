@@ -24,10 +24,12 @@ sanity_restore = 0
 sanity_loss = 0
 draw_count = 0
 energy_gain = 0
-strength_gain = 1
+strength_gain = 0
 is_aoe = false
 duration = 3
 upkeep_cost = 0
 block_per_sacred_card = 0
 sanity_regen_per_turn = 0
 video_path = ""
+
+strength_per_turn = 1

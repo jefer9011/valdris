@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/trigo/campo.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+enemy_name = "El Último Segador"
+max_health = 74
+combat_role = "Coloso"
+tactical_hint = "Reúne 9 de bloqueo antes de Atar para evitar 3 de daño adicional."
+art_texture = ExtResource("1_art")
+intentions = [
+{"name":"Segar","type":"ATTACK","value":11,"description":"Desde el quinto turno inflige 3 más."},
+{"name":"Atar","type":"BIND","value":2,"description":"Vulnerable durante dos tiempos."},
+{"name":"Cosechar","type":"ATTACK","value":17,"description":"La atadura refuerza este golpe."},
+{"name":"Preparar el Campo","type":"RECOVER","value":0,"description":"Descansa y prepara la siega."}]

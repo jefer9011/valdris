@@ -31,3 +31,5 @@ upkeep_cost = 0
 block_per_sacred_card = 0
 sanity_regen_per_turn = 0
 video_path = ""
+
+next_attack_discount = 1

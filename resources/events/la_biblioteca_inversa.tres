@@ -18,11 +18,11 @@ mini_game_outcome = ""
 [sub_resource type="Resource" id="Resource_opt2"]
 script = ExtResource("1_opt")
 option_text = "Leer tu muerte más lenta"
-consequence_text = "-20 Cordura. +3 Fuerza."
+consequence_text = "-20 Cordura. Obtienes Hoja Inversa (+1 Fuerza al inicio de cada combate)."
 hidden_twist = "La agonía descrita es hermosa y terrible."
 effects = {
 "sanity": -20,
-"strength": 3
+"add_relic": "res://resources/relics/hoja_inversa.tres"
 }
 requirements = {}
 mini_game_outcome = ""
@@ -30,12 +30,12 @@ mini_game_outcome = ""
 [sub_resource type="Resource" id="Resource_opt3"]
 script = ExtResource("1_opt")
 option_text = "[LOCURA] Escribir el final tú misma"
-consequence_text = "-15 Cordura. +15 Vida. +2 Fuerza."
+consequence_text = "-15 Cordura. +15 Vida. Obtienes Lomo Imposible (+1 Fuerza al inicio de cada combate)."
 hidden_twist = "Tu final no tiene páginas suficientes."
 effects = {
 "sanity": -15,
 "hp": 15,
-"strength": 2
+"add_relic": "res://resources/relics/lomo_imposible.tres"
 }
 requirements = {
 "sanity_below": 25
@@ -44,6 +44,7 @@ mini_game_outcome = ""
 
 [resource]
 script = ExtResource("2_event")
+music_mood = 1
 id = "la_biblioteca_inversa"
 title = "La Biblioteca Inversa"
 description = "Libros con las páginas en blanco excepto la última. La última página de cada libro describe tu muerte de forma diferente."

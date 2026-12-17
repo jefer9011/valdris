@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/testigo/capilla.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+enemy_name = "Sabueso III"
+combat_role = "Jauría"
+tactical_hint = "Dispersa la jauría para quitar el +3. Si cae el primero, el segundo pierde otros 4."
+max_health = 9
+art_texture = ExtResource("1_art")
+intentions = [{"name": "Guardia", "type": "BLOCK", "value": 4, "description": "Dispersa la jauría para quitar el +3. Si cae el primero, el segundo pierde otros 4."}, {"name": "Desgarro", "type": "ATTACK", "value": 10, "description": "Dispersa la jauría para quitar el +3. Si cae el primero, el segundo pierde otros 4."}, {"name": "Mordida", "type": "ATTACK", "value": 8, "description": "Dispersa la jauría para quitar el +3. Si cae el primero, el segundo pierde otros 4."}]

@@ -11,22 +11,32 @@ func _ready() -> void:
 
 ## Configura y lanza la animación del popup.
 func display(amount: int, type: Type, is_critical: bool = false) -> void:
+	if RunState.letania:
+		var actor:=get_parent() as Control
+		match type:
+			Type.DAMAGE:HitFeedback.verse(actor,"−%d"%amount,CombatPalette.DAMAGE)
+			Type.HEAL:HitFeedback.verse(actor,"+%d"%amount,Color("b6e39d"))
+			Type.BLOCK:HitFeedback.verse(actor,"+%d bloqueo"%amount,CombatPalette.BLOCK)
+			Type.SANITY:HitFeedback.verse(actor,"%+d cordura"%amount,CombatPalette.SANITY)
+			Type.BUFF:HitFeedback.verse(actor,"Fuerza · %d"%amount,Color("ffda94"))
+		queue_free()
+		return
 	text = str(amount)
 	if amount == 0: text = "" # Para buffs sin valor numérico? Mejor manejarlo aparte si es necesario
 	
 	match type:
 		Type.DAMAGE:
-			text = str(amount)
-			modulate = Color.INDIAN_RED if not is_critical else Color.RED
+			text = "Vida −%d" % amount
+			modulate = CombatPalette.DAMAGE if not is_critical else Color.RED
 		Type.HEAL:
 			text = "+" + str(amount)
 			modulate = Color.LAWN_GREEN
 		Type.BLOCK:
-			text = "+" + str(amount)
-			modulate = Color.SKY_BLUE
+			text = "+%d escudo" % amount
+			modulate = CombatPalette.BLOCK
 		Type.SANITY:
 			text = str(amount)
-			modulate = Color.GOLD if amount > 0 else Color.MEDIUM_PURPLE
+			modulate = CombatPalette.SANITY
 		Type.BUFF:
 			modulate = Color.CYAN
 	

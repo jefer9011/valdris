@@ -1,33 +1,39 @@
 [gd_resource type="Resource" script_class="EnemyData" format=3 uid="uid://valdris_enemy_escriba_v1"]
 
-[ext_resource type="Texture2D" path="res://art/enemies/el_cosechador.png" id="1_art"]
+[ext_resource type="Texture2D" path="res://art/enemies/el_escriba_sin_ojos_ritual.png" id="1_art"]
 [ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
 
 [resource]
 script = ExtResource("2_script")
+art_faces_right = true
 enemy_name = "El Escriba Sin Ojos"
+combat_role = "Saboteador"
+tactical_hint = "Se protege antes de desgastar tu cordura y debilitar tus ataques."
 max_health = 55
 art_texture = ExtResource("1_art")
 intentions = [
-	{
-		"name": "Trazar",
-		"type": "SANITY_ATTACK",
-		"value": 6,
-		"description": "Reduce 6 de Cordura",
-		"murmur": "...tus días ya están escritos..."
-	},
-	{
-		"name": "Estilete de Caña",
-		"type": "ATTACK",
-		"value": 9,
-		"description": "Hace 9 de daño",
-		"murmur": "...la pluma también muerde..."
-	},
-	{
-		"name": "Tablilla Defensiva",
-		"type": "BLOCK",
-		"value": 12,
-		"description": "Gana 12 de Bloqueo",
-		"murmur": "...el barro protege al ciego..."
-	}
+  {
+    "name": "Tablilla Defensiva",
+    "type": "BLOCK",
+    "value": 10,
+    "description": "Gana 10 de Escudo."
+  },
+  {
+    "name": "Trazar tu Nombre",
+    "type": "SANITY_ATTACK",
+    "value": 7,
+    "description": "Reduce 7 de Cordura."
+  },
+  {
+    "name": "Borrar el Pulso",
+    "type": "DEBUFF_WEAK",
+    "value": 1,
+    "description": "Aplica 1 de Débil."
+  },
+  {
+    "name": "Estilete de Caña",
+    "type": "ATTACK",
+    "value": 9,
+    "description": "Hace 9 de daño."
+  }
 ]

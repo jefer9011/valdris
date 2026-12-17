@@ -83,6 +83,28 @@ enum Rarity {
 @export var draw_per_turn: int = 0
 
 
+@export_group("Efectos adicionales")
+@export var bonus_damage_low_sanity: int = 0
+@export var bonus_damage_vulnerable: int = 0
+@export var bonus_block_first_card: int = 0
+@export var block_on_first_card: int = 0
+@export var sanity_restore_on_kill: int = 0
+@export var strength_on_kill: int = 0
+@export var delayed_energy: int = 0
+@export var delayed_block: int = 0
+@export var strength_per_turn: int = 0
+@export var block_per_turn: int = 0
+@export var block_at_turn_end: int = 0
+@export var block_per_sacred_play: int = 0
+@export var free_sanity_cards: bool = false
+@export var exhaust_random_sanity: bool = false
+@export var stun_turns: int = 0
+@export var next_attack_discount: int = 0
+@export var next_attack_multiplier: int = 1
+@export var next_attack_ignores_block: bool = false
+@export var temporary_strength: bool = false
+@export var block_per_sacrifice: int = 0
+
 # --- Versiones por Cordura (Transformaciones) ---
 @export_group("Transformaciones")
 @export var version_murmullos: CardData

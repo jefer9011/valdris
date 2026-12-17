@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/enemies/el_insepulto.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+art_texture = ExtResource("2")
+enemy_name = "El Insepulto"
+combat_role = "Retorno"
+max_health = 30
+tactical_hint = "Al caer queda con 1 de vida y anuncia Revivir. Otro ataque lo remata definitivamente. Solo puede levantarse una vez."
+second_wind = 1
+shield_penitent = false
+companion_paths = Array[String](["res://resources/enemies/custodio_de_las_urnas.tres"])
+intentions = [
+  {
+    "name": "Manos del polvo",
+    "type": "ATTACK",
+    "value": 7,
+    "description": "Hace 7 de daño."
+  },
+  {
+    "name": "Sudario endurecido",
+    "type": "BLOCK",
+    "value": 5,
+    "description": "Gana 5 de Escudo."
+  },
+  {
+    "name": "Hambre del sepulcro",
+    "type": "ATTACK",
+    "value": 10,
+    "description": "Hace 10 de daño."
+  }
+]

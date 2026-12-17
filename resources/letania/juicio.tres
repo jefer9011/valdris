@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/votos/juicio.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "bv_juicio"
+card_name = "Juicio del sol"
+art_texture = ExtResource("2")
+description = "Haz 5 de daño. Consume toda la Luz para sumar 5 por carga. Con 2 o más y cordura ≥75 gana 3 de bloqueo."
+card_type = 0
+targeting_mode = 1
+tags = Array[String](["sagrado"])
+damage = 5

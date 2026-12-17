@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/folio/cenizas.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "bv_contricion"
+card_name = "Contrición"
+art_texture = ExtResource("2")
+description = "Pierde 6 de cordura. Descarta la última carta si queda. Roba 2. Se agota."
+card_type = 1
+targeting_mode = 0
+damage = 0
+energy_cost = 0
+sanity_loss = 6
+draw_count = 2
+tags = Array[String](["exhaust"])

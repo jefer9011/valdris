@@ -28,11 +28,11 @@ requirements = {}
 [sub_resource type="Resource" id="Resource_opt3"]
 script = ExtResource("1_opt")
 option_text = "[LOCURA] Arrebatarle el mapa y su aliento"
-consequence_text = "+5 Fuerza para el próximo combate."
+consequence_text = "-20 Cordura. Obtienes Mapa del Último Aliento (+2 Fuerza al inicio de cada combate)."
 hidden_twist = "Tus manos se cierran sobre su cuello antes de que pueda gritar. El mapa ahora está húmedo, pero los secretos son tuyos."
 effects = {
 "sanity": -20,
-"strength": 5
+"add_relic": "res://resources/relics/mapa_del_ultimo_aliento.tres"
 }
 requirements = {
 "sanity_below": 25

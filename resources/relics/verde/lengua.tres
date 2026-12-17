@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RelicData" load_steps=5 format=3]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/relics/legado_verde.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/relics/verde/lengua.svg" id="3"]
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+key = "lengua"
+[resource]
+script = ExtResource("1")
+id = "verde_lengua"
+relic_name = "Lengua del horno"
+description = "Herejía · Pira de los fieles inflige 3 de daño adicional. Al entrar en combate pierdes 1 PV. Conservas al menos 1 PV."
+flavor_text = "Las últimas cartas de los exiliados seguían legibles en la ceniza."
+icon = ExtResource("3")
+rarity = 2
+event_only = true
+is_cursed = true
+effect = SubResource("Effect")

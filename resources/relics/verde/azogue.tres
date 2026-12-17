@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RelicData" load_steps=5 format=3]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/relics/legado_verde.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/relics/verde/azogue.svg" id="3"]
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+key = "azogue"
+[resource]
+script = ExtResource("1")
+id = "verde_azogue"
+relic_name = "Azogue del testigo"
+description = "Cordura · Una vez por combate, si terminas Voz del umbral con 8 a 49 de cordura, gastas 8 para ganar 6 de bloqueo."
+flavor_text = "Bajo el vidrio quedó la mirada de quien lo pulió."
+icon = ExtResource("3")
+rarity = 1
+event_only = true
+is_cursed = true
+effect = SubResource("Effect")

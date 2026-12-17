@@ -1,130 +1,146 @@
 [gd_scene load_steps=2 format=3]
-
-[ext_resource type="Script" path="res://scripts/ui/codex_ui.gd" id="1_script"]
+[ext_resource type="Script" path="res://scripts/ui/codex_ui.gd" id="1"]
 
 [node name="CodexUI" type="ColorRect"]
+script = ExtResource("1")
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0, 0, 0, 0.9)
-script = ExtResource("1_script")
+color = Color(0.025, 0.035, 0.03, 0.97)
 
 [node name="MarginContainer" type="MarginContainer" parent="."]
-layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 60
-theme_override_constants/margin_top = 60
 theme_override_constants/margin_right = 60
+theme_override_constants/margin_top = 60
 theme_override_constants/margin_bottom = 60
 
-[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer"]
-layout_mode = 2
-theme_override_constants/separation = 30
+[node name="Frame" type="PanelContainer" parent="MarginContainer"]
 
-[node name="Header" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
-layout_mode = 2
+[node name="Inset" type="MarginContainer" parent="MarginContainer/Frame"]
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_bottom = 24
 
-[node name="Title" type="Label" parent="MarginContainer/VBoxContainer/Header"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.784314, 0.658824, 0.294118, 1)
-theme_override_font_sizes/font_size = 42
-text = "CÓDICE DE RESCATE"
+[node name="Content" type="VBoxContainer" parent="MarginContainer/Frame/Inset"]
+theme_override_constants/separation = 18
 
-[node name="CloseButton" type="Button" parent="MarginContainer/VBoxContainer/Header"]
-custom_minimum_size = Vector2(50, 50)
-layout_mode = 2
-text = " X "
-
-[node name="Content" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 40
-
-[node name="LeftPanel" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Content"]
-custom_minimum_size = Vector2(400, 0)
-layout_mode = 2
-theme_override_constants/separation = 30
-
-[node name="StatsSection" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Content/LeftPanel"]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="MarginContainer/VBoxContainer/Content/LeftPanel/StatsSection"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.784314, 0.658824, 0.294118, 1)
-text = "ESTADÍSTICAS GLOBALES"
-
-[node name="StatsLabel" type="Label" parent="MarginContainer/VBoxContainer/Content/LeftPanel/StatsSection"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Enemigos: 0
-Daño: 0"
-
-[node name="AchievementsSection" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Content/LeftPanel"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="Label" type="Label" parent="MarginContainer/VBoxContainer/Content/LeftPanel/AchievementsSection"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.784314, 0.658824, 0.294118, 1)
-text = "LOGROS Y HITOS"
-
-[node name="ScrollContainer" type="ScrollContainer" parent="MarginContainer/VBoxContainer/Content/LeftPanel/AchievementsSection"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="AchievementsList" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Content/LeftPanel/AchievementsSection/ScrollContainer"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="RightPanel" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Content"]
-layout_mode = 2
-size_flags_horizontal = 3
+[node name="Heading" type="HBoxContainer" parent="MarginContainer/Frame/Inset/Content"]
 theme_override_constants/separation = 20
 
-[node name="Label" type="Label" parent="MarginContainer/VBoxContainer/Content/RightPanel"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.784314, 0.658824, 0.294118, 1)
-text = "CARTAS RESCATADAS"
+[node name="Title" type="Label" parent="MarginContainer/Frame/Inset/Content/Heading"]
+text = "Códice de rescate"
+theme_override_font_sizes/font_size = 38
 
-[node name="ScrollContainer" type="ScrollContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel"]
-layout_mode = 2
+[node name="Spacer" type="Control" parent="MarginContainer/Frame/Inset/Content/Heading"]
+size_flags_horizontal = 3
+
+[node name="CloseButton" type="Button" parent="MarginContainer/Frame/Inset/Content/Heading"]
+unique_name_in_owner = true
+text = "CERRAR  ·  ESC"
+custom_minimum_size = Vector2(0, 54)
+theme_type_variation = "RitualSecondary"
+
+[node name="Subtitle" type="Label" parent="MarginContainer/Frame/Inset/Content"]
+text = "Lo que conservas cuando el reino te lo arrebata todo."
+theme_override_font_sizes/font_size = 16
+
+[node name="Rule" type="HSeparator" parent="MarginContainer/Frame/Inset/Content"]
+
+[node name="Body" type="HBoxContainer" parent="MarginContainer/Frame/Inset/Content"]
+theme_override_constants/separation = 32
 size_flags_vertical = 3
 
-[node name="RescuedCardsGrid" type="GridContainer" parent="MarginContainer/VBoxContainer/Content/RightPanel/ScrollContainer"]
+[node name="Records" type="VBoxContainer" parent="MarginContainer/Frame/Inset/Content/Body"]
+theme_override_constants/separation = 18
+custom_minimum_size = Vector2(460, 0)
+
+[node name="StatsHeading" type="Label" parent="MarginContainer/Frame/Inset/Content/Body/Records"]
+text = "HUELLAS DE TUS VIAJES"
+theme_override_font_sizes/font_size = 15
+
+[node name="StatsPanel" type="PanelContainer" parent="MarginContainer/Frame/Inset/Content/Body/Records"]
+
+[node name="StatsLabel" type="Label" parent="MarginContainer/Frame/Inset/Content/Body/Records/StatsPanel"]
 unique_name_in_owner = true
-layout_mode = 2
+text = ""
+theme_override_font_sizes/font_size = 20
+
+[node name="AchievementsHeading" type="Label" parent="MarginContainer/Frame/Inset/Content/Body/Records"]
+text = "LOGROS Y JURAMENTOS"
+theme_override_font_sizes/font_size = 15
+
+[node name="AchievementsScroll" type="ScrollContainer" parent="MarginContainer/Frame/Inset/Content/Body/Records"]
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+custom_minimum_size = Vector2(0, 160)
+
+[node name="AchievementsList" type="VBoxContainer" parent="MarginContainer/Frame/Inset/Content/Body/Records/AchievementsScroll"]
+unique_name_in_owner = true
 size_flags_horizontal = 3
-theme_override_constants/h_separation = 20
-theme_override_constants/v_separation = 20
+theme_override_constants/separation = 10
+
+[node name="Rescued" type="VBoxContainer" parent="MarginContainer/Frame/Inset/Content/Body"]
+theme_override_constants/separation = 18
+size_flags_horizontal = 3
+
+[node name="CollectionSummary" type="Label" parent="MarginContainer/Frame/Inset/Content/Body/Rescued"]
+unique_name_in_owner = true
+text = "CARTAS RESCATADAS"
+theme_override_font_sizes/font_size = 15
+
+[node name="CardsScroll" type="ScrollContainer" parent="MarginContainer/Frame/Inset/Content/Body/Rescued"]
+unique_name_in_owner = true
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+custom_minimum_size = Vector2(0, 160)
+
+[node name="RescuedCardsGrid" type="GridContainer" parent="MarginContainer/Frame/Inset/Content/Body/Rescued/CardsScroll"]
+unique_name_in_owner = true
 columns = 4
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 24
+
+[node name="EmptyCollection" type="Label" parent="MarginContainer/Frame/Inset/Content/Body/Rescued"]
+unique_name_in_owner = true
+text = "Aún no has rescatado cartas. Los logros abrirán este archivo."
+theme_override_font_sizes/font_size = 18
 
 [node name="DetailOverlay" type="ColorRect" parent="."]
 unique_name_in_owner = true
-visible = false
-layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0, 0, 0, 0.82)
+visible = false
+color = Color(0.025, 0.035, 0.03, 0.98)
 mouse_filter = 0
 
 [node name="DetailContainer" type="CenterContainer" parent="DetailOverlay"]
 unique_name_in_owner = true
-layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[connection signal="pressed" from="MarginContainer/VBoxContainer/Header/CloseButton" to="." method="_on_close_pressed"]
+[node name="DetailCloseButton" type="Button" parent="DetailOverlay"]
+unique_name_in_owner = true
+text = "VOLVER AL CÓDICE  ·  ESC"
+custom_minimum_size = Vector2(0, 54)
+theme_type_variation = "RitualSecondary"
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -370.0
+offset_top = 45.0
+offset_right = -60.0
+offset_bottom = 100.0

@@ -11,3 +11,8 @@ extends Resource
 }
 @export var unlocked_achievements: Array[String] = []
 @export var unlocked_cards: Array[String] = []
+@export var pending_card_unlocks: Array[String] = []
+@export var session_achievements: Array[Dictionary] = []
+@export var witness_memory: Dictionary = {}
+@export var listener_memory: Dictionary = {}
+@export var version: int = 2

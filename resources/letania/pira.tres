@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/votos/pira.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "bv_pira"
+card_name = "Pira de los fieles"
+art_texture = ExtResource("2")
+description = "Haz 6 de daño. +3 por cada carta agotada, hasta +9."
+card_type = 0
+targeting_mode = 1
+tags = Array[String]([])
+damage = 6

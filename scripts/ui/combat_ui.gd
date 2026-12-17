@@ -26,19 +26,38 @@ extends Node
 @onready var detail_next_btn: Button = %DetailOverlay/NextButton
 @onready var combat_log: VBoxContainer = %CombatLog
 
+var ritual_layout: BattleRitualLayout
+var _status_tween: Tween
+func _ready() -> void:
+	ritual_layout = BattleRitualLayout.new()
+	add_child(ritual_layout)
+	ritual_layout.setup(get_parent(),self)
+
 # === Métodos de Actualización ===
 
 func update_energy(current: int, max_val: int) -> void:
 	if not is_instance_valid(energy_label): return
-	energy_label.text = "Energía: " + str(current) + " / " + str(max_val)
+	energy_label.text = ("%d / %d\nEnergía" if RunState.letania else "Energía: %d / %d") % [current,max_val]
 
 func update_pile_counts(draw_size: int, discard_size: int) -> void:
 	if not is_instance_valid(draw_count_label) or not is_instance_valid(discard_count_label): return
+	if RunState.letania:
+		draw_count_label.text="%d"%draw_size
+		discard_count_label.text="%d"%discard_size
+		if ritual_layout and ritual_layout.spent:
+			ritual_layout.spent.text="%d"%get_parent().deck_manager.exhaust_pile.size()
+		return
 	draw_count_label.text = "Mazo: " + str(draw_size)
 	discard_count_label.text = "Descarte: " + str(discard_size)
 
 func set_status_text(msg: String) -> void:
+	if _status_tween and _status_tween.is_valid(): _status_tween.kill()
 	if not is_instance_valid(status_label): return
+	if RunState.letania:
+		ritual_layout.enemy_round=msg!="TU TURNO"
+		ritual_layout.refresh_turn()
+		status_label.hide()
+		return
 	status_label.text = msg
 
 func set_turn_button_enabled(enabled: bool) -> void:
@@ -56,15 +75,15 @@ func log_event(text: String, type: String = "INFO") -> void:
 	label.fit_content = true
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var color = "#FFFFFF" # INFO
+	var color = "#E6DFCC" # INFO
 	match type:
 		"PLAY": color = "#C8A84B" # Dorado
-		"DAMAGE": color = "#FF5555" # Rojo
-		"SANITY": color = "#55FF55" # Verde/Sanity
-		"MADNESS": color = "#AA55FF" # Púrpura
-		"ENEMY": color = "#FF9955" # Naranja
+		"DAMAGE": color = "#D39182" # Rojo
+		"SANITY": color = "#C8AC69" # Verde/Sanity
+		"MADNESS": color = "#C4ABC9" # Púrpura
+		"ENEMY": color = "#CFAC84" # Naranja
 
-	label.text = "[color=%s][font_size=12]• %s[/color]" % [color, text]
+	label.text = "[color=%s][font_size=16]• %s[/font_size][/color]" % [color, text]
 	combat_log.add_child(label)
 	
 	# Auto-scroll
@@ -81,9 +100,21 @@ func toggle_log() -> void:
 	log_panel.visible = !log_panel.visible
 
 func flash_status(msg: String, is_player_turn: bool) -> void:
+	if _status_tween and _status_tween.is_valid(): _status_tween.kill()
 	if not is_instance_valid(status_label): return
+	if RunState.letania:
+		status_label.text="✦   "+(msg.capitalize() if msg==msg.to_upper() else msg)+"   ✦"
+		status_label.show()
+		status_label.modulate.a=0
+		_status_tween=create_tween()
+		_status_tween.tween_property(status_label,"modulate:a",1.,.11)
+		_status_tween.tween_interval(1.1)
+		_status_tween.tween_property(status_label,"modulate:a",0.,.24)
+		_status_tween.tween_callback(status_label.hide)
+		return
 	status_label.text = msg
 	var tween = create_tween()
+	_status_tween = tween
 	tween.tween_interval(1.5)
 	tween.tween_callback(func():
 		if is_player_turn and is_instance_valid(status_label):

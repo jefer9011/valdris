@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/folio/cera.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "bv_cera"
+card_name = "Cera de los Pálidos"
+art_texture = ExtResource("2")
+description = "+8 cordura, +3 bloqueo. Roba 1 o 2 con cordura ≥75."
+card_type = 3
+targeting_mode = 0
+tags = Array[String](["sagrado"])
+sanity_restore = 8
+draw_count = 1
+
+block = 3
+energy_cost = 1

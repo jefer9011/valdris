@@ -18,6 +18,9 @@ enum Rarity {
 @export var icon: Texture2D
 @export var rarity: Rarity = Rarity.COMUN
 
+## Las reliquias de historia no entran en las ofertas aleatorias.
+@export var event_only: bool = false
+
 ## Si es true, la reliquia tiene efectos negativos además de positivos.
 @export var is_cursed: bool = false
 

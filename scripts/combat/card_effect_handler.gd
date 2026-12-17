@@ -1,133 +1,115 @@
 class_name CardEffectHandler
 extends Node
-## Maneja la ejecución de los efectos de las cartas.
-##
-## Desacopla la lógica de daño, bloqueos y estados de la gestión del turno.
+## Resuelve una carta validada; el controlador serializa las jugadas.
 
 signal effect_logged(text: String, type: String)
 signal status_flashed(msg: String)
 signal player_defeated
-
 const PopupType = preload("res://scripts/ui/components/damage_popup.gd").Type
 
-func apply_effects(data: CardData, target: Object, manager: Node) -> void:
-	# 1. Daño (Específico de enemigos)
+func apply_effects(data: CardData, target: Object, manager: Node, is_first_card: bool = false) -> void:
 	if data.damage > 0 and _is_valid_enemy_target(target):
-		# Animación del jugador
-		manager.player_visual.play_attack()
-		await get_tree().create_timer(0.15).timeout
+		var actor = manager.player_visual.clea
+		var heavy := data.id in ["bv_golpe","bv_juicio","bv_pira","bv_ofrenda","golpe_consagrado"] or data.damage >= 8
+		actor.strike(target,heavy)
+		if manager.ring: manager.ring.aim(actor,target,heavy)
+		if manager.captain: manager.captain.aim(actor, heavy)
+		if manager.dancer: manager.dancer.aim(actor, heavy)
+		if manager.witness: manager.witness.aim(actor, heavy, false)
+		await get_tree().create_timer(0.35 if heavy else 0.27).timeout
+		if _is_valid_enemy_target(target):
+			actor.effect("fx2" if heavy else "fx0",actor.impact_at)
 		if not _is_valid_enemy_target(target):
 			return
-
-		var relic_bonus: int = RelicManager.get_total_attack_damage_bonus(data)
-		if relic_bonus > 0:
-			effect_logged.emit("Reliquias: +%d de daño sagrado" % relic_bonus, "RELIC")
-		var final_damage: int = data.damage + manager.player_strength + relic_bonus
-		if manager.player_weak_turns > 0:
-			final_damage = int(final_damage * 0.75)
-		if manager.cards_played_this_turn == 0 and data.bonus_damage_first_card > 0:
-			final_damage += data.bonus_damage_first_card
-
-		var blocked: int = min(target.block, final_damage)
-		var actual_damage: int = final_damage - blocked
-
-		target.take_damage(final_damage) # take_damage ya maneja la resta interna y señal
-
-		if blocked > 0:
-			target.spawn_popup(blocked, PopupType.BLOCK)
-			effect_logged.emit("Enemigo bloqueó %d de daño" % blocked, "ENEMY")
+		var context: Dictionary = manager.get_card_damage_context(data, true)
+		context.first = is_first_card
+		context.multiplier = manager._current_attack_multiplier
+		var final_damage := DamageRules.card_damage(data, context, target.vulnerable_turns > 0)
+		if manager.captain and manager.captain.mirror():
+			await manager.captain.reflect(final_damage)
+			return
+		var old_block: int = target.block
+		var actual_damage: int = target.take_damage(final_damage, manager._current_ignore_block, false)
+		if manager.witness: manager.witness.hit()
+		var blocked: int = old_block - target.block
+		if blocked > 0: AudioManager.play("shield_block")
+		if actual_damage > 0: AudioManager.play("enemy_hit")
+		target.show_hit_feedback(blocked, actual_damage)
 		if actual_damage > 0:
 			target.play_hurt()
-			target.spawn_popup(actual_damage, PopupType.DAMAGE)
 			effect_logged.emit("Enemigo recibió %d de daño" % actual_damage, "DAMAGE")
 			ProgressionManager.add_stat("total_damage_dealt", actual_damage)
-		elif final_damage > 0 and actual_damage <= 0:
-			effect_logged.emit("Ataque totalmente bloqueado", "ENEMY")
+		if actual_damage > 0 and manager.dancer and target.current_health > 0:
+			await manager.dancer.hit(heavy)
+		if actual_damage > 0 and manager.captain and target.current_health > 0:
+			await manager.captain.counter(heavy, actual_damage)
+		if target.current_health <= 0:
+			if data.sanity_restore_on_kill > 0:
+				manager.sanity_manager.change_sanity(data.sanity_restore_on_kill)
+			manager.player_strength += data.strength_on_kill
+			manager._update_player_status_ui()
 
-	# 2. Aplicar Vulnerable
-	if data.vulnerable_apply > 0 and _is_valid_enemy_target(target):
-		target.apply_vulnerable(data.vulnerable_apply)
-		target.spawn_popup(data.vulnerable_apply, PopupType.BUFF)
-		status_flashed.emit("¡OBJETIVO VULNERABLE!")
-		effect_logged.emit("Enemigo ahora es VULNERABLE (%d turnos)" % data.vulnerable_apply, "INFO")
+	if _is_valid_enemy_target(target):
+		if data.vulnerable_apply > 0:
+			target.apply_vulnerable(data.vulnerable_apply)
+		if data.stun_turns > 0:
+			target.stun_turns += data.stun_turns
+			target._update_intention_ui()
+	if target != manager.player_visual:
+		if manager.ring and data.damage > 0 and is_instance_valid(target):
+			await manager.ring.hurt(target,data.id in ["bv_golpe","bv_juicio","bv_pira","bv_ofrenda","golpe_consagrado"] or data.damage >= 8)
+		return
 
-	# 3. Bloqueo (Específico de Clea)
-	if data.block > 0 and target == manager.player_visual:
-		var final_block = data.block
-		if manager.sanity_manager.current_sanity > 75:
-			final_block += data.bonus_block_high_sanity
-		elif manager.sanity_manager.current_sanity < 50:
-			final_block += data.bonus_block_low_sanity
+	# Los requisitos de cordura se evalúan antes de que la propia carta la cambie.
+	var block_context: Dictionary = manager.get_card_damage_context(data)
+	block_context.first = is_first_card
+	var final_block := DamageRules.card_block(data, block_context)
+	manager.gain_block(final_block)
+	if data.delayed_block > 0:
+		manager.delayed_effects.append({"type": "gain_block", "amount": data.delayed_block, "source": data.card_name})
+	if data.delayed_energy > 0:
+		manager.delayed_effects.append({"type": "gain_energy", "amount": data.delayed_energy, "source": data.card_name})
 
-		manager.player_block += final_block
-		manager.player_visual.update_block(manager.player_block)
-		manager.player_visual.play_buff()
-		manager.player_visual.spawn_popup(final_block, PopupType.BLOCK)
-		effect_logged.emit("Ganaste %d de BLOQUEO" % final_block, "INFO")
-		ProgressionManager.add_stat("total_block_gained", final_block)
-
-		# Efecto retrasado de Guardia de Zigurats: +6 bloqueo al inicio del siguiente turno
-		if data.id == "guardia_de_zigurats":
-			manager.delayed_effects.append({
-				"type": "gain_block",
-				"amount": 6,
-				"source": "Guardia de Zigurats"
-			})
-			effect_logged.emit("Guardia de Zigurats: +6 bloqueo al inicio del siguiente turno", "INFO")
-
-	# 4. Cordura y Vida (Específico de Clea)
-	if (data.sanity_restore != 0 or data.sanity_loss != 0 or data.self_damage != 0) and target == manager.player_visual:
-		var change = data.sanity_restore - data.sanity_loss
-		if change != 0:
-			manager.sanity_manager.change_sanity(change)
-			manager.player_visual.spawn_popup(abs(change), PopupType.SANITY)
-			var s_type = "recuperada" if change > 0 else "perdida"
-			effect_logged.emit("Cordura %s: %d" % [s_type, abs(change)], "SANITY")
-			
-			if change > 0:
-				ProgressionManager.add_stat("sanity_restored_total", change)
-			else:
-				ProgressionManager.add_stat("sanity_lost_total", abs(change))
-
-		if data.self_damage > 0:
-			manager.player_current_health = max(0, manager.player_current_health - data.self_damage)
-			manager.player_visual.update_health(manager.player_current_health)
-			manager.player_visual.play_hurt()
-			manager.player_visual.spawn_popup(data.self_damage, PopupType.DAMAGE)
-			effect_logged.emit("Sufriste %d de daño por sacrificio" % data.self_damage, "DAMAGE")
-			ProgressionManager.add_stat("self_damage_taken", data.self_damage)
-			if manager.player_current_health <= 0:
-				player_defeated.emit()
-
-	# 5. Fuerza y otros buffs
-	if data.strength_gain > 0 and target == manager.player_visual:
+	var change: int = data.sanity_restore - data.sanity_loss
+	if change != 0:
+		var before: int = manager.sanity_manager.current_sanity
+		manager.sanity_manager.change_sanity(change)
+		var actual_change: int = manager.sanity_manager.current_sanity - before
+		manager.player_visual.spawn_popup(actual_change if RunState.letania else abs(actual_change), PopupType.SANITY)
+		ProgressionManager.add_stat("sanity_restored_total" if actual_change > 0 else "sanity_lost_total", abs(actual_change))
+	if data.self_damage > 0:
+		var damage: int = min(manager.player_current_health, data.self_damage)
+		manager.player_current_health -= damage
+		manager.player_visual.update_health(manager.player_current_health)
+		manager.player_visual.play_hurt()
+		manager.player_visual.spawn_popup(damage, PopupType.DAMAGE)
+		ProgressionManager.add_stat("self_damage_taken", damage)
+		if manager.player_current_health <= 0:
+			player_defeated.emit()
+			return
+	if data.strength_gain > 0:
 		manager.player_strength += data.strength_gain
-		manager.player_visual.play_buff()
-		manager.player_visual.spawn_popup(data.strength_gain, PopupType.BUFF)
+		if data.temporary_strength:
+			manager.temporary_strength += data.strength_gain
 		manager._update_player_status_ui()
-		effect_logged.emit("Ganas %d de FUERZA" % data.strength_gain, "INFO")
-	
-	# 6. Robo de cartas (Específico de Clea)
-	if data.draw_count > 0 and target == manager.player_visual:
-		effect_logged.emit("Robas %d cartas" % data.draw_count, "INFO")
-		manager.draw_cards(data.draw_count)
-
-	# 7. Ganancia de Energía
-	if data.energy_gain > 0 and target == manager.player_visual:
+	if data.exhaust_random_sanity:
+		var candidates = manager.combat_ui.hand_container.get_children().filter(func(c): return c is CardVisual and not c.is_leaving and c.card_data.card_type == CardData.CardType.SANITY)
+		if not candidates.is_empty():
+			var chosen: CardVisual = candidates.pick_random()
+			manager.deck_manager.exhaust_card(chosen.base_card_data)
+			manager.combat_ui.hand_container.remove_child(chosen)
+			chosen.queue_free()
+	if data.draw_count > 0:
+		await manager.draw_cards(2 if data.id=="bv_cera" and manager.sanity_manager.current_sanity>=75 else data.draw_count)
+	if data.energy_gain > 0:
 		manager.energy += data.energy_gain
 		manager._update_energy_ui()
-		status_flashed.emit("ENERGÍA: +" + str(data.energy_gain))
-		effect_logged.emit("Ganas %d de ENERGÍA" % data.energy_gain, "INFO")
 		ProgressionManager.add_stat("energy_gained_total", data.energy_gain)
-
-	# 8. Poderes (Específico de Clea)
-	if data.card_type == CardData.CardType.POWER and target == manager.player_visual:
-		status_flashed.emit("PODER ACTIVO: " + data.card_name.to_upper())
-		effect_logged.emit("Poder activado: " + data.card_name, "MADNESS")
-		manager.active_powers.append({
-			"data": data,
-			"duration": data.duration
-		})
+	manager.next_attack_discount += data.next_attack_discount
+	manager.next_attack_multiplier *= data.next_attack_multiplier
+	manager.next_attack_ignores_block = manager.next_attack_ignores_block or data.next_attack_ignores_block
+	if data.card_type == CardData.CardType.POWER and data.duration > 0:
+		manager.active_powers.append({"data": data, "duration": data.duration})
 
 func _is_valid_enemy_target(target: Object) -> bool:
-	return is_instance_valid(target) and target is EnemyVisual and not target.is_queued_for_deletion()
+	return is_instance_valid(target) and target is EnemyVisual and target.current_health > 0 and not target.is_queued_for_deletion()

@@ -2,137 +2,93 @@ extends Control
 class_name HandManager
 
 @export var card_scene: PackedScene
-@export var fan_radius: float = 1000.0 # Radio del abanico para el arco superior
-@export var fan_angle_step: float = 7.0 # Paso angular entre cartas para una inclinación natural y suave
-@export var vertical_offset: float = -285.0 # Bajamos un poco más para que queden cerca del borde inferior
-@export var max_width: float = 1100.0 # Un poco más de espacio lateral
+@export var max_hand_width: float = 1100.0
+@export var max_card_spacing: float = 160.0
+@export var vertical_offset: float = -285.0
+@export var arc_curvature: float = 22.0 # Curvatura parabólica sutil
+@export var max_rotation_deg: float = 4.0 # Inclinación máxima en extremos
 
-# Array estable de cartas en mano, independiente del orden en el árbol de escenas
+# Array estable de cartas en mano
+var pending:=false
+func schedule():
+	if pending:return
+	pending=true
+	reorganize_hand.call_deferred(false)
+
 var cards_in_hand: Array[CardVisual] = []
 
 func _ready() -> void:
 	child_entered_tree.connect(_on_child_entered_tree)
 	child_exiting_tree.connect(_on_child_exiting_tree)
 	resized.connect(func(): reorganize_hand(false))
-	reorganize_hand()
+	reorganize_hand(false)
 
 func _on_child_entered_tree(node: Node) -> void:
 	if node is CardVisual:
 		if not node in cards_in_hand:
 			cards_in_hand.append(node)
-		reorganize_hand(true)
+		schedule()
 
 func _on_child_exiting_tree(node: Node) -> void:
-	if node in cards_in_hand:
-		cards_in_hand.erase(node)
-		reorganize_hand(true)
+	if node is CardVisual:
+		if node in cards_in_hand:
+			cards_in_hand.erase(node)
+		schedule()
 
 func add_card(card_data: CardData) -> void:
+	if not card_scene: return
 	var new_card = card_scene.instantiate()
 	new_card.card_data = card_data
 	add_child(new_card)
 
-# Reordena los nodos en el árbol de escenas para que la carta en hover
-# se dibuje encima de todas y reciba los eventos del mouse primero.
-func update_tree_order() -> void:
-	_update_tree_order_impl.call_deferred()
-
-func _update_tree_order_impl() -> void:
-	if not is_inside_tree() or not is_node_ready(): return
-	var hovered_card: CardVisual = null
-	for card in cards_in_hand:
-		if is_instance_valid(card) and card.is_hovered:
-			hovered_card = card
-			break
-	
-	var current_index = 0
-	for card in cards_in_hand:
-		if not is_instance_valid(card): continue
-		if card == hovered_card: continue
-		
-		# Solo mover si no está en la posición correcta para evitar redundancias
-		if card.get_index() != current_index:
-			move_child(card, current_index)
-		current_index += 1
-		
-	if hovered_card:
-		var last_index = get_child_count() - 1
-		if hovered_card.get_index() != last_index:
-			move_child(hovered_card, last_index)
-
+## Reorganiza todas las cartas en mano con una distribución limpia y estable estilo Menace from the Deep
 func reorganize_hand(use_delay: bool = false) -> void:
-	var cards = cards_in_hand.filter(func(c): return is_instance_valid(c) and c is CardVisual and not c.is_leaving)
-	var card_count = cards.size()
-	if card_count == 0: return
+	pending=false
+	var valid_cards = cards_in_hand.filter(
+		func(c): return is_instance_valid(c) and c is CardVisual and not c.is_leaving and not c.is_queued_for_deletion()
+	)
+	var card_count = valid_cards.size()
+	if card_count == 0:
+		return
 
-	# Dimensiones fijas de la carta en mano para evitar desfases de inicialización (non-ready)
 	var card_w = 220.0 * CardVisual.SCALE_FACTOR
-	var card_h = 308.0 * CardVisual.SCALE_FACTOR
+	var center_x = size.x / 2.0
 
-	# Encontrar si hay alguna carta en hover
-	var hovered_index = -1
-	for i in range(card_count):
-		if cards[i].is_hovered:
-			hovered_index = i
-			break
-
-	# Calcular el paso angular preciso para no exceder el ancho máximo de la mano
-	var current_angle_step = fan_angle_step
+	# Calcular espaciado adaptativo
+	var spacing = max_card_spacing
 	if card_count > 1:
-		var max_angle_step = (max_width - card_w) / (fan_radius * (card_count - 1)) * (180.0 / PI)
-		if max_angle_step < fan_angle_step:
-			current_angle_step = max_angle_step
+		var available_space = max_hand_width - card_w
+		var needed_spacing = available_space / float(card_count - 1)
+		spacing = min(max_card_spacing, needed_spacing)
 
-	var total_angle = (card_count - 1) * current_angle_step
-	var start_angle = -total_angle / 2.0
-	
+	var total_span = (card_count - 1) * spacing
+	var start_x = center_x - (total_span / 2.0) - (card_w / 2.0)
+
 	for i in range(card_count):
-		var card = cards[i]
-		
-		# Calcular ángulo en radianes
-		var angle_deg = start_angle + (i * current_angle_step)
-		var angle_rad = deg_to_rad(angle_deg)
-		
-		# Usamos un radio corregido para que el borde superior (top-center) de todas las cartas
-		# descanse exactamente sobre la circunferencia de radio fan_radius.
-		# Como las cartas rotan alrededor de su centro (pivot_offset), la trayectoria
-		# del centro de la carta debe tener un radio de (fan_radius - card_h / 2.0).
-		var r_center = fan_radius - card_h / 2.0
-		var x = sin(angle_rad) * r_center
-		var y = -cos(angle_rad) * r_center + r_center
-		
-		# Efecto sutil de abanico (Parting the Waters): desplazamiento lateral leve.
-		# Un empuje grande (antes 90px) hacía que la vecina "huera" del cursor
-		# al barrer la mano de izquierda a derecha, dificultando el hover.
-		var hover_shift = 0.0
-		var hover_rot_tilt = 0.0
-		
-		if hovered_index != -1 and i != hovered_index:
-			var diff = i - hovered_index
-			var abs_diff = abs(diff)
-			var dir = sign(diff)
-			
-			if abs_diff == 1:
-				hover_shift = dir * 26.0
-				hover_rot_tilt = dir * deg_to_rad(2.0)
-			elif abs_diff == 2:
-				hover_shift = dir * 14.0
-				hover_rot_tilt = dir * deg_to_rad(1.0)
-			else:
-				hover_shift = dir * 7.0
-				hover_rot_tilt = dir * deg_to_rad(0.5)
-		
-		var final_pos = Vector2(size.x / 2 + x - card_w / 2.0 + hover_shift, y + vertical_offset)
-		var final_rot = angle_rad + hover_rot_tilt
-		
-		var delay = (i * 0.05) if use_delay else 0.0
-		var duration = 0.35 if use_delay else 0.18
-		
-		# Atenuar ligeramente las cartas no seleccionadas cuando hay un hover activo
-		var target_scale = Vector2.ONE
-		var target_modulate = Color.WHITE
-		if hovered_index != -1 and i != hovered_index:
-			target_scale = Vector2(0.98, 0.98)
-			target_modulate = Color(0.92, 0.92, 0.94, 1.0)
-		
-		card.animate_to_position_enhanced(final_pos, final_rot, delay, duration, target_scale, target_modulate)
+		var card: CardVisual = valid_cards[i]
+		card.hand_index = i
+
+		# Factor normalizado de -1.0 (izquierda) a 1.0 (derecha)
+		var t = 0.0
+		if card_count > 1:
+			var half = float(card_count - 1) / 2.0
+			t = (float(i) - half) / half
+
+		# Cálculo de posición y rotación limpia
+		var slot_x = start_x + (i * spacing)
+		var arc_y = (t * t) * arc_curvature
+		var slot_y = vertical_offset + arc_y
+		var slot_rot = deg_to_rad(t * max_rotation_deg)
+
+		var target_pos = Vector2(slot_x, slot_y)
+		var target_rot = slot_rot
+
+		var delay = (i * 0.06) if use_delay else 0.0
+		var duration = 0.32 if use_delay else 0.22
+
+		if not RunState.letania or card.target_pos!=target_pos or card.target_rot!=target_rot or card.scale==Vector2.ZERO:
+			card.animate_to_position_enhanced(target_pos, target_rot, delay, duration)
+
+		# Asignar z_index base sin alterar el árbol de escenas
+		if not card.is_hovered and not card.is_dragging and not card.is_targeting_active:
+			card.z_index = i

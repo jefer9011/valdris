@@ -13,10 +13,20 @@ signal closed
 
 const CARD_SCENE = preload("res://scenes/cards/card_visual.tscn")
 
+var _closing: bool = false
 var _visibility_tween: Tween
 var _detail_card_data: CardData = null
 
 func _ready() -> void:
+	theme = RitualDesign.get_theme()
+	var title: Label = find_child("Title",true,false)
+	title.add_theme_font_override("font", RitualDesign.heading_font())
+	%CloseButton.pressed.connect(_on_close_pressed)
+	%DetailCloseButton.pressed.connect(_hide_card_detail)
+	%CardsScroll.resized.connect(_fit_columns)
+	var trim := RitualOrnament.new()
+	trim.compact = true
+	$MarginContainer/Frame.add_child(trim)
 	visible = false
 	modulate.a = 0
 	detail_overlay.visible = false
@@ -26,6 +36,7 @@ func open() -> void:
 	if not is_node_ready():
 		await ready
 
+	_closing = false
 	_update_content()
 	_animate_in()
 
@@ -37,7 +48,9 @@ func _update_content() -> void:
 	]
 	
 	# 2. Update Achievements
-	for child in achievements_container.get_children(): child.queue_free()
+	for child in achievements_container.get_children():
+		achievements_container.remove_child(child)
+		child.queue_free()
 	
 	# Initial world achievements (could be moved to a resource)
 	var all_possible = [
@@ -49,23 +62,24 @@ func _update_content() -> void:
 	]
 	
 	for ach in all_possible:
-		var hbox = HBoxContainer.new()
-		var icon = Label.new()
-		var is_unlocked = ProgressionManager.unlocked_achievements.has(ach.id)
-		
-		icon.text = " ★ " if is_unlocked else " ☆ "
-		icon.add_theme_color_override("font_color", Color("#C8A84B") if is_unlocked else Color.GRAY)
-		
-		var text = Label.new()
-		text.text = ach.title + ": " + ach.desc
-		text.modulate.a = 1.0 if is_unlocked else 0.5
-		
-		hbox.add_child(icon)
-		hbox.add_child(text)
-		achievements_container.add_child(hbox)
+		var unlocked: bool = ProgressionManager.unlocked_achievements.has(ach.id)
+		var panel := PanelContainer.new()
+		panel.add_theme_stylebox_override("panel", RitualDesign.box(RitualDesign.STONE, RitualDesign.BRONZE,1,12))
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation",6)
+		panel.add_child(column)
+		var title := RitualDesign.label(ach.title,20,RitualDesign.GOLD if unlocked else RitualDesign.IVORY,true)
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(title)
+		var hint := RitualDesign.label(("CONSEGUIDO · " if unlocked else "PENDIENTE · ") + ach.desc,15,RitualDesign.MUTED)
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(hint)
+		achievements_container.add_child(panel)
 
 	# 3. Update Cards
-	for child in cards_container.get_children(): child.queue_free()
+	for child in cards_container.get_children():
+		cards_container.remove_child(child)
+		child.queue_free()
 	
 	# Show only unlocked cards (excluding starters for brevity or including all)
 	for card_id in ProgressionManager.unlocked_cards:
@@ -76,6 +90,13 @@ func _update_content() -> void:
 			card_inst.card_data = data
 			card_inst.view_mode = CardVisual.ViewMode.GRID
 			card_inst.inspection_requested.connect(_show_card_detail)
+			card_inst.focus_mode = Control.FOCUS_ALL
+			card_inst.gui_input.connect(func(event: InputEvent):
+				if event.is_action_pressed("ui_accept") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT): _show_card_detail(card_inst)
+			)
+	%EmptyCollection.visible = cards_container.get_child_count() == 0
+	%CollectionSummary.text = "CARTAS RESCATADAS · %d" % cards_container.get_child_count()
+	_fit_columns()
 
 func _animate_in() -> void:
 	if is_instance_valid(_visibility_tween):
@@ -86,6 +107,9 @@ func _animate_in() -> void:
 	_visibility_tween.tween_property(self, "modulate:a", 1.0, 0.5)
 
 func _on_close_pressed() -> void:
+	if _closing or not visible: return
+	_closing = true
+	detail_overlay.hide()
 	if is_instance_valid(_visibility_tween):
 		_visibility_tween.kill()
 
@@ -100,16 +124,20 @@ func _show_card_detail(card_node: CardVisual) -> void:
 	if not is_instance_valid(card_node) or not is_instance_valid(card_node.card_data):
 		return
 
-	_detail_card_data = card_node.card_data
+	_detail_card_data = card_node.base_card_data
 	for child in detail_container.get_children():
 		child.queue_free()
 
+	var row := HBoxContainer.new();row.add_theme_constant_override("separation",28)
+	detail_container.add_child(row)
 	var detail_card = CARD_SCENE.instantiate()
-	detail_container.add_child(detail_card)
+	row.add_child(detail_card)
 	detail_card.card_data = _detail_card_data
 	detail_card.view_mode = CardVisual.ViewMode.DETAIL
 	detail_card.current_strength = 0
 	detail_card.update_sanity_values(RunState.player_current_sanity, SanityManager.Threshold.DORADO)
+	var reading := CardReadingPanel.new();reading.custom_minimum_size = Vector2(480,700)
+	row.add_child(reading);reading.display(detail_card)
 
 	detail_overlay.visible = true
 	detail_overlay.modulate.a = 0.0
@@ -131,3 +159,12 @@ func _on_detail_overlay_gui_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT:
 			_hide_card_detail()
 			get_viewport().set_input_as_handled()
+
+func _fit_columns() -> void:
+	cards_container.columns = maxi(1, int((minf(%CardsScroll.size.x, get_viewport_rect().size.x - 720) + 24) / (192.5 + 24)))
+
+func _input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		if detail_overlay.visible: _hide_card_detail()
+		else: _on_close_pressed()
+		get_viewport().set_input_as_handled()

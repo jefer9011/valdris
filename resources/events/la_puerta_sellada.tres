@@ -6,12 +6,12 @@
 [sub_resource type="Resource" id="Resource_opt1"]
 script = ExtResource("1_opt")
 option_text = "Forzar la puerta"
-consequence_text = "-12 Vida. -5 Cordura. +2 Fuerza."
+consequence_text = "-12 Vida. -5 Cordura. Obtienes Cerrojo del Umbral (+1 Fuerza al inicio de cada combate)."
 hidden_twist = "Al otro lado, nada. Al otro lado, todo."
 effects = {
 "hp": -12,
 "sanity": -5,
-"strength": 2
+"add_relic": "res://resources/relics/cerrojo_del_umbral.tres"
 }
 requirements = {}
 mini_game_outcome = ""

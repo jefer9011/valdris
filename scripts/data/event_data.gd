@@ -2,6 +2,8 @@ class_name EventData
 extends Resource
 
 ## Represents a full narrative event encounter.
+enum MusicMood { INHERIT, QUIET, TENSE }
+@export var music_mood: MusicMood = MusicMood.INHERIT
 
 @export var id: String = ""
 @export var title: String = ""

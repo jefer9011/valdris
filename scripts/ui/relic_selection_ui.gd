@@ -15,6 +15,8 @@ var _skip_tip: Label
 
 var _relics_offered: Array[RelicData] = []
 var _selected_relic: RelicData = null
+var _decision_taken: bool = false
+var _hiding: bool = false
 
 const CLEA_GOLD := Color(0.92, 0.76, 0.35, 1)
 
@@ -25,12 +27,13 @@ func _ready() -> void:
 	# Fondo Oscuro (Pantalla Completa)
 	_background = ColorRect.new()
 	_background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_background.color = Color(0.05, 0.04, 0.03, 0.94)
+	_background.color = Color(0.025, 0.035, 0.03, 0.97)
 	_background.modulate.a = 0
 	add_child(_background)
 	
 	# Main Layout (Margins)
 	_main_layout = MarginContainer.new()
+	_main_layout.theme = RitualDesign.get_theme()
 	_main_layout.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_main_layout.add_theme_constant_override("margin_left", 80)
 	_main_layout.add_theme_constant_override("margin_top", 80)
@@ -40,8 +43,23 @@ func _ready() -> void:
 	add_child(_main_layout)
 	
 	var vbox = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 40)
-	_main_layout.add_child(vbox)
+	vbox.add_theme_constant_override("separation", 24)
+	var center := CenterContainer.new()
+	_main_layout.add_child(center)
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size.x = 1200
+	center.add_child(frame)
+	var inset := MarginContainer.new()
+	for side in ["left","right","top","bottom"]: inset.add_theme_constant_override("margin_"+side,24)
+	frame.add_child(inset)
+	inset.add_child(vbox)
+	var trim := RitualOrnament.new()
+	trim.compact = true
+	if RunState.letania:
+		trim.free()
+		preload("res://scripts/ui/ritual/journal.gd").frame(frame,15)
+		_background.color=Color("090609cb")
+	else:frame.add_child(trim)
 	
 	# Header
 	var header = VBoxContainer.new()
@@ -51,8 +69,9 @@ func _ready() -> void:
 	_title_lbl = RichTextLabel.new()
 	_title_lbl.bbcode_enabled = true
 	_title_lbl.fit_content = true
-	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_title_lbl.add_theme_font_size_override("normal_font_size", 42)
+	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title_lbl.add_theme_font_size_override("normal_font_size", 36)
+	_title_lbl.add_theme_font_override("normal_font", RitualDesign.heading_font())
 	_title_lbl.add_theme_color_override("default_color", CLEA_GOLD)
 	header.add_child(_title_lbl)
 	
@@ -86,16 +105,15 @@ func _ready() -> void:
 	_skip_btn = Button.new()
 	_skip_btn.custom_minimum_size = Vector2(350, 56)
 	_skip_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_skip_btn.text = "RECHAZAR LA OFERTA"
-	_skip_btn.pressed.connect(func():
-		skip_pressed.emit()
-		hide_modal()
-	)
+	_skip_btn.text = "Rechazar la oferta"
+	_skip_btn.theme_type_variation = "RitualSecondary"
+	_skip_btn.pressed.connect(_on_skip_pressed)
 	footer.add_child(_skip_btn)
+	if RunState.letania:preload("res://scripts/ui/ritual/journal.gd").link(_skip_btn)
 	
 	_skip_tip = Label.new()
 	_skip_tip.add_theme_font_size_override("font_size", 13)
-	_skip_tip.add_theme_color_override("font_color", Color(0.6, 0.55, 0.45))
+	_skip_tip.add_theme_color_override("font_color", RitualDesign.MUTED)
 	_skip_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_skip_tip.text = "El silencio del desierto es el único testigo."
 	footer.add_child(_skip_tip)
@@ -104,9 +122,13 @@ func _ready() -> void:
 func show_modal(source: String = "elite") -> void:
 	# Limpiar ofertas previas
 	for child in _relic_container.get_children():
+		_relic_container.remove_child(child)
 		child.queue_free()
 	_relics_offered.clear()
 	_selected_relic = null
+	_decision_taken = false
+	_hiding = false
+	_skip_btn.disabled = false
 	
 	var is_madness = RunState.player_current_sanity < 25
 	var title_text = ""
@@ -122,23 +144,32 @@ func show_modal(source: String = "elite") -> void:
 			title_text = "ELIGE TU CARGA"
 
 	if is_madness:
-		_title_lbl.text = "[center][shake rate=30.0 level=8]%s[/shake][/center]" % title_text
-		_title_lbl.add_theme_color_override("default_color", Color("#A53D3D"))
-		_skip_btn.text = "HUIR DE LA TENTACIÓN"
+		_title_lbl.text = "[center]%s[/center]" % title_text
+		_title_lbl.add_theme_color_override("default_color", RitualDesign.BLOOD)
+		_skip_btn.text = "Huir de la tentación"
 	else:
 		_title_lbl.text = "[center]%s[/center]" % title_text
 		_title_lbl.add_theme_color_override("default_color", CLEA_GOLD)
-		_skip_btn.text = "RECHAZAR LA OFERTA"
+		_skip_btn.text = "Rechazar la oferta"
 	
 	# Pool — 'offered' evita repetir la misma reliquia dentro de este modal
 	var pool = RelicPoolManager
 	var offered: Array = []
+	var ring := source=="elite" and preload("res://scripts/map/verde.gd").green()
+	var legacy:RelicData
+	if ring:
+		legacy = pool.green_legacy(RunState.current_deck,RunState.run_metrics.get("green_seed",0),RunState.last_visited_node_idx)
+	_skip_tip.text = "Puedes dejar las reliquias en el altar y conservar tu camino." if ring else "El silencio del desierto es el único testigo."
 	for i in range(3):
 		var relic = pool.get_random_relic(offered)
 		if relic == null: break
 		offered.append(relic)
-		_relics_offered.append(relic)
-		_add_relic_option(relic)
+	if legacy:
+		offered.push_front(legacy)
+		offered.resize(mini(3,offered.size()))
+	for item in offered:
+		_relics_offered.append(item)
+		_add_relic_option(item)
 	
 	visible = true
 	var tween = create_tween().set_parallel(true).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUINT)
@@ -157,7 +188,7 @@ func _add_relic_option(relic: RelicData) -> void:
 	panel.selected.connect(_on_relic_selected.bind(relic))
 
 func _on_relic_selected(relic: RelicData) -> void:
-	if _selected_relic != null: return
+	if not _relics_offered.has(relic) or not _claim_decision(): return
 	_selected_relic = relic
 	relic_selected.emit(relic)
 	
@@ -170,8 +201,22 @@ func _on_relic_selected(relic: RelicData) -> void:
 	hide_modal()
 
 func hide_modal() -> void:
+	if _hiding: return
+	_hiding = true
 	var tween = create_tween().set_parallel(true).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
 	tween.tween_property(_background, "modulate:a", 0.0, 0.3)
 	tween.tween_property(_main_layout, "modulate:a", 0.0, 0.3)
 	await tween.finished
 	visible = false
+
+func _claim_decision() -> bool:
+	if _decision_taken or not visible: return false
+	_decision_taken = true
+	_skip_btn.disabled = true
+	for button in _relic_container.find_children("*","Button",true,false): button.disabled = true
+	return true
+
+func _on_skip_pressed() -> void:
+	if not _claim_decision(): return
+	skip_pressed.emit()
+	hide_modal()

@@ -1,42 +1,42 @@
 [gd_resource type="Resource" script_class="EnemyData" format=3 uid="uid://valdris_enemy_viuda_v1"]
 
-[ext_resource type="Texture2D" path="res://art/enemies/el_cosechador.png" id="1_art"]
+[ext_resource type="Texture2D" path="res://art/enemies/la_viuda_del_ladrillo_ritual.png" id="1_art"]
 [ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
 
 [resource]
 script = ExtResource("2_script")
+art_faces_right = true
 enemy_name = "La Viuda del Ladrillo"
+combat_role = "Depredadora"
+tactical_hint = "Su drenaje solo la cura si pierdes vida. El Escudo puede negar su recuperación."
 max_health = 68
 art_texture = ExtResource("1_art")
 intentions = [
-	{
-		"name": "Gemido Tras el Muro",
-		"type": "SANITY_ATTACK",
-		"value": 8,
-		"weak": 2,
-		"description": "Reduce 8 de Cordura. Aplica 2 de DÉBIL.",
-		"murmur": "...déjame salir... déjame entrar..."
-	},
-	{
-		"name": "Mano Fría",
-		"type": "ATTACK_DEBUFF",
-		"value": 9,
-		"vulnerable": 2,
-		"description": "Hace 9 de daño. Aplica 2 de Vulnerable.",
-		"murmur": "...tocaste mi tumba..."
-	},
-	{
-		"name": "Velo de Polvo",
-		"type": "BLOCK",
-		"value": 14,
-		"description": "Gana 14 de Bloqueo",
-		"murmur": "...el polvo me viste de novia..."
-	},
-	{
-		"name": "Abrazo Póstumo",
-		"type": "ATTACK",
-		"value": 15,
-		"description": "Hace 15 de daño",
-		"murmur": "...hasta que la muerte nos una..."
-	}
+  {
+    "name": "Gemido Tras el Muro",
+    "type": "SANITY_ATTACK",
+    "value": 8,
+    "description": "Reduce 8 de Cordura y aplica 1 de Débil.",
+    "weak": 1
+  },
+  {
+    "name": "Mano Fría",
+    "type": "ATTACK_DEBUFF",
+    "value": 9,
+    "description": "Hace 9 de daño y aplica 1 de Vulnerable.",
+    "vulnerable": 1
+  },
+  {
+    "name": "Velo de Polvo",
+    "type": "BLOCK",
+    "value": 12,
+    "description": "Gana 12 de Escudo."
+  },
+  {
+    "name": "Abrazo Póstumo",
+    "type": "ATTACK_DRAIN",
+    "value": 8,
+    "description": "Hace 8 de daño y recupera hasta 6 de vida si atraviesa Escudo.",
+    "heal": 6
+  }
 ]

@@ -6,7 +6,7 @@
 [sub_resource type="Resource" id="Resource_opt1"]
 script = ExtResource("1_opt")
 option_text = "Borrar un recuerdo (Eliminar carta)"
-consequence_text = "Pierdes una carta aleatoria de tu mazo."
+consequence_text = "Elige y elimina una carta de tu mazo. -5 Cordura."
 hidden_twist = "La piedra absorbe el conocimiento. Sientes un hueco en tu mente donde antes había un nombre."
 effects = {
 "remove_card": 1,
@@ -28,7 +28,7 @@ requirements = {}
 [sub_resource type="Resource" id="Resource_opt3"]
 script = ExtResource("1_opt")
 option_text = "[LOCURA] Devorar la tablilla"
-consequence_text = "Ganas una Reliquia de Ur. -20 Vida."
+consequence_text = "Obtienes Moneda de Ur. -20 Vida. -15 Cordura."
 hidden_twist = "El barro sabe a ceniza y verdades antiguas. Sientes el peso del conocimiento en tus entrañas."
 effects = {
 "add_relic": "res://resources/relics/moneda_de_ur.tres",

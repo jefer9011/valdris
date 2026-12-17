@@ -20,6 +20,8 @@ signal tooltip_dismissed
 const STATUS_ICON_SCENE = preload("res://scenes/ui/components/status_icon.tscn")
 const POPUP_SCENE = preload("res://scenes/ui/components/damage_popup.tscn")
 
+var _passive_is_hovered: bool = false
+var _passive_name: Label
 var current_passive_title: String = ""
 var current_passive_desc: String = ""
 
@@ -27,12 +29,38 @@ func setup(max_hp: int, current_hp: int, max_sanity: int, current_sanity: int) -
 	health_bar_ui.setup(current_hp, max_hp, 0)
 	sanity_bar_ui.setup(current_sanity, max_sanity)
 
+var clea := preload("res://scripts/ui/clea_v162.gd").new()
+
 func _ready() -> void:
+	clea.name = "CleaV162"
+	panel.add_child(clea)
+	clea.position = Vector2(140,204)
+	clea.scale = Vector2.ONE*0.94
+	_passive_name = RitualDesign.label("",11,RitualDesign.GOLD)
+	$VBox/StatusRow.add_child(_passive_name)
+	$VBox/StatusRow.move_child(_passive_name,1)
 	play_idle()
+	passive_hover_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	passive_hover_area.offset_right = 108
+	passive_hover_area.focus_mode = Control.FOCUS_ALL
+	passive_hover_area.mouse_default_cursor_shape = Control.CURSOR_HELP
+	passive_hover_area.focus_entered.connect(_on_passive_hovered)
+	passive_hover_area.focus_exited.connect(_on_passive_unhovered)
+	var focus_style := RitualDesign.get_theme().get_stylebox("focus","RitualChoice")
+	passive_hover_area.draw.connect(func():
+		if _passive_is_hovered or passive_hover_area.has_focus():
+			passive_hover_area.draw_style_box(focus_style,Rect2(Vector2.ZERO,passive_hover_area.size))
+	)
 	passive_hover_area.mouse_entered.connect(_on_passive_hovered)
 	passive_hover_area.mouse_exited.connect(_on_passive_unhovered)
 
 func update_passive_icon(threshold: int) -> void:
+	if RunState.letania:
+		passive_label.text = "◇"
+		current_passive_title = "LETANÍA"
+		current_passive_desc = "Plegaria Menor prepara Convicción al terminar con 50+ de cordura. F también prepara o cancela el descuento de 1. Al finalizar la respuesta enemiga pierdes 3 de cordura, o 7 si pierdes vida. Por debajo de 50 ganas fuerza. Por debajo de 25 el Ojo juega una carta pagando su coste."
+		if _passive_name: _passive_name.text = current_passive_title
+		return
 	match threshold:
 		0: # DORADO
 			passive_label.text = "◈"
@@ -55,6 +83,8 @@ func update_passive_icon(threshold: int) -> void:
 			current_passive_desc = "Impulso Ciego: Juegas una carta gratis al azar por turno.\nMente Fracturada: Una carta de tu mano se bloquea."
 			passive_label.modulate = Color(0.6, 0.4, 0.8)
 
+	if _passive_name: _passive_name.text = current_passive_title
+
 func pulse_passive_icon() -> void:
 	if not is_instance_valid(passive_icon):
 		return
@@ -65,25 +95,35 @@ func pulse_passive_icon() -> void:
 	tween.parallel().tween_property(passive_icon, "self_modulate", Color.WHITE, 0.35)
 
 func _on_passive_hovered() -> void:
+	_passive_is_hovered = true
+	passive_hover_area.queue_redraw()
 	var pos = passive_hover_area.global_position + Vector2(passive_hover_area.size.x / 2, -10)
 	passive_tooltip_requested.emit(current_passive_title, current_passive_desc, pos)
 
 func _on_passive_unhovered() -> void:
-	tooltip_dismissed.emit()
+	_passive_is_hovered = Rect2(Vector2.ZERO,passive_hover_area.size).has_point(passive_hover_area.get_local_mouse_position())
+	passive_hover_area.queue_redraw()
+	if not _passive_is_hovered and not passive_hover_area.has_focus(): tooltip_dismissed.emit()
 
 func play_idle() -> void:
-	anim_player.play("idle")
+	clea.queue_redraw()
 
 func play_attack() -> void:
-	anim_player.play("attack")
+	clea.start("light")
 
 func play_hurt() -> void:
-	anim_player.play("hurt")
+	clea.reaction(0,5)
 
 func play_buff() -> void:
-	anim_player.play("buff")
+	clea.effect("fx6")
 
 ## Spawns a floating popup. Type matches DamagePopup.Type enum.
+signal impact_received(lost:int, absorbed:int)
+func show_hit_feedback(blocked: int, health_lost: int) -> void:
+	impact_received.emit(health_lost,blocked)
+	clea.reaction(blocked,health_lost)
+	HitFeedback.spawn(self, blocked, health_lost)
+
 func spawn_popup(amount: int, type: int, is_crit: bool = false) -> void:
 	var popup = POPUP_SCENE.instantiate()
 	add_child(popup)
@@ -93,18 +133,20 @@ func spawn_popup(amount: int, type: int, is_crit: bool = false) -> void:
 
 func update_health(new_hp: int) -> void:
 	health_bar_ui.update_health(new_hp)
+	if new_hp <= 0: clea.start("death")
 
 func update_sanity(new_sanity: int) -> void:
 	sanity_bar_ui.update_sanity(new_sanity)
 
 func update_block(new_block: int) -> void:
 	health_bar_ui.update_block(new_block)
+	clea.protected = new_block > 0
 
 func _highlight(enabled: bool) -> void:
 	var tween = create_tween()
 	if enabled:
-		tween.tween_property(panel, "modulate", Color(1.5, 1.5, 1.5), 0.1)
-		tween.parallel().tween_property(panel, "scale", Vector2(1.05, 1.05), 0.1)
+		tween.tween_property(panel, "modulate", Color(1.04, 1.0, 0.91), 0.1)
+		tween.parallel().tween_property(panel, "scale", Vector2.ONE, 0.1)
 	else:
 		tween.tween_property(panel, "modulate", Color.WHITE, 0.1)
 		tween.parallel().tween_property(panel, "scale", Vector2.ONE, 0.1)
@@ -112,16 +154,15 @@ func _highlight(enabled: bool) -> void:
 func _highlight_invalid(enabled: bool) -> void:
 	var tween = create_tween()
 	if enabled:
-		tween.tween_property(panel, "modulate", Color(1.7, 0.25, 0.2), 0.1)
+		tween.tween_property(panel, "modulate", Color(1.0, 0.69, 0.62), 0.1)
 		tween.parallel().tween_property(panel, "scale", Vector2(0.97, 0.97), 0.1)
 	else:
 		tween.tween_property(panel, "modulate", Color.WHITE, 0.1)
 		tween.parallel().tween_property(panel, "scale", Vector2.ONE, 0.1)
 
-func update_sanity_color(color: Color) -> void:
-	var tween = create_tween()
-	# Cambiamos el color del panel para reflejar el estado de cordura
-	tween.tween_property(panel, "self_modulate", color, 0.5)
+func update_sanity_color(_color: Color) -> void:
+	# La cordura cambia su medidor, sin teñir ni dificultar la lectura del retrato.
+	panel.self_modulate = Color.WHITE
 
 func update_statuses(strength: int, vulnerable: int, weak: int = 0) -> void:
 	if not status_container: return

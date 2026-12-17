@@ -6,6 +6,7 @@ var player_current_health: int = 50
 var player_max_health: int = 50
 var player_current_sanity: int = 100
 var player_max_sanity: int = 100
+var pending_rest_node_idx: int = -1
 var current_deck: Array[CardData] = []
 var current_map: Resource # MapData
 var current_enemy_path: String = ""
@@ -19,6 +20,29 @@ var last_combat_was_boss: bool = false
 var pending_strength_bonus: int = 0
 
 var current_slot: int = 0
+var run_metrics: Dictionary = {}
+var completed: bool = false
+var letania := false
+var pacto_grano := false
+
+func iniciar_letania() -> void:
+	letania = true
+	record_metric("expedition_started")
+	run_metrics["green_seed"] = RandomNumberGenerator.new().randi()
+	run_metrics["gold"] = 0
+	run_metrics["listener_roll"] = RandomNumberGenerator.new().randi_range(1,6)
+	run_metrics["listener_uid"] = Crypto.new().generate_random_bytes(12).hex_encode()
+	player_current_sanity = 82
+	current_deck.clear()
+	for key in ["avanzar","escudo","escudo","golpe","golpe","golpe","plegaria","cenizas","cenizas","voto","juicio","rito","pira"]:
+		current_deck.append(load("res://resources/letania/"+key+".tres"))
+
+func aceptar_deuda_fc() -> void:
+	if not letania or pacto_grano: return
+	pacto_grano = true
+	# F incorpora la oferta al barajado ordinario.
+	current_deck.append(preload("res://resources/letania/ofrenda.tres"))
+
 
 ## Resets the state for a new run and deletes the save file.
 func reset_run_state() -> void:
@@ -26,10 +50,15 @@ func reset_run_state() -> void:
 	SaveManager.delete_run(current_slot)
 	
 	# Reset memory state
+	completed = false
+	run_metrics = {}
+	letania = false
+	pacto_grano = false
 	player_current_health = 50
 	player_max_health = 50
 	player_current_sanity = 100
 	player_max_sanity = 100
+	pending_rest_node_idx = -1
 	current_deck.clear()
 	current_map = null
 	current_enemy_path = ""
@@ -38,14 +67,18 @@ func reset_run_state() -> void:
 	is_in_combat = false
 	combat_state = {}
 	pending_strength_bonus = 0
+	last_combat_was_elite = false
+	last_combat_was_boss = false
 	RelicManager.clear_relics()
 	ProgressionManager.reset_session()
 
 ## Saves the entire run state to a specific slot file.
-func save_run_to_slot(slot_idx: int = -1) -> void:
+func save_run_to_slot(slot_idx: int = -1) -> Error:
 	if slot_idx != -1: current_slot = slot_idx
 	
 	var run_data = RunData.new()
+	run_data.letania = letania
+	run_data.pacto_grano = pacto_grano
 	run_data.player_current_health = player_current_health
 	run_data.player_max_health = player_max_health
 	run_data.player_current_sanity = player_current_sanity
@@ -53,6 +86,7 @@ func save_run_to_slot(slot_idx: int = -1) -> void:
 	run_data.current_deck = current_deck
 	run_data.current_map_data = current_map
 	run_data.last_visited_node_idx = last_visited_node_idx
+	run_data.pending_rest_node_idx = pending_rest_node_idx
 	run_data.map_scroll_pos = map_scroll_pos
 	run_data.is_in_combat = is_in_combat
 	run_data.combat_state = combat_state
@@ -65,24 +99,32 @@ func save_run_to_slot(slot_idx: int = -1) -> void:
 	for relic in RelicManager.active_relics:
 		relic_ids.append(relic.id)
 	run_data.current_relics = relic_ids
+	run_data.run_metrics = run_metrics.duplicate(true)
+	run_data.completed = completed
 
-	SaveManager.save_run(current_slot, run_data)
+	return SaveManager.save_run(current_slot, run_data)
 
 ## Loads a run from a specific slot file. Returns true on success.
 func load_run_from_slot(slot_idx: int = -1) -> bool:
 	if slot_idx != -1: current_slot = slot_idx
 	
 	var run_data = SaveManager.load_run(current_slot)
-	if not run_data:
+	if not run_data or run_data.completed:
 		return false
 		
+	completed = false
+	letania = run_data.letania
+	pacto_grano = run_data.pacto_grano
+	run_metrics = run_data.run_metrics.duplicate(true)
 	player_current_health = run_data.player_current_health
 	player_max_health = run_data.player_max_health
 	player_current_sanity = run_data.player_current_sanity
 	player_max_sanity = run_data.player_max_sanity
 	current_deck = run_data.current_deck
 	current_map = run_data.current_map_data
+	MapGenerator.assign_varied_encounters(current_map)
 	last_visited_node_idx = run_data.last_visited_node_idx
+	pending_rest_node_idx = run_data.pending_rest_node_idx
 	map_scroll_pos = run_data.map_scroll_pos
 	is_in_combat = run_data.is_in_combat
 	combat_state = run_data.combat_state
@@ -97,6 +139,15 @@ func load_run_from_slot(slot_idx: int = -1) -> bool:
 		if relic:
 			RelicManager.add_relic(relic)
 
+	# Los guardados antiguos podían contener Fuerza sin objeto para un solo combate.
+	# Se materializa una sola vez con el nuevo valor permanente, sin duplicar el bono.
+	if pending_strength_bonus > 0:
+		var legacy_id := "vestigio_mayor_del_augurio" if pending_strength_bonus >= 5 else "vestigio_del_augurio"
+		var legacy_relic := RelicPoolManager.all_relics.get(legacy_id) as RelicData
+		if legacy_relic:
+			RelicManager.add_relic(legacy_relic)
+			pending_strength_bonus = 0
+
 	return true
 
 
@@ -110,3 +161,38 @@ func add_all_cards_to_deck() -> void:
 		current_deck.append(card_res)
 	
 	print("DEBUG: Added all cards to deck. Total: ", current_deck.size())
+
+## Métricas locales: segundos activos en expedición, sin enviar datos a servicios.
+func _process(delta: float) -> void:
+	if not run_metrics.is_empty() and current_map != null:
+		var scene := get_tree().current_scene
+		if scene and scene.scene_file_path != "res://scenes/ui/main_menu.tscn" and scene.get("_pause_menu") == null:
+			run_metrics["active_seconds"] = run_metrics.get("active_seconds", 0.0) + delta
+
+func record_metric(kind: String, details: Dictionary = {}) -> void:
+	if run_metrics.is_empty():
+		run_metrics = {"version": 1, "active_seconds": 0.0, "events": []}
+	var event := details.duplicate(true)
+	event["kind"] = kind
+	event["active_seconds"] = run_metrics.get("active_seconds", 0.0)
+	event["level"] = current_map.nodes[last_visited_node_idx].column if current_map and last_visited_node_idx >= 0 else -1
+	run_metrics["events"].append(event)
+
+func finish_metrics(outcome: String) -> void:
+	if run_metrics.is_empty() or run_metrics.has("outcome"):
+		return
+	run_metrics["outcome"] = outcome
+	DirAccess.make_dir_recursive_absolute("user://metrics")
+	var path := "user://metrics/run_%d_%d.json" % [current_slot, int(Time.get_unix_time_from_system())]
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(run_metrics, "  "))
+
+## Marca la victoria antes de mostrar resultados: cerrar ahí no reanuda la run.
+func complete_run() -> Error:
+	completed = true
+	is_in_combat = false
+	combat_state = {}
+	last_combat_was_elite = false
+	last_combat_was_boss = false
+	return save_run_to_slot()

@@ -20,14 +20,19 @@ func setup(starting_deck: Array[CardData]) -> void:
 	pile_counts_changed.emit(draw_pile.size(), discard_pile.size())
 
 func draw_cards(count: int, current_hand_count: int, is_locura: bool) -> void:
-	# Decidir qué carta bloquear por locura si aplica
-	var blocked_idx = -1
+	if count <= 0:
+		return
+	# Elegir entre cartas que realmente pueden llegar a la mano, no entre
+	# robos solicitados que se perderían por mazo pequeño o mano llena.
+	draw_pile.assign(draw_pile.filter(func(card): return is_instance_valid(card)))
+	discard_pile.assign(discard_pile.filter(func(card): return is_instance_valid(card)))
+	var actual_count: int = mini(count,mini(MAX_HAND_SIZE-current_hand_count,draw_pile.size()+discard_pile.size()))
+	if actual_count <= 0: return
+	var blocked_idx := -1
 	if is_locura and not madness_card_blocked_this_turn:
-		blocked_idx = randi() % count
-		madness_card_blocked_this_turn = true
-		# Debería emitir una señal para que el manager flashee el status
+		blocked_idx = randi_range(0,actual_count-1)
 
-	for i in range(count):
+	for i in range(actual_count):
 		if current_hand_count + i >= MAX_HAND_SIZE:
 			break
 
@@ -42,13 +47,14 @@ func draw_cards(count: int, current_hand_count: int, is_locura: bool) -> void:
 			push_warning("DeckManager omitió una entrada inválida en el mazo de robo.")
 			continue
 
-		var is_blocked = (i == blocked_idx)
+		var is_blocked = (i == blocked_idx and not madness_card_blocked_this_turn)
+		if is_blocked: madness_card_blocked_this_turn = true
 		card_drawn.emit(card_data, i, is_blocked)
 			
 		pile_counts_changed.emit(draw_pile.size(), discard_pile.size())
 		
 		# Pausa entre robos
-		await get_tree().create_timer(0.15).timeout
+		await get_tree().create_timer(0.066 if RunState.letania else 0.15).timeout
 
 func discard_card(data: CardData) -> void:
 	discard_pile.append(data)

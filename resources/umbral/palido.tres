@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/testigo/capilla.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+enemy_name = "Caballero Pálido"
+combat_role = "Caballero"
+tactical_hint = "El segundo ataque refuerza Estocada. Aprovecha la apertura en Tajo."
+max_health = 58
+art_texture = ExtResource("1_art")
+intentions = [{"name": "Estocada", "type": "ATTACK", "value": 11, "description": "El segundo ataque refuerza Estocada. Aprovecha la apertura en Tajo."}, {"name": "Tajo", "type": "ATTACK", "value": 14, "description": "El segundo ataque refuerza Estocada. Aprovecha la apertura en Tajo."}, {"name": "Sentencia", "type": "ATTACK", "value": 18, "description": "El segundo ataque refuerza Estocada. Aprovecha la apertura en Tajo."}]

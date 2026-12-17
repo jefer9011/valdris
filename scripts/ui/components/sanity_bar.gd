@@ -10,9 +10,9 @@ extends Control
 @onready var sanity_label: Label = $SanityLabel
 
 const COLOR_DORADO   := Color("#C8A84B")
-const COLOR_MURMULLOS := Color.YELLOW
-const COLOR_RABIA    := Color.ORANGE_RED
-const COLOR_LOCURA   := Color.DARK_RED
+const COLOR_MURMULLOS := Color("#C0B38F")
+const COLOR_RABIA    := CombatPalette.STRENGTH
+const COLOR_LOCURA   := CombatPalette.MADNESS
 
 var current_sanity: int = 100
 var max_sanity: int = 100
@@ -48,7 +48,8 @@ func _update_visuals() -> void:
 		text = "MURMULLOS"
 		
 	bar.color = color
-	sanity_label.text = "CORDURA: " + str(current_sanity) + "% [" + text + "]"
+	sanity_label.text = "CORDURA  %d/%d · %s" % [current_sanity,max_sanity,text]
+	sanity_label.add_theme_font_size_override("font_size",14)
 	sanity_label.add_theme_color_override("font_color", color)
 
 func _animate_change() -> void:

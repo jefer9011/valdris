@@ -24,7 +24,7 @@ bonus_block_low_sanity = 0
 sanity_restore = 20
 sanity_loss = 0
 draw_count = 0
-energy_gain = 1 # Se procesará como energía para el próximo turno
+energy_gain = 0
 strength_gain = 0
 vulnerable_apply = 0
 is_aoe = false
@@ -35,3 +35,5 @@ sanity_regen_per_turn = 0
 strength_on_sanity_loss = 0
 draw_per_turn = 0
 video_path = ""
+
+delayed_energy = 1

@@ -18,11 +18,11 @@ mini_game_outcome = ""
 [sub_resource type="Resource" id="Resource_opt2"]
 script = ExtResource("1_opt")
 option_text = "Rezar al dios nuevo"
-consequence_text = "-10 Cordura. +2 Fuerza."
+consequence_text = "-10 Cordura. Obtienes Esquirla del Templo (+1 Fuerza al inicio de cada combate)."
 hidden_twist = "Algo escucha. Eso es peor."
 effects = {
 "sanity": -10,
-"strength": 2
+"add_relic": "res://resources/relics/esquirla_del_templo.tres"
 }
 requirements = {}
 mini_game_outcome = ""

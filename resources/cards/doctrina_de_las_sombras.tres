@@ -17,5 +17,5 @@ flavor_text = "Las palabras se vuelven susurros, y los susurros se vuelven verda
 tags = Array[String](["sagrado"])
 art_texture = ExtResource("2_art")
 duration = 4
-upkeep_cost = 1
+upkeep_cost = 0
 block_per_sacred_card = 3

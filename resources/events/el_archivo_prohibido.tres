@@ -30,11 +30,11 @@ mini_game_outcome = ""
 [sub_resource type="Resource" id="Resource_opt3"]
 script = ExtResource("1_opt")
 option_text = "[LOCURA] Escribir tu propio final"
-consequence_text = "+3 Fuerza. -20 Cordura."
+consequence_text = "Obtienes Pluma del Final (+1 Fuerza al inicio de cada combate). -20 Cordura."
 hidden_twist = "Tus palabras se vuelven leyes en este reino."
 effects = {
 "sanity": -20,
-"strength": 3
+"add_relic": "res://resources/relics/pluma_del_final.tres"
 }
 requirements = {
 "sanity_below": 25

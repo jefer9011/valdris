@@ -7,12 +7,73 @@ extends Control
 @onready var slot_container: VBoxContainer = %SlotSelection
 @onready var fade_rect: ColorRect = $FadeRect
 
+var profile := CheckBox.new()
+var school:=OptionButton.new()
+var ring_trial := OptionButton.new()
+var dancer_trial := CheckBox.new()
+var captain_trial := CheckBox.new()
+var trial := CheckBox.new()
+var debt_trial := CheckBox.new()
+
 func _ready() -> void:
+	profile.text = "Nuevas expediciones · Letanía (V162)"
+	profile.button_pressed = true
+	profile.tooltip_text = "Convicción manual con F · 82 de cordura · 13 cartas. Las expediciones guardadas conservan sus reglas."
+	slot_container.add_child(profile)
+	slot_container.move_child(profile, 0)
+	debt_trial.text = "Ensayar pacto del grano · Ofrenda y cura reducida"
+	debt_trial.tooltip_text = "Solo para una expedición nueva con Letanía. Simula aceptar el pacto antes del primer combate."
+	slot_container.add_child(debt_trial)
+	slot_container.move_child(debt_trial, 1)
+	trial.text = "Ensayar al Testigo de la Obra · ranura nueva"
+	slot_container.add_child(trial)
+	slot_container.move_child(trial, 2)
+	captain_trial.text = "Ensayar al Capitán del Velo · ranura nueva"
+	slot_container.add_child(captain_trial)
+	slot_container.move_child(captain_trial, 3)
+	dancer_trial.text = "Ensayar al Bailarín del Velo · ranura nueva"
+	slot_container.add_child(dancer_trial)
+	slot_container.move_child(dancer_trial, 4)
+	ring_trial.add_item("Encuentros del Anillo · sin ensayo")
+	ring_trial.add_item("Ensayar al Caballero Pálido")
+	ring_trial.add_item("Ensayar la jauría de tinta")
+	ring_trial.add_item("Ensayar al Cosechador")
+	ring_trial.add_item("Ensayar a la Intérprete del Umbral")
+	for bond in ["Protección","Hostilidad","Dependencia"]:
+		ring_trial.add_item("La Escucha · "+bond+" (ensayo)")
+	slot_container.add_child(ring_trial)
+	slot_container.move_child(ring_trial,5)
+	school.add_item("Mazo híbrido · Fe y Herejía")
+	for title in preload("res://scripts/combat/votos.gd").NAMES: school.add_item("Mazo inicial · "+title)
+	slot_container.add_child(school)
+	slot_container.move_child(school,1)
+	profile.toggled.connect(func(on:bool): school.visible=on)
+	profile.toggled.connect(func(active: bool): ring_trial.visible = active)
+	ring_trial.item_selected.connect(func(index: int):
+		if index:
+			for check in [trial,captain_trial,dancer_trial]: check.button_pressed = false)
+	for check in [trial,captain_trial,dancer_trial]:
+		check.toggled.connect(func(on: bool):
+			if on: ring_trial.select(0))
+	profile.toggled.connect(func(active: bool): dancer_trial.visible = active)
+	dancer_trial.toggled.connect(func(on: bool):
+		if on:
+			trial.button_pressed = false
+			captain_trial.button_pressed = false)
+	for other in [trial, captain_trial]:
+		other.toggled.connect(func(on: bool):
+			if on: dancer_trial.button_pressed = false)
+	profile.toggled.connect(func(active: bool): captain_trial.visible = active)
+	trial.toggled.connect(func(on: bool):
+		if on: captain_trial.button_pressed = false)
+	captain_trial.toggled.connect(func(on: bool):
+		if on: trial.button_pressed = false)
+	profile.toggled.connect(func(active: bool): trial.visible = active)
+	profile.toggled.connect(func(active: bool): debt_trial.visible = active)
 	slot_container.visible = false
 	main_container.visible = true
 	fade_rect.modulate.a = 0
-	if not AudioManager.is_loop_active(AudioManager.MUSIC_COMBAT):
-		AudioManager.play_loop(AudioManager.MUSIC_COMBAT)
+	AudioManager.set_context("menu")
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Reserve space for delete buttons so slots never change width.
 	# They start transparent and non-interactive; _update_slot_labels reveals them.
@@ -51,12 +112,12 @@ func _update_slot_labels() -> void:
 			var exists = has_run or has_progression
 
 			if exists:
-				select_btn.text = "EXPEDICIÓN %d (ACTIVA)" % (i + 1)
+				select_btn.text = ("CONTINUAR EXPEDICIÓN %d" if has_run else "NUEVA EXPEDICIÓN %d · CON PROGRESO") % (i + 1)
 				select_btn.modulate = Color.WHITE
 				delete_btn.modulate.a = 1.0
 				delete_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 			else:
-				select_btn.text = "EXPEDICIÓN %d (VACÍA)" % (i + 1)
+				select_btn.text = "NUEVA EXPEDICIÓN %d" % (i + 1)
 				select_btn.modulate = Color(0.5, 0.5, 0.5)
 				delete_btn.modulate.a = 0.0
 				delete_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -76,6 +137,7 @@ func _on_slot_selected(slot_idx: int) -> void:
 	# If loading a run fails (file doesn't exist), it's a new game.
 	if not RunState.load_run_from_slot(slot_idx):
 		RunState.reset_run_state()
+		_prepare_new_run()
 	
 	_start_transition()
 
@@ -98,3 +160,27 @@ func _on_back_pressed() -> void:
 		main_container.modulate.a = 0
 	)
 	tween.tween_property(main_container, "modulate:a", 1.0, 0.3)
+
+func _prepare_new_run() -> void:
+	if not profile.button_pressed: return
+	RunState.iniciar_letania()
+	if school.selected>0: preload("res://scripts/combat/votos.gd").start(school.selected-1)
+	if ring_trial.selected >= 5:
+		RunState.record_metric("ensayo_escucha")
+		RunState.run_metrics["trial13"] = ring_trial.selected-5
+		RunState.player_current_sanity = 24
+		RunState.current_enemy_path = "res://resources/umbral/palido.tres"
+		RunState.is_in_combat = true
+	elif ring_trial.selected > 0:
+		RunState.current_enemy_path = "res://resources/umbral/%s.tres" % ["palido","jauria","cosechador","interprete"][ring_trial.selected-1]
+		RunState.is_in_combat = true
+	elif dancer_trial.button_pressed:
+		RunState.current_enemy_path = "res://resources/umbral/bailarin.tres"
+		RunState.is_in_combat = true
+	elif captain_trial.button_pressed:
+		RunState.current_enemy_path = "res://resources/umbral/capitan.tres"
+		RunState.is_in_combat = true
+	elif trial.button_pressed:
+		RunState.current_enemy_path = "res://resources/umbral/testigo.tres"
+		RunState.is_in_combat = true
+	if debt_trial.button_pressed: RunState.aceptar_deuda_fc()

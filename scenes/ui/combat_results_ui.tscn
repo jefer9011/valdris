@@ -1,152 +1,109 @@
-[gd_scene load_steps=7 format=3 uid="uid://dg8n6q8n6q8n6"]
-
-[ext_resource type="Shader" path="res://shaders/ui_blur.gdshader" id="1_shader"]
-[ext_resource type="Script" path="res://scripts/ui/combat_results_ui.gd" id="2_script"]
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_blur"]
-shader = ExtResource("1_shader")
-shader_parameter/blur_amount = 0.0
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_results"]
-bg_color = Color(0.047, 0.039, 0.031, 0.95)
-border_width_left = 4
-border_width_top = 4
-border_width_right = 4
-border_width_bottom = 4
-border_color = Color(0.784, 0.659, 0.294, 0.8)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-shadow_color = Color(0, 0, 0, 0.8)
-shadow_size = 20
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gold_btn"]
-bg_color = Color(0.588, 0.439, 0.173, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.92, 0.76, 0.35, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_red_btn"]
-bg_color = Color(0.4, 0.1, 0.1, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.8, 0.2, 0.2, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-
+[gd_scene load_steps=3 format=3]
+[ext_resource type="Script" path="res://scripts/ui/combat_results_ui.gd" id="script"]
+[ext_resource type="Theme" path="res://resources/ui/end_screen_theme.tres" id="theme"]
 [node name="CombatResultsUI" type="ColorRect"]
-material = SubResource("ShaderMaterial_blur")
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0, 0, 0, 0.6)
-script = ExtResource("2_script")
-
+color = Color(0.015, 0.012, 0.008, 0.88)
+script = ExtResource("script")
+theme = ExtResource("theme")
 [node name="ResultsContainer" type="CenterContainer" parent="."]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = 32.0
+offset_top = 24.0
+offset_right = -32.0
+offset_bottom = -24.0
 grow_horizontal = 2
 grow_vertical = 2
-
 [node name="Panel" type="PanelContainer" parent="ResultsContainer"]
-custom_minimum_size = Vector2(1000, 650)
+custom_minimum_size = Vector2(1080, 0)
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_results")
-
 [node name="Margin" type="MarginContainer" parent="ResultsContainer/Panel"]
 layout_mode = 2
 theme_override_constants/margin_left = 40
-theme_override_constants/margin_top = 30
+theme_override_constants/margin_top = 32
 theme_override_constants/margin_right = 40
-theme_override_constants/margin_bottom = 30
-
+theme_override_constants/margin_bottom = 32
 [node name="VBox" type="VBoxContainer" parent="ResultsContainer/Panel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 20
-alignment = 1
-
+theme_override_constants/separation = 18
+[node name="Kicker" type="Label" parent="ResultsContainer/Panel/Margin/VBox"]
+layout_mode = 2
+theme_type_variation = &"Muted"
+text = "VALDRIS · CLEA"
+horizontal_alignment = 1
 [node name="TitleLabel" type="Label" parent="ResultsContainer/Panel/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 48
-text = "¡VICTORIA!"
+theme_type_variation = &"Heading"
+text = "COMBATE SUPERADO"
 horizontal_alignment = 1
-
 [node name="MessageLabel" type="Label" parent="ResultsContainer/Panel/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
-text = "Has sobrevivido a los horrores de Valdris."
+text = "Todos los enemigos del encuentro han sido derrotados."
 horizontal_alignment = 1
-autowrap_mode = 2
-
+autowrap_mode = 3
+[node name="SummaryLabel" type="Label" parent="ResultsContainer/Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 3
+[node name="UnlockLabel" type="Label" parent="ResultsContainer/Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Muted"
+horizontal_alignment = 1
+autowrap_mode = 3
 [node name="RewardsVBox" type="VBoxContainer" parent="ResultsContainer/Panel/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 15
-
-[node name="Label" type="Label" parent="ResultsContainer/Panel/Margin/VBox/RewardsVBox"]
+theme_override_constants/separation = 14
+[node name="RewardHeading" type="Label" parent="ResultsContainer/Panel/Margin/VBox/RewardsVBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.784314, 0.658824, 0.294118, 1)
-theme_override_font_sizes/font_size = 26
-text = "ELIGE UNA RECOMPENSA"
+text = "Elige una carta para la siguiente batalla"
 horizontal_alignment = 1
-
 [node name="CardsContainer" type="HBoxContainer" parent="ResultsContainer/Panel/Margin/VBox/RewardsVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 400)
+custom_minimum_size = Vector2(0, 385)
 layout_mode = 2
-theme_override_constants/separation = 30
+theme_override_constants/separation = 24
 alignment = 1
-
-[node name="Spacer" type="Control" parent="ResultsContainer/Panel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 5)
+[node name="RewardStatus" type="Label" parent="ResultsContainer/Panel/Margin/VBox/RewardsVBox"]
+unique_name_in_owner = true
 layout_mode = 2
-
+theme_type_variation = &"Muted"
+text = "Puedes añadir una carta a tu mazo o continuar sin recompensa."
+horizontal_alignment = 1
 [node name="ButtonsHBox" type="HBoxContainer" parent="ResultsContainer/Panel/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 20
+theme_override_constants/separation = 16
 alignment = 1
-
 [node name="SkipButton" type="Button" parent="ResultsContainer/Panel/Margin/VBox/ButtonsHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(160, 50)
+custom_minimum_size = Vector2(240, 54)
 layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_red_btn")
-text = "OMITIR"
-
+text = "CONTINUAR SIN CARTA"
 [node name="ContinueButton" type="Button" parent="ResultsContainer/Panel/Margin/VBox/ButtonsHBox"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(240, 50)
+custom_minimum_size = Vector2(300, 54)
 layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_gold_btn")
-text = "AÑADIR Y CONTINUAR"
-
+theme_type_variation = &"PrimaryButton"
+text = "AÑADIR Y VOLVER AL MAPA"
 [node name="RestartButton" type="Button" parent="ResultsContainer/Panel/Margin/VBox/ButtonsHBox"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(200, 50)
+custom_minimum_size = Vector2(300, 54)
 layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_red_btn")
-text = "REINTENTAR"
-
+text = "VOLVER AL MENÚ"
 [connection signal="pressed" from="ResultsContainer/Panel/Margin/VBox/ButtonsHBox/SkipButton" to="." method="_on_skip_button_pressed"]
 [connection signal="pressed" from="ResultsContainer/Panel/Margin/VBox/ButtonsHBox/ContinueButton" to="." method="_on_continue_button_pressed"]
 [connection signal="pressed" from="ResultsContainer/Panel/Margin/VBox/ButtonsHBox/RestartButton" to="." method="_on_restart_button_pressed"]

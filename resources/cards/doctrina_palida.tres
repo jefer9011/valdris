@@ -23,5 +23,5 @@ version_murmullos = ExtResource("1_murmullos")
 version_rabia = ExtResource("2_rabia")
 version_locura = ExtResource("3_locura")
 duration = 4
-upkeep_cost = 1
+upkeep_cost = 0
 block_per_sacred_card = 2

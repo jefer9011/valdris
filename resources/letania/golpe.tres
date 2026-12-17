@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/folio/golpe.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "bv_golpe"
+card_name = "Golpe Consagrado"
+art_texture = ExtResource("2")
+description = "Haz 6 de daño. Si es la primera carta jugada este turno, haz 8."
+card_type = 0
+targeting_mode = 1
+tags = Array[String](["sagrado"])
+damage = 6
+bonus_damage_first_card = 2

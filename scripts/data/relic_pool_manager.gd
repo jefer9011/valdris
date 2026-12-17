@@ -8,7 +8,15 @@ var all_relics: Dictionary = {}  # id (String) → RelicData
 func _ready() -> void:
 	_load_all_relics()
 
+const VOWS = preload("res://scripts/combat/votos.gd")
+const LEGACIES := [["rescoldo","sello"],["dedal","clavo"],["lengua","tizon"],["huso","azogue"]]
+
 func _load_all_relics() -> void:
+	# Catálogo restringido. Se registra por ID para poder reanudar las partidas.
+	for family in LEGACIES:
+		for key in family:
+			var relic:RelicData = load("res://resources/relics/verde/"+key+".tres")
+			all_relics[relic.id] = relic
 	var dir = DirAccess.open("res://resources/relics/")
 	if not dir:
 		push_warning("RelicPoolManager: no se encontró res://resources/relics/")
@@ -30,7 +38,7 @@ func _load_all_relics() -> void:
 func get_random_relic(exclude: Array = []) -> RelicData:
 	var available: Array = []
 	for id in all_relics.keys():
-		if not RelicManager.has_relic(id) and not all_relics[id] in exclude:
+		if not all_relics[id].event_only and not RelicManager.has_relic(id) and not all_relics[id] in exclude:
 			available.append(all_relics[id])
 	if available.is_empty():
 		return null
@@ -41,8 +49,32 @@ func get_random_relic(exclude: Array = []) -> RelicData:
 func get_random_relic_of_rarity(rarity: RelicData.Rarity, exclude: Array = []) -> RelicData:
 	var available: Array = []
 	for id in all_relics.keys():
-		if not RelicManager.has_relic(id) and all_relics[id].rarity == rarity and not all_relics[id] in exclude:
+		if not all_relics[id].event_only and not RelicManager.has_relic(id) and all_relics[id].rarity == rarity and not all_relics[id] in exclude:
 			available.append(all_relics[id])
 	if available.is_empty():
 		return get_random_relic(exclude)
 	return available[randi() % available.size()]
+
+## Entre las escuelas presentes prima la que menos legados tiene.
+## Se usa azar local para que consultar la oferta no cambie la próxima mano.
+func green_legacy(deck:Array, expedition:int, room:int) -> RelicData:
+	var deck_ids := {}
+	for card in deck: deck_ids[card.id] = true
+	var least := 3
+	var choices := []
+	for school in VOWS.groups(deck):
+		var held := 0
+		var free := []
+		for key in LEGACIES[school]:
+			var item:RelicData = all_relics["verde_"+key]
+			if RelicManager.has_relic(item.id): held += 1
+			elif item.effect.eligible(deck_ids): free.append(item)
+		if free.is_empty() or held > least: continue
+		if held < least:
+			choices.clear()
+			least = held
+		choices.append_array(free)
+	if choices.is_empty(): return null
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([expedition,room])
+	return choices[rng.randi_range(0,choices.size()-1)]

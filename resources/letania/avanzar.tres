@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/folio/avanzar.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "bv_avanzar"
+card_name = "Avanzar"
+art_texture = ExtResource("2")
+description = "Haz 3 de daño. Agota esta carta."
+card_type = 0
+targeting_mode = 1
+tags = Array[String](["exhaust"])
+damage = 3

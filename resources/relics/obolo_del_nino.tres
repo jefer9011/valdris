@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RelicData" load_steps=5 format=3]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/relics/effect_event_strength.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/relics/events/obolo_del_nino.svg" id="3"]
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+strength = 1
+[resource]
+script = ExtResource("1")
+id = "obolo_del_nino"
+relic_name = "Óbolo del Niño Amarillo"
+description = "+1 Fuerza al inicio de cada combate mientras conserves esta reliquia. Dura esta run."
+flavor_text = "Ningún rey recuerda haber acuñado esta moneda."
+icon = ExtResource("3")
+rarity = 1
+event_only = true
+effect = SubResource("Effect")

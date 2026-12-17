@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/testigo/capilla.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+enemy_name = "Intérprete del Umbral"
+max_health = 58
+combat_role = "Élite"
+tactical_hint = "Observa las manos y el velo. La cordura oculta el significado."
+art_texture = ExtResource("1_art")
+intentions = [
+{"name":"Neth","type":"ATTACK","value":6,"description":"Sustraer"},
+{"name":"Orva","type":"ATTACK","value":13,"description":"Vincular"},
+{"name":"Vael","type":"ATTACK","value":27,"description":"Hendir"}]

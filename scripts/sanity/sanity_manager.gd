@@ -5,6 +5,7 @@ class_name SanityManager
 ## Emite señales cuando la cordura cambia o se cruza un umbral.
 
 signal sanity_changed(new_value: int)
+signal sanity_delta_changed(amount: int)
 signal threshold_changed(new_threshold: Threshold)
 
 enum Threshold {
@@ -18,13 +19,16 @@ enum Threshold {
 @export var current_sanity: int = 100:
 	set(val):
 		var old_threshold = get_threshold()
+		var old_value := current_sanity
 		current_sanity = clamp(val, 0, max_sanity)
+		if current_sanity != old_value:
+			sanity_delta_changed.emit(current_sanity - old_value)
 		sanity_changed.emit(current_sanity)
 		
 		var new_threshold = get_threshold()
 		if old_threshold != new_threshold:
 			threshold_changed.emit(new_threshold)
-			if new_threshold == Threshold.LOCURA:
+			if new_threshold == Threshold.LOCURA and not is_blocking_signals():
 				ProgressionManager.add_stat("times_insane", 1)
 
 const THRESHOLD_DORADO = 75

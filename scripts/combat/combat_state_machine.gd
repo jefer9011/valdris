@@ -21,6 +21,9 @@ func setup(p_manager: Node) -> void:
 	manager = p_manager
 
 func change_state(new_state: State) -> void:
+	if new_state == State.VICTORY and not manager._check_all_enemies_dead(): return
+	if current_state in [State.VICTORY, State.DEFEAT] or current_state == new_state:
+		return
 	_exit_state(current_state)
 	current_state = new_state
 	state_changed.emit(current_state)
@@ -34,7 +37,8 @@ func _enter_state(state: State) -> void:
 			
 		State.PLAYER_START:
 			await manager._start_player_turn_logic()
-			change_state(State.PLAYER_TURN)
+			if current_state == State.PLAYER_START:
+				change_state(State.PLAYER_TURN)
 			
 		State.PLAYER_TURN:
 			manager.is_player_turn = true
@@ -45,7 +49,8 @@ func _enter_state(state: State) -> void:
 			manager.is_player_turn = false
 			manager.combat_ui.set_turn_button_enabled(false)
 			await manager._start_enemy_turn_logic()
-			change_state(State.ENEMY_TURN)
+			if current_state == State.ENEMY_START:
+				change_state(State.ENEMY_TURN)
 			
 		State.ENEMY_TURN:
 			await manager._execute_enemy_turn_logic()

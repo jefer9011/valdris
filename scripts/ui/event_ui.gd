@@ -5,6 +5,10 @@ extends ColorRect
 ## All layout is built programmatically in _build_ui() to keep the .tscn minimal.
 
 signal event_finished
+var _audio_return_context := ""
+var _event_audio_context := ""
+
+const RESCUE_SUMMARY_SCENE = preload("res://scenes/ui/rescue_summary_ui.tscn")
 
 # Node references — assigned in _build_ui()
 var illustration_rect: TextureRect
@@ -14,7 +18,17 @@ var description_label: RichTextLabel
 var consequence_label: RichTextLabel
 var mini_game_container: Control
 var options_container: VBoxContainer
+var _panel: PanelContainer
+var _ornament: RitualOrnament
+var _state_label: Label
+var _consequence_frame: PanelContainer
+var _options_scroll: ScrollContainer
 var _left_col: VBoxContainer
+
+var _resolution_claimed: bool = false
+var _can_continue: bool = false
+var _closing: bool = false
+var _defeat_continuing: bool = false
 
 var _current_event: EventData
 var _is_typing: bool = false
@@ -42,152 +56,134 @@ func _ready() -> void:
 
 
 func _build_ui() -> void:
-	# Root is a full-screen semi-transparent overlay
-	color = Color(0, 0, 0, 0.80)
-	anchor_right = 1.0
-	anchor_bottom = 1.0
+	theme = RitualDesign.get_theme()
+	color = Color(0.025, 0.035, 0.03, 0.96)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-
-	# Center container fills the viewport
-	var center = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	center.grow_vertical = Control.GROW_DIRECTION_BOTH
-	add_child(center)
-
-	# Main panel with dark bg + gold border
-	var panel = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(1200, 720)
-	var ps = StyleBoxFlat.new()
-	ps.bg_color = Color("#0D0B08")
-	ps.border_color = Color("#C8A84B")
-	ps.border_width_left = 2
-	ps.border_width_right = 2
-	ps.border_width_top = 2
-	ps.border_width_bottom = 2
-	ps.corner_radius_top_left = 4
-	ps.corner_radius_top_right = 4
-	ps.corner_radius_bottom_left = 4
-	ps.corner_radius_bottom_right = 4
-	panel.add_theme_stylebox_override("panel", ps)
-	center.add_child(panel)
-
-	# Inner margin
-	var margin = MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 20)
-	margin.add_theme_constant_override("margin_bottom", 20)
-	panel.add_child(margin)
-
-	# Horizontal split: left (illustration) | right (text + options)
-	var hbox = HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 32)
-	margin.add_child(hbox)
-
-	# ── LEFT COLUMN ──────────────────────────────────────────────────
+	_panel = PanelContainer.new()
+	_panel.name = "RitualEventPanel"
+	_panel.anchor_left = 0.055
+	_panel.anchor_top = 0.065
+	_panel.anchor_right = 0.945
+	_panel.anchor_bottom = 0.935
+	add_child(_panel)
+	var margin := MarginContainer.new()
+	for side in ["left","right"]: margin.add_theme_constant_override("margin_"+side, 38)
+	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side, 28)
+	_panel.add_child(margin)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 22)
+	margin.add_child(content)
+	var masthead := HBoxContainer.new()
+	masthead.add_theme_constant_override("separation", 16)
+	content.add_child(masthead)
+	var room := RitualDesign.label("S A L A   D E   A U G U R I O S", 16, RitualDesign.GOLD)
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	masthead.add_child(room)
+	_state_label = RitualDesign.label("UNA ELECCIÓN · UN PRECIO", 13, RitualDesign.MUTED)
+	masthead.add_child(_state_label)
+	content.add_child(_ritual_rule())
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 42)
+	content.add_child(body)
 	_left_col = VBoxContainer.new()
-	_left_col.custom_minimum_size = Vector2(460, 0)
-	_left_col.add_theme_constant_override("separation", 12)
-	hbox.add_child(_left_col)
-
-	# Illustration frame (gold border, dark inner)
-	var illus_frame = PanelContainer.new()
-	illus_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var fs = StyleBoxFlat.new()
-	fs.bg_color = Color("#111111")
-	fs.border_color = Color("#C8A84B")
-	fs.border_width_left = 1
-	fs.border_width_right = 1
-	fs.border_width_top = 1
-	fs.border_width_bottom = 1
-	illus_frame.add_theme_stylebox_override("panel", fs)
-	_left_col.add_child(illus_frame)
-
+	_left_col.custom_minimum_size.x = 300
+	_left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_left_col.size_flags_stretch_ratio = 0.85
+	_left_col.add_theme_constant_override("separation", 16)
+	body.add_child(_left_col)
+	var plate := PanelContainer.new()
+	plate.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	plate.add_theme_stylebox_override("panel", RitualDesign.box(Color("#141914"), Color("#3C4537"), 1, 16))
+	_left_col.add_child(plate)
+	_ornament = RitualOrnament.new()
+	plate.add_child(_ornament)
 	illustration_rect = TextureRect.new()
-	illustration_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	illustration_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	illustration_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	illustration_rect.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	illus_frame.add_child(illustration_rect)
-
-	# Flavor text banner (italic-ish, gold, small)
-	flavor_banner = Label.new()
-	flavor_banner.add_theme_color_override("font_color", Color("#7A6030"))
-	flavor_banner.add_theme_font_size_override("font_size", 13)
+	illustration_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(illustration_rect)
+	flavor_banner = RitualDesign.label("EL UMBRAL PERMANECE ABIERTO", 13, RitualDesign.MUTED)
 	flavor_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	flavor_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_left_col.add_child(flavor_banner)
-
-	# ── RIGHT COLUMN ──────────────────────────────────────────────────
-	var right_vbox = VBoxContainer.new()
-	right_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_vbox.add_theme_constant_override("separation", 14)
-	hbox.add_child(right_vbox)
-
-	# Header row: cuneiform | TITLE | cuneiform
-	var header_row = HBoxContainer.new()
-	header_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	right_vbox.add_child(header_row)
-
-	var cune_left = Label.new()
-	cune_left.text = "𒀭 𒆠 𒈨"
-	cune_left.add_theme_color_override("font_color", Color("#5A4520"))
-	cune_left.add_theme_font_size_override("font_size", 14)
-	header_row.add_child(cune_left)
-
-	title_label = Label.new()
-	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_label.add_theme_color_override("font_color", Color("#C8A84B"))
-	title_label.add_theme_font_size_override("font_size", 28)
-	header_row.add_child(title_label)
-
-	var cune_right = Label.new()
-	cune_right.text = "𒈨 𒆠 𒀭"
-	cune_right.add_theme_color_override("font_color", Color("#5A4520"))
-	cune_right.add_theme_font_size_override("font_size", 14)
-	header_row.add_child(cune_right)
-
-	# Gold separator line
-	var sep = ColorRect.new()
-	sep.custom_minimum_size = Vector2(0, 1)
-	sep.color = Color("#C8A84B")
-	sep.modulate.a = 0.5
-	right_vbox.add_child(sep)
-
-	# Event description
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_stretch_ratio = 1.5
+	right.add_theme_constant_override("separation", 16)
+	body.add_child(right)
+	title_label = RitualDesign.label("", 38, RitualDesign.IVORY, true)
+	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(title_label)
 	description_label = RichTextLabel.new()
 	description_label.bbcode_enabled = true
 	description_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	description_label.custom_minimum_size = Vector2(0, 100)
-	description_label.add_theme_font_size_override("normal_font_size", 17)
-	description_label.add_theme_color_override("default_color", Color("#D4C8A0"))
+	description_label.custom_minimum_size.y = 105
+	description_label.add_theme_font_size_override("normal_font_size", 20)
+	description_label.add_theme_constant_override("line_separation", 9)
 	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	right_vbox.add_child(description_label)
-
-	# Consequence hint (shown on button hover)
+	right.add_child(description_label)
+	_consequence_frame = PanelContainer.new()
+	_consequence_frame.add_theme_stylebox_override("panel", RitualDesign.box(Color("#1D221B"), Color("#414A39"), 1, 12))
+	right.add_child(_consequence_frame)
 	consequence_label = RichTextLabel.new()
 	consequence_label.bbcode_enabled = true
-	consequence_label.custom_minimum_size = Vector2(0, 36)
-	consequence_label.add_theme_font_size_override("normal_font_size", 15)
-	right_vbox.add_child(consequence_label)
-
-	# Mini-game container (empty until a mini-game event is loaded)
+	consequence_label.custom_minimum_size.y = 40
+	consequence_label.add_theme_font_size_override("normal_font_size", 16)
+	consequence_label.add_theme_color_override("default_color", RitualDesign.MUTED)
+	_consequence_frame.add_child(consequence_label)
 	mini_game_container = Control.new()
 	mini_game_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_vbox.add_child(mini_game_container)
-
-	# Options container (buttons added dynamically)
+	right.add_child(mini_game_container)
+	_options_scroll = ScrollContainer.new()
+	_options_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_options_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_options_scroll.size_flags_stretch_ratio = 2.3
+	_options_scroll.custom_minimum_size.y = 260
+	right.add_child(_options_scroll)
 	options_container = VBoxContainer.new()
-	options_container.add_theme_constant_override("separation", 8)
-	right_vbox.add_child(options_container)
+	options_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	options_container.add_theme_constant_override("separation", 10)
+	_options_scroll.add_child(options_container)
+	content.add_child(_ritual_rule())
+	var footer := HBoxContainer.new()
+	content.add_child(footer)
+	var warning := RitualDesign.label("LAS SOMBRAS TOMAN NOTA DE TU ELECCIÓN", 12, RitualDesign.MUTED)
+	warning.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(warning)
+	footer.add_child(RitualDesign.label("TAB  Elegir     ENTER  Confirmar", 12, RitualDesign.MUTED))
+	var trim := RitualOrnament.new()
+	trim.compact = true
+	_panel.add_child(trim)
 
+func _ritual_rule() -> ColorRect:
+	var rule := ColorRect.new()
+	rule.custom_minimum_size.y = 1
+	rule.color = Color("#494434")
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rule
 
-# ── PUBLIC API ────────────────────────────────────────────────────────────────
 
 func show_event(event: EventData) -> void:
+	_restore_event_audio()
+	if event.music_mood != EventData.MusicMood.INHERIT:
+		_audio_return_context = AudioManager.current_context
+		_event_audio_context = "quiet_event" if event.music_mood == EventData.MusicMood.QUIET else "special_event"
+		AudioManager.set_context(_event_audio_context)
+	_resolution_claimed = false
+	_can_continue = false
+	_closing = false
+	_defeat_continuing = false
 	AudioManager.play("lore_reveal")
 	_current_event = event
+	_left_col.visible = true
+	_options_scroll.visible = true
+	_consequence_frame.visible = true
+	_state_label.text = "UNA ELECCIÓN · UN PRECIO"
+	_ornament.sanity = RunState.player_current_sanity
+	description_label.add_theme_color_override("default_color", RitualDesign.IVORY)
+	description_label.add_theme_font_size_override("normal_font_size", 20)
 	visible = true
 	consequence_label.text = ""
 
@@ -207,7 +203,7 @@ func show_event(event: EventData) -> void:
 		illustration_rect.visible = false
 
 	# Flavor banner (use madness_description as flavor if no dedicated field)
-	flavor_banner.text = ""
+	flavor_banner.text = "NO TODO LO QUE RESPONDE DESEA SER ESCUCHADO"
 
 	# Pick description based on sanity
 	var text = event.description
@@ -259,9 +255,16 @@ func _skip_typing() -> void:
 # ── OPTIONS ───────────────────────────────────────────────────────────────────
 
 func _show_options() -> void:
+	for child in options_container.get_children():
+		options_container.remove_child(child)
+		child.queue_free()
 	for option in _current_event.options:
 		if _check_requirements(option):
 			_create_option_button(option)
+
+	# Al final, siempre con un escape: rechazar el augurio
+	_create_decline_button()
+	_update_consequence_text("")
 
 
 func _check_requirements(option: EventOptionData) -> bool:
@@ -274,66 +277,34 @@ func _check_requirements(option: EventOptionData) -> bool:
 	return true
 
 
+func _owns_option_relic(option: EventOptionData) -> bool:
+	if not option.effects.has("add_relic"): return false
+	var relic := load(str(option.effects.add_relic)) as RelicData
+	return relic != null and RelicManager.has_relic(relic.id)
+
 func _create_option_button(option: EventOptionData) -> Button:
-	var btn = Button.new()
-	btn.text = option.option_text
-	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	btn.custom_minimum_size = Vector2(0, 46)
-	btn.add_theme_font_size_override("font_size", 16)
-	btn.add_theme_color_override("font_color", Color("#D4C8A0"))
-	btn.add_theme_color_override("font_color_hover", Color("#C8A84B"))
-	btn.add_theme_color_override("font_color_pressed", Color("#C8A84B"))
-
-	var sn = StyleBoxFlat.new()
-	sn.bg_color = Color("#1A1408")
-	sn.border_color = Color("#5A4520")
-	sn.border_width_left = 2
-	sn.content_margin_left = 12
-	sn.content_margin_right = 12
-	sn.content_margin_top = 8
-	sn.content_margin_bottom = 8
-
-	var sh = StyleBoxFlat.new()
-	sh.bg_color = Color("#221C0A")
-	sh.border_color = Color("#C8A84B")
-	sh.border_width_left = 2
-	sh.content_margin_left = 20
-	sh.content_margin_right = 12
-	sh.content_margin_top = 8
-	sh.content_margin_bottom = 8
-
-	var sp = StyleBoxFlat.new()
-	sp.bg_color = Color("#0D0B08")
-	sp.border_color = Color("#C8A84B")
-	sp.border_width_left = 1
-	sp.content_margin_left = 12
-	sp.content_margin_right = 12
-	sp.content_margin_top = 8
-	sp.content_margin_bottom = 8
-
-	btn.add_theme_stylebox_override("normal", sn)
-	btn.add_theme_stylebox_override("hover", sh)
-	btn.add_theme_stylebox_override("pressed", sp)
-	btn.add_theme_stylebox_override("focus", sn)
-
+	var btn := RitualChoiceButton.new()
+	var owned := _owns_option_relic(option)
+	btn.setup(option.option_text, "Ya posees esta reliquia." if owned else option.consequence_text, "%02d" % (options_container.get_child_count()+1))
+	btn.disabled = owned
 	btn.mouse_entered.connect(func(): _update_consequence_text(option.consequence_text))
+	btn.focus_entered.connect(func(): _update_consequence_text(option.consequence_text))
 	btn.mouse_exited.connect(func(): _update_consequence_text(""))
+	btn.focus_exited.connect(func(): _update_consequence_text(""))
 	btn.pressed.connect(func(): _on_option_selected(option))
-
 	options_container.add_child(btn)
 	return btn
 
-
 func _update_consequence_text(text: String) -> void:
-	if text == "":
-		consequence_label.text = ""
-	else:
-		consequence_label.text = "[center][color=#C8A84B][b]Consecuencia:[/b] %s[/color][/center]" % text
+	if _resolution_claimed: return
+	consequence_label.text = "[b]EL PRECIO[/b]  ·  " + text if not text.is_empty() else "Cada decisión deja una marca. Su precio figura bajo la opción."
 
 
 # ── MINI-GAME DISPATCH ────────────────────────────────────────────────────────
 
 func _activate_game_layout() -> void:
+	_options_scroll.visible = false
+	_consequence_frame.visible = false
 	_left_col.visible = false
 	description_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	description_label.custom_minimum_size = Vector2(0, 0)
@@ -351,8 +322,11 @@ func _show_mini_game() -> void:
 
 
 func _on_mini_game_finished(outcome: String, effects: Dictionary) -> void:
+	if not _claim_resolution(): return
 	for child in mini_game_container.get_children():
 		child.queue_free()
+	_options_scroll.visible = true
+	_consequence_frame.visible = true
 	mini_game_container.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	mini_game_container.custom_minimum_size = Vector2(0, 0)
 	description_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -360,6 +334,10 @@ func _on_mini_game_finished(outcome: String, effects: Dictionary) -> void:
 	_left_col.visible = true
 
 	await _apply_effects(effects)
+
+	if RunState.player_current_health <= 0:
+		await _show_defeat_from_event()
+		return
 
 	# Find matching option for twist text and net effect direction
 	var matched_opt: EventOptionData = null
@@ -394,8 +372,8 @@ func _on_mini_game_finished(outcome: String, effects: Dictionary) -> void:
 	at.tween_property(description_label, "modulate:a", 1.0, 0.3)
 	await get_tree().create_timer(1.4).timeout
 
-	description_label.add_theme_font_size_override("normal_font_size", 17)
-	description_label.add_theme_color_override("default_color", Color("#D4C8A0"))
+	description_label.add_theme_font_size_override("normal_font_size", 20)
+	description_label.add_theme_color_override("default_color", RitualDesign.IVORY)
 	description_label.modulate.a = 1.0
 
 	var twist = "Las sombras toman nota de tu elección."
@@ -408,13 +386,41 @@ func _on_mini_game_finished(outcome: String, effects: Dictionary) -> void:
 	_show_continue_button()
 
 
+## Se reserva antes del primer await: las animaciones no pueden repetir la entrega.
+func _claim_resolution() -> bool:
+	if _resolution_claimed or _closing or not _current_event: return false
+	_resolution_claimed = true
+	_state_label.text = "PACTO SELLADO"
+	_disable_buttons(options_container)
+	_disable_buttons(mini_game_container)
+	return true
+
+func _disable_buttons(parent: Node) -> void:
+	for child in parent.get_children():
+		if child is BaseButton:
+			child.disabled = true
+			child.release_focus()
+		_disable_buttons(child)
+
+
 # ── OPTION RESOLUTION ─────────────────────────────────────────────────────────
 
 func _on_option_selected(option: EventOptionData) -> void:
+	if _owns_option_relic(option): return
+	if not _current_event or not _current_event.options.has(option) or not _check_requirements(option): return
+	if not _claim_resolution(): return
 	AudioManager.play("button_click")
 	consequence_label.text = ""
 
-	await _apply_effects(option.effects)
+	if not await _apply_effects(option.effects):
+		_resolution_claimed = false
+		_state_label.text = "UNA ELECCIÓN · UN PRECIO"
+		_show_options()
+		return
+
+	if RunState.player_current_health <= 0:
+		await _show_defeat_from_event()
+		return
 
 	for child in options_container.get_children():
 		child.queue_free()
@@ -430,60 +436,166 @@ func _on_option_selected(option: EventOptionData) -> void:
 
 
 func _show_continue_button() -> void:
-	var btn = Button.new()
+	_can_continue = true
+	var btn := Button.new()
 	btn.text = "CONTINUAR"
-	btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	btn.custom_minimum_size = Vector2(0, 50)
-	btn.add_theme_font_size_override("font_size", 18)
-	btn.add_theme_color_override("font_color", Color("#C8A84B"))
-
-	var sc = StyleBoxFlat.new()
-	sc.bg_color = Color("#1A1408")
-	sc.border_color = Color("#C8A84B")
-	sc.border_width_left = 1
-	sc.border_width_right = 1
-	sc.border_width_top = 1
-	sc.border_width_bottom = 1
-	sc.content_margin_left = 24
-	sc.content_margin_right = 24
-	sc.content_margin_top = 10
-	sc.content_margin_bottom = 10
-	btn.add_theme_stylebox_override("normal", sc)
-	btn.add_theme_stylebox_override("focus", sc)
-
-	var sh = StyleBoxFlat.new()
-	sh.bg_color = Color("#221C0A")
-	sh.border_color = Color("#C8A84B")
-	sh.border_width_left = 2
-	sh.border_width_right = 2
-	sh.border_width_top = 2
-	sh.border_width_bottom = 2
-	sh.content_margin_left = 24
-	sh.content_margin_right = 24
-	sh.content_margin_top = 10
-	sh.content_margin_bottom = 10
-	btn.add_theme_stylebox_override("hover", sh)
-	btn.add_theme_stylebox_override("pressed", sh)
-
+	btn.theme_type_variation = "RitualPrimary"
+	btn.custom_minimum_size.y = 54
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.pressed.connect(_close_event)
 	options_container.add_child(btn)
 
 
 func _close_event() -> void:
+	if not _can_continue or _closing: return
+	_closing = true
+	_can_continue = false
+	_disable_buttons(options_container)
 	var tween = create_tween().set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
 	tween.tween_property(self, "modulate:a", 0.0, 0.3)
 	await tween.finished
 	visible = false
+	_restore_event_audio()
 	event_finished.emit()
+
+
+# ── RECHAZAR EL AUGURIO ────────────────────────────────────────────────────────
+
+## Añade el botón de escape. El castigo aplica la cascada:
+## reliquia aleatoria → 15% de vida máxima → carta aleatoria.
+func _create_decline_button() -> void:
+	var btn := RitualChoiceButton.new()
+	var price := "Dejas una reliquia para poder marcharte."
+	if RelicManager.active_relics.is_empty():
+		price = "Sacrificas un 15 % de tu vida máxima."
+		if int(RunState.player_max_health * 0.85) < 1:
+			price = "Olvidas una carta de tu mazo." if not RunState.current_deck.is_empty() else "Las sombras te dejan partir."
+	btn.setup("Rechazar el augurio", price, "×", true)
+	btn.pressed.connect(_on_decline_pressed)
+	options_container.add_child(btn)
+
+
+func _on_decline_pressed() -> void:
+	if not _claim_resolution(): return
+	AudioManager.play("button_click")
+	consequence_label.text = ""
+
+	var penalty_text := _apply_decline_penalty()
+
+	for child in options_container.get_children():
+		child.queue_free()
+
+	_original_description = penalty_text
+	description_label.text = _original_description
+	await _type_text(_original_description)
+	_show_continue_button()
+
+
+## Aplica la cascada de castigo y devuelve el texto narrativo del resultado.
+func _apply_decline_penalty() -> String:
+	# 1) Perder una reliquia al azar si se tiene alguna.
+	if not RelicManager.active_relics.is_empty():
+		var relic = RelicManager.active_relics[randi() % RelicManager.active_relics.size()]
+		RelicManager.remove_relic(relic.id)
+		RunState.save_run_to_slot()
+		return "[color=#CC4444]Has abandonado la reliquia %s en el umbral para desviar la mirada de las sombras.[/color]" % relic.relic_name
+
+	# 2) Sacrificar 15% de la vida máxima (reducción permanente).
+	var new_max: int = int(RunState.player_max_health * 0.85)
+	if new_max >= 1:
+		RunState.player_max_health = new_max
+		RunState.player_current_health = min(RunState.player_current_health, new_max)
+		RunState.save_run_to_slot()
+		return "[color=#CC4444]Has dejado un fragmento de ti en el umbral. Vida máxima: %d.[/color]" % new_max
+
+	# 3) Perder una carta aleatoria del mazo.
+	if not RunState.current_deck.is_empty():
+		var idx = randi() % RunState.current_deck.size()
+		var card = RunState.current_deck.pop_at(idx)
+		RunState.save_run_to_slot()
+		return "[color=#CC4444]Has olvidado la carta %s, y con ello la sombra te deja partir.[/color]" % card.card_name
+
+	return "[color=#8A7A5A]Sin nada que ofrecer, las sombras te dejan partir... por ahora.[/color]"
+
+
+# ── DERROTA DESDE EVENTO ───────────────────────────────────────────────────────
+
+## Se llama cuando un efecto del evento lleva la vida del jugador a 0.
+## Muestra el texto de muerte y un botón que cierra la run (igual que en combate).
+func _show_defeat_from_event() -> void:
+	AudioManager.play("defeat")
+	for child in options_container.get_children():
+		child.queue_free()
+
+	description_label.add_theme_color_override("default_color", Color("#CC4444"))
+	_original_description = "La sangre abandona tus venas. Las sombras te reclaman y tu viaje por Valdris termina aquí."
+	description_label.text = _original_description
+	await _type_text(_original_description)
+
+	var btn := Button.new()
+	btn.text = "CONTINUAR"
+	btn.theme_type_variation = "RitualDanger"
+	btn.custom_minimum_size.y = 54
+	btn.pressed.connect(_on_event_defeat_continue)
+	options_container.add_child(btn)
+
+
+## Cierra la run tras morir en un evento: cuenta la derrota, consolida logros
+## y vuelve al menú principal (mismo flujo que morir en combate).
+func _on_event_defeat_continue() -> void:
+	if _defeat_continuing: return
+	_defeat_continuing = true
+	_disable_buttons(options_container)
+	ProgressionManager.add_stat("runs_failed", 1)
+	RunState.finish_metrics("event_defeat")
+	ProgressionManager.finalize_run()
+
+	if not ProgressionManager.session_achievements.is_empty():
+		var summary = RESCUE_SUMMARY_SCENE.instantiate()
+		add_child(summary)
+		summary.show_summary(ProgressionManager.session_achievements)
+		await summary.closed
+		summary.queue_free()
+		ProgressionManager.reset_session()
+
+	RunState.reset_run_state()
+	get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
 
 
 # ── EFFECTS ───────────────────────────────────────────────────────────────────
 
-func _apply_effects(effects: Dictionary) -> void:
-	if effects.is_empty():
-		return
+func _choose_removals(count: int) -> Array[CardData]:
+	var chosen: Array[CardData] = []
+	var remaining: Array[CardData] = RunState.current_deck.duplicate()
+	for index in mini(count,remaining.size()):
+		var picker: DeckViewer = preload("res://scenes/ui/deck_viewer.tscn").instantiate()
+		picker.name = "EventRemovalPicker"
+		add_child(picker)
+		var selection: Array[CardData] = []
+		picker.card_selected.connect(func(card: CardData): selection.append(card))
+		var sanity := RunState.player_current_sanity
+		var threshold := 0 if sanity >= 75 else (1 if sanity >= 50 else (2 if sanity >= 25 else 3))
+		picker.open(remaining,sanity,threshold,0,"Elige la carta que olvidarás (%d/%d)" % [index+1,mini(count,remaining.size()+chosen.size())],"selection")
+		await picker.closed
+		picker.queue_free()
+		if selection.is_empty(): return []
+		var card := selection[0]
+		if not remaining.has(card): return []
+		chosen.append(card)
+		remaining.erase(card)
+	return chosen
+
+func _apply_effects(effects: Dictionary) -> bool:
+	if effects.is_empty(): return true
+	var removals: Array[CardData] = []
+	var remove_count := mini(maxi(0,int(effects.get("remove_card",0))),RunState.current_deck.size())
+	if remove_count > 0:
+		removals = await _choose_removals(remove_count)
+		if removals.size() != remove_count: return false
+
 
 	# Pre-load cards/curses so we can name them in the summary and show modals after commit.
+	var relics_to_notify: Array[RelicData] = []
 	var cards_to_notify: Array = []  # [[CardData, bool is_curse], ...]
 
 	var summary_parts: Array[String] = []
@@ -525,8 +637,15 @@ func _apply_effects(effects: Dictionary) -> void:
 						push_error("EVENTO: No es CardData (maldición): " + val)
 				else:
 					push_error("EVENTO: Carta maldición no existe: " + val)
+			"add_relic":
+				var relic := load(str(val)) as RelicData
+				if relic and not RelicManager.has_relic(relic.id):
+					summary_parts.append("[color=#C8AC69]Reliquia: %s[/color]" % relic.relic_name)
+					relics_to_notify.append(relic)
+				elif relic:
+					summary_parts.append("Ya posees " + relic.relic_name)
 			"remove_card":
-				summary_parts.append("[color=#CC4444]-%d carta(s) del mazo[/color]" % val)
+				summary_parts.append("[color=#CC4444]Olvidas: %s[/color]" % ", ".join(removals.map(func(card): return card.card_name)))
 
 	if not summary_parts.is_empty():
 		consequence_label.text = "[center]%s[/center]" % "  |  ".join(summary_parts)
@@ -566,17 +685,24 @@ func _apply_effects(effects: Dictionary) -> void:
 					if card is CardData:
 						RunState.current_deck.append(card)
 			"remove_card":
-				for i in range(val):
-					if not RunState.current_deck.is_empty():
-						var idx = randi() % RunState.current_deck.size()
-						RunState.current_deck.pop_at(idx)
+				for card in removals:
+					RunState.current_deck.erase(card)
 
+	for relic in relics_to_notify:
+		RelicManager.add_relic(relic)
 	RunState.save_run_to_slot()
+
+	for relic in relics_to_notify:
+		var modal := RewardModal.new()
+		add_child(modal)
+		await modal.show_relic(relic)
+		modal.queue_free()
 
 	# Show full-screen notification modal for each card or curse received
 	for entry in cards_to_notify:
 		await _show_card_modal(entry[0], entry[1])
 
+	return true
 
 func _show_card_modal(card: CardData, is_curse: bool) -> void:
 	var modal := RewardModal.new()
@@ -588,16 +714,14 @@ func _show_card_modal(card: CardData, is_curse: bool) -> void:
 # ── GLITCH SYSTEM ─────────────────────────────────────────────────────────────
 
 func _on_glitch_timeout() -> void:
-	if not visible: return
+	if visible and _ornament:
+		_ornament.sanity = RunState.player_current_sanity
 
-	var threshold = 3
-	if RunState.player_current_sanity < 25: threshold = 0
-	elif RunState.player_current_sanity < 50: threshold = 1
-	elif RunState.player_current_sanity < 75: threshold = 2
+func _restore_event_audio() -> void:
+	if not _event_audio_context.is_empty() and AudioManager.current_context == _event_audio_context:
+		AudioManager.set_context(_audio_return_context if not _audio_return_context.is_empty() else "map")
+	_event_audio_context = ""
+	_audio_return_context = ""
 
-	if threshold <= 1:
-		UIGlitchHelper.glitch_text(title_label, _original_title, threshold)
-		if not _is_typing:
-			UIGlitchHelper.glitch_text(description_label, _original_description, threshold)
-		if threshold == 0 and randf() < 0.1:
-			UIGlitchHelper.shake_node(self, 2.0)
+func _exit_tree() -> void:
+	_restore_event_audio()

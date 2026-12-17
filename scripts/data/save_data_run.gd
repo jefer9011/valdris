@@ -1,6 +1,9 @@
 class_name RunData
 extends Resource
 
+@export var letania := false
+@export var pacto_grano := false
+
 ## Data representing the state of an active run.
 
 @export var player_current_health: int = 50
@@ -10,6 +13,7 @@ extends Resource
 @export var current_deck: Array[CardData] = []
 @export var current_map_data: Resource # Stores MapData resource
 @export var last_visited_node_idx: int = -1
+@export var pending_rest_node_idx: int = -1
 @export var map_scroll_pos: float = -1.0
 @export var is_in_combat: bool = false
 @export var combat_state: Dictionary = {}
@@ -20,3 +24,6 @@ extends Resource
 
 # New for relics
 @export var current_relics: Array[String] = []
+@export var run_metrics: Dictionary = {}
+
+@export var completed: bool = false

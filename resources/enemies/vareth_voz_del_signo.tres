@@ -1,11 +1,14 @@
 [gd_resource type="Resource" script_class="EnemyData" format=3 uid="uid://valdris_enemy_vareth_v1"]
 
-[ext_resource type="Texture2D" path="res://art/enemies/el_cosechador.png" id="1_art"]
+[ext_resource type="Texture2D" path="res://art/enemies/vareth_voz_del_signo_ritual.png" id="1_art"]
 [ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
 
 [resource]
 script = ExtResource("2_script")
+art_faces_right = true
 enemy_name = "Vareth, Voz del Signo"
+combat_role = "Verdugo del Signo"
+tactical_hint = "Combina desgaste mental, Fuerza creciente y golpes que ignoran Escudo."
 max_health = 95
 art_texture = ExtResource("1_art")
 intentions = [

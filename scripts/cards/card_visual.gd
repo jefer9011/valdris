@@ -67,6 +67,7 @@ var target_pos: Vector2 = Vector2.ZERO
 var target_rot: float = 0.0
 var hand_index: int = 0
 var current_strength: int = 0
+var combat_preview: Dictionary = {}
 var current_sanity: int = 100
 var current_threshold: int = 0
 var is_hovered: bool = false
@@ -108,6 +109,9 @@ var _twitch_timer: float = 0.0
 var _twitch_tween: Tween
 
 # Nuevo estado para la mecánica de bloqueo por locura
+var eye_forced: bool = false
+var _eye_mark: Label
+
 var is_madness_blocked: bool = false:
 	set(value):
 		is_madness_blocked = value
@@ -119,6 +123,7 @@ var is_madness_blocked: bool = false:
 				visual_root.self_modulate = Color.WHITE
 			_apply_view_mode()
 			_update_visuals()
+			_sync_eye_mark()
 
 @export var view_mode: ViewMode = ViewMode.HAND:
 	set(value):
@@ -129,17 +134,11 @@ var is_madness_blocked: bool = false:
 # @export permite asignar el recurso desde el editor o desde otra escena (.tscn)
 @export var card_data: CardData:
 	set(value):
-		if not value:
-			card_data = null
-			return
-
-		# Cada asignación es siempre la carta base — ya no hay swapping de versiones.
-		# La identidad de la carta nunca cambia; las runas se muestran encima.
 		base_card_data = value
-		card_data = value
-
 		if is_node_ready():
 			_update_visuals()
+	get:
+		return base_card_data.get_version_for_sanity(current_threshold) if base_card_data else null
 
 
 func _ready() -> void:
@@ -185,11 +184,73 @@ func _process(delta: float) -> void:
 			
 			_twitch_timer = randf_range(0.2, 1.2)
 
+func set_eye_forced(active: bool) -> void:
+	eye_forced = active
+	_sync_eye_mark()
+
+func _sync_eye_mark() -> void:
+	if not is_node_ready(): return
+	if not is_instance_valid(_eye_mark):
+		_eye_mark = Label.new()
+		_eye_mark.name = "EyeClaim"
+		_eye_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_eye_mark.z_index = 20
+		_eye_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_eye_mark.add_theme_font_size_override("font_size", 15)
+		_eye_mark.add_theme_color_override("font_color", Color(1.0,0.68,0.42))
+		_eye_mark.add_theme_color_override("font_outline_color",Color(0.02,0.01,0.01))
+		_eye_mark.add_theme_constant_override("outline_size",6)
+		add_child(_eye_mark)
+		_eye_mark.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		_eye_mark.offset_top = 6
+		_eye_mark.offset_bottom = 32
+	_eye_mark.text = "SELLADA POR EL OJO" if is_madness_blocked else "EL OJO LA JUEGA"
+	_eye_mark.visible = is_madness_blocked or eye_forced
+	if is_madness_blocked and back_layer:
+		back_layer.get_node("Title").text = "NO PUEDES JUGARLA\nVuelve a 25 de cordura"
+		back_layer.get_node("Title").add_theme_color_override("font_color",Color(0.92,0.72,0.54))
+		back_layer.get_node("RuneDeco").text = "◈"
+		back_layer.get_node("RuneDeco").offset_top = -140
+		back_layer.get_node("RuneDeco").offset_bottom = 0
+		back_layer.get_node("Title").offset_top = 45
+		back_layer.get_node("Title").offset_bottom = 110
+		back_layer.get_node("RuneDeco").add_theme_color_override("font_color",Color(0.8,0.26,0.12,0.7))
+
+func set_combat_preview(context: Dictionary) -> void:
+	if combat_preview==context: return
+	combat_preview = context.duplicate()
+	if is_node_ready(): _update_visuals()
+
+## Texto mecánico legible; no se alteran cifras mediante corrupción de texto.
+func get_effect_description() -> String:
+	if not card_data: return ""
+	var context := combat_preview.duplicate()
+	if context.is_empty():
+		context = {"strength": current_strength, "sanity": current_sanity}
+	var prefixes: Array[String] = []
+	if card_data.damage > 0:
+		var targeted := context.has("target_vulnerable")
+		var damage := DamageRules.card_damage(card_data, context, context.get("target_vulnerable", false))
+		var line := "Daño: %d" % (0 if context.get("target_immune",false) else damage)
+		if context.get("target_immune",false):
+			line += " · INMUNE · Atacarlo: +1 Fuerza"
+		elif targeted:
+			var result := DamageRules.hit(damage, context.get("target_block", 0), context.get("target_health", 0), context.get("ignore_block", false))
+			line += " · %d a vida / %d bloqueado" % [result.lost, result.blocked]
+		if context.get("ignore_block", false): line += " · IGNORA BLOQUEO"
+		prefixes.append(line)
+	var block := DamageRules.card_block(card_data, context)
+	if block > 0: prefixes.append("Bloqueo: %d" % block)
+	var description := card_data.description
+	if not prefixes.is_empty(): description = "[b]" + "\n".join(prefixes) + "[/b]\n" + description
+	return description
+
 func update_sanity_values(sanity: int, threshold_index: int) -> void:
+	if current_sanity==sanity and current_threshold==threshold_index: return
 	current_sanity = sanity
 	current_threshold = threshold_index
 
-	# La carta mantiene siempre su identidad base (nombre, arte, stats, descripción).
+	# La identidad base se conserva; los efectos y el coste siguen el umbral actual.
 	# Solo se le asigna una runa visual según el umbral de cordura actual:
 	#   threshold 0 (Dorado  75-100%) → sin runa
 	#   threshold 1 (Murmullos 50-74%) → ᛟ  (1 runa dorada)
@@ -212,7 +273,7 @@ func _apply_view_mode() -> void:
 
 	# Controlar audio del video según el modo
 	if video_player.is_playing():
-		video_player.volume_db = 0 if view_mode == ViewMode.DETAIL else -80
+		video_player.volume_db = -80
 
 	match view_mode:
 		ViewMode.HAND:
@@ -228,7 +289,7 @@ func _apply_view_mode() -> void:
 				back_layer.get_node("Title").add_theme_font_size_override("font_size", int(14 * SCALE_FACTOR))
 
 		ViewMode.REWARD:
-			custom_minimum_size = Vector2(220, 308) * SCALE_FACTOR
+			custom_minimum_size = Vector2(316,438) if base_card_data and base_card_data.id.begins_with("bv_") else Vector2(220, 308) * SCALE_FACTOR
 			size = custom_minimum_size
 			name_label.add_theme_font_size_override("font_size", int(14 * SCALE_FACTOR))
 			description_label.visible = true
@@ -304,47 +365,78 @@ func shake() -> void:
 		shake_tween.tween_property(visual_root, "position", original_pos + Vector2(offset, 0), 0.04)
 	shake_tween.tween_property(visual_root, "position", original_pos, 0.04)
 
+const INSPECT_HOLD := 0.385
+const DRAG_SLOP := 10.0
+var _hold_timer: SceneTreeTimer
+var _press_position: Vector2
+
+func copy_for_inspection(detail: CardVisual) -> void:
+	detail.view_mode = ViewMode.DETAIL
+	detail.card_data = base_card_data
+	detail.current_strength = current_strength
+	detail.set_combat_preview(combat_preview.duplicate())
+	detail.update_sanity_values(current_sanity, current_threshold)
+	detail.is_madness_blocked = is_madness_blocked
+	detail.set_eye_forced(eye_forced)
+	detail.set_conviction_discount(_conviction_discount_active, _conviction_discount_cost)
+
+func cancel_drag() -> void:
+	_hold_timer = null
+	_tooltip_timer = null
+	is_dragging = false
+	set_targeting_active(false)
+
+func _wait_for_inspection(origin: Vector2) -> void:
+	_press_position = origin
+	var timer := get_tree().create_timer(INSPECT_HOLD, false, false, true)
+	_hold_timer = timer
+	await timer.timeout
+	if timer != _hold_timer or not is_dragging or is_leaving or not is_visible_in_tree(): return
+	inspection_requested.emit(self)
+
+var quick_play:=false
+var release_point:=Vector2.INF
+
 func _gui_input(event: InputEvent) -> void:
-	if is_locked: return
-	if not card_data: return
-
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+	if is_locked or is_leaving or not card_data or view_mode == ViewMode.DETAIL: return
+	if event is InputEventMouseMotion and _hold_timer:
+		if _press_position.distance_to(event.global_position) > DRAG_SLOP:
+			_hold_timer = null
+		return
+	if not event is InputEventMouseButton: return
+	if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		_tooltip_timer = null
 		inspection_requested.emit(self)
-		get_viewport().set_input_as_handled()
+		accept_event()
 		return
-
-	if view_mode != ViewMode.HAND and not is_madness_blocked: return
-	
+	if view_mode != ViewMode.HAND or event.button_index != MOUSE_BUTTON_LEFT: return
+	if not event.pressed:
+		_hold_timer = null
+		if is_dragging:
+			is_dragging = false
+			release_point=event.global_position
+			targeting_ended.emit(self)
+			release_point=Vector2.INF
+		return
 	if is_madness_blocked:
-		if event is InputEventMouseButton and event.pressed:
-			if event.button_index == MOUSE_BUTTON_LEFT:
-				shake()
-				blocked_interaction_requested.emit()
-			elif event.button_index == MOUSE_BUTTON_RIGHT:
-				inspection_requested.emit(self)
-				get_viewport().set_input_as_handled()
+		shake()
+		blocked_interaction_requested.emit()
 		return
-	
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			if event.pressed:
-				if not is_playable:
-					shake()
-					return
-				
-				is_dragging = true
-				# Solo iniciamos la flecha si el modo lo requiere
-				if card_data.targeting_mode == CardData.TargetingMode.SINGLE_ENEMY or \
-				   card_data.targeting_mode == CardData.TargetingMode.SELF:
-					targeting_started.emit(self)
-			else:
-				if is_dragging:
-					is_dragging = false
-					targeting_ended.emit(self)
+	if not is_playable:
+		shake()
+		return
+	is_dragging = true
+	quick_play=event.double_click
+	_tooltip_timer = null
+	tooltip_dismissed.emit()
+	if not inspection_requested.get_connections().is_empty():
+		_wait_for_inspection(event.global_position)
+	if card_data.targeting_mode in [CardData.TargetingMode.SINGLE_ENEMY, CardData.TargetingMode.SELF]:
+		targeting_started.emit(self)
 
 func get_targeting_origin() -> Vector2:
 	if is_instance_valid(visual_root):
-		return visual_root.get_global_rect().get_center()
+		return visual_root.get_global_transform()*Vector2(visual_root.size.x/2,14)
 	return get_global_rect().get_center()
 
 func set_targeting_active(active: bool) -> void:
@@ -403,10 +495,12 @@ static var _currently_hovered_card: CardVisual = null
 
 func _on_mouse_entered() -> void:
 	if view_mode == ViewMode.DETAIL: return
+	if is_leaving:return
+	if not is_locked:AudioManager.play("card_hover")
 	
 	is_hovered = true
 	
-	if _currently_hovered_card and _currently_hovered_card != self:
+	if is_instance_valid(_currently_hovered_card) and _currently_hovered_card != self:
 		_currently_hovered_card._on_mouse_exited()
 	_currently_hovered_card = self
 	
@@ -441,15 +535,14 @@ func _on_mouse_entered() -> void:
 	await current_timer.timeout
 	
 	# Solo disparamos si el ratón sigue aquí y el temporizador es el actual
-	if is_hovered and _tooltip_timer == current_timer:
+	if is_hovered and is_visible_in_tree() and not is_dragging and not is_leaving and not is_locked and _tooltip_timer == current_timer:
 		_request_tooltips()
 
 func _request_tooltips() -> void:
 	if not card_data: return
 	
 	var visual_width = size.x * 1.2
-	if not card_data.flavor_text.is_empty():
-		flavor_tooltip_requested.emit(card_data.flavor_text, "CLEA", visual_width)
+	flavor_tooltip_requested.emit(card_data.flavor_text, "CLEA", visual_width)
 	
 	if not _transforms_provisional.is_empty():
 		transforms_tooltip_requested.emit(_transforms_provisional, visual_width)
@@ -515,6 +608,10 @@ func animate_to_position_enhanced(
 		await ready
 	target_pos = pos
 	target_rot = rot
+	if dealing: return
+	if RunState.letania and is_locked and scale==Vector2.ZERO:
+		_deal()
+		return
 	
 	if _twitch_tween:
 		_twitch_tween.kill()
@@ -548,27 +645,29 @@ func _unlock_after_motion() -> void:
 		var in_visual_rect = visual_root.get_global_rect().has_point(mouse_pos) if is_instance_valid(visual_root) else false
 		var mouse_over = in_self_rect or in_visual_rect
 
+		if mouse_over and is_hovered and not is_dragging and z_index!=50:_on_mouse_entered()
 		if not mouse_over and is_hovered and not is_targeting_active and not is_dragging:
 			_on_mouse_exited()
 
 func _animate_hover() -> void:
+	if dealing or is_leaving:return
 	if _twitch_tween:
 		_twitch_tween.kill()
 	if _tween: _tween.kill()
 	_tween = create_tween().set_parallel(true)
 	
-	_tween.tween_property(self, "position", target_pos, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "rotation", 0.0 if is_hovered else target_rot, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "position", target_pos, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "rotation", 0.0 if is_hovered else target_rot, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "scale", Vector2.ONE, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	
 	var hover_offset = Vector2(0, -90.0 * SCALE_FACTOR) if is_hovered else Vector2.ZERO
-	var hover_content_scale = Vector2(1.15, 1.15) if is_hovered else Vector2.ONE
+	var hover_content_scale = Vector2(1.17, 1.17) if is_hovered else Vector2.ONE
 
-	_tween.tween_property(visual_root, "position", hover_offset, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(visual_root, "scale", hover_content_scale, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(visual_root, "position", hover_offset, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(visual_root, "scale", hover_content_scale, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if is_instance_valid(glow_node):
-		_tween.tween_property(glow_node, "position", hover_offset, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_tween.tween_property(glow_node, "scale", hover_content_scale, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_tween.tween_property(glow_node, "position", hover_offset, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_tween.tween_property(glow_node, "scale", hover_content_scale, 0.115).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 func _apply_targeting_visuals(active: bool) -> void:
 	if not is_instance_valid(border_panel):
@@ -655,6 +754,8 @@ func _update_visuals() -> void:
 
 	# Fondo uniforme
 	var bg_style: StyleBoxFlat = visual_root.get_theme_stylebox("panel").duplicate()
+	bg_style.set_border_width_all(0)
+	bg_style.anti_aliasing = true
 	bg_style.corner_radius_top_left = int(12 * internal_scale)
 	bg_style.corner_radius_top_right = int(12 * internal_scale)
 	bg_style.corner_radius_bottom_right = int(12 * internal_scale)
@@ -692,19 +793,18 @@ func _update_visuals() -> void:
 	
 	var badge_text: String = TYPE_NAMES.get(c_type, "CARTA")
 	if card_data.has_tag("sagrado"): badge_text += " · SAGRADO"
-	badge_text += " · CLEA" 
 	type_label.text = badge_text
 	type_label.add_theme_color_override("font_color", Color.WHITE)
 	type_label.add_theme_font_size_override("font_size", int(8 * internal_scale))
 
 	# Arte y Glifo
-	if not card_data.video_path.is_empty():
-		_setup_video_art(card_data.video_path)
+	if not identity.video_path.is_empty():
+		_setup_video_art(identity.video_path)
 		art_texture_node.visible = false
 		video_container.visible = true
 		crosshair_deco.visible = false
-	elif card_data.art_texture:
-		art_texture_node.texture = card_data.art_texture
+	elif identity.art_texture:
+		art_texture_node.texture = identity.art_texture
 		art_texture_node.self_modulate = Color.WHITE
 		art_texture_node.visible = true
 		video_container.visible = false
@@ -721,66 +821,106 @@ func _update_visuals() -> void:
 	# Runas de transformación por cordura (sobre la zona de arte)
 	_update_transformation_runes(internal_scale)
 
-	# 4. Descripción
-	var effective_damage = card_data.damage
-	if effective_damage > 0: effective_damage += current_strength
-	var effective_block = card_data.block
-	if current_sanity > 75: effective_block += card_data.bonus_block_high_sanity
-	elif current_sanity < 50: effective_block += card_data.bonus_block_low_sanity
-
-	var display_desc = card_data.description
-	var damage_str = str(effective_damage)
-	var block_str = str(effective_block)
-	
-	if current_threshold >= 2:
-		damage_str = _corrupt_text(damage_str, current_threshold, true)
-		block_str = _corrupt_text(block_str, current_threshold, true)
-
-	if effective_damage != card_data.damage or current_threshold >= 2:
-		damage_str = _wrap_metric(damage_str, DAMAGE_COLOR)
-	if effective_block != card_data.block or current_threshold >= 2:
-		block_str = _wrap_metric(block_str, BLOCK_COLOR)
-
-	if card_data.damage > 0: display_desc = display_desc.replace(str(card_data.damage), damage_str)
-	if card_data.block > 0: display_desc = display_desc.replace(str(card_data.block), block_str)
-	if card_data.sanity_restore > 0:
-		display_desc = _highlight_metric_value(display_desc, card_data.sanity_restore, SANITY_COLOR, current_threshold)
-	if card_data.sanity_loss > 0:
-		display_desc = _highlight_metric_value(display_desc, card_data.sanity_loss, SANITY_COLOR, current_threshold)
-	if card_data.self_damage > 0:
-		display_desc = _highlight_metric_value(display_desc, card_data.self_damage, DAMAGE_COLOR, current_threshold)
-	if card_data.energy_gain > 0:
-		display_desc = _highlight_metric_value(display_desc, card_data.energy_gain, ENERGY_COLOR, current_threshold)
-	if card_data.draw_count > 0:
-		display_desc = _highlight_metric_value(display_desc, card_data.draw_count, "#C8E76A", current_threshold)
-
-	display_desc = _highlight_metric_keywords(display_desc)
-
-	description_label.text = "[center]" + display_desc + "[/center]"
-	description_label.add_theme_color_override("default_color", Color("#E8E8E0")) 
-
-	var desc_size = 13 if view_mode != ViewMode.DETAIL else 11
-	var f_size_val = 11 if view_mode != ViewMode.DETAIL else 9
-	if view_mode == ViewMode.GRID: desc_size = 8
-	
-	description_label.add_theme_font_size_override("normal_font_size", int(desc_size * internal_scale))
-	
-	if view_mode == ViewMode.GRID:
-		description_label.visible = false
-		flavor_label.visible = not card_data.flavor_text.is_empty()
-	else:
-		description_label.visible = true
-		flavor_label.visible = not card_data.flavor_text.is_empty()
-	
-	if flavor_label.visible:
-		var f_size_str = str(int(f_size_val * internal_scale))
-		var corrupted_flavor = _corrupt_text(card_data.flavor_text, current_threshold, true)
-		flavor_label.text = "[center][font_size=" + f_size_str + "][color=#D4AF37][i]" + corrupted_flavor + "[/i][/color][/font_size][/center]"
-
-	var rarity_text = RARITY_NAMES.get(identity.rarity, "COMÚN")
-	footer_label.text = rarity_text + " · CLEA"
-	footer_label.add_theme_font_size_override("font_size", int(7 * internal_scale))
+	description_label.text = CardFaceRules.compact(self)
+	description_label.add_theme_color_override("default_color",RitualDesign.IVORY)
+	var size_text := 16 if view_mode != ViewMode.DETAIL else 20
+	if view_mode == ViewMode.GRID: size_text = 12
+	description_label.add_theme_font_size_override("normal_font_size",size_text)
+	description_label.add_theme_constant_override("line_separation",6)
+	description_label.add_theme_font_override("bold_font",RitualDesign.heading_font())
+	description_label.add_theme_font_override("italics_font",CombatPalette.secondary_font())
+	description_label.visible = true
+	flavor_label.visible = false
+	transforms_vbox.visible = false
+	footer_label.text = RARITY_NAMES.get(identity.rarity,"COMÚN")
+	footer_label.visible = view_mode == ViewMode.DETAIL
+	footer_label.add_theme_font_size_override("font_size",12)
+	_apply_ritual_face()
 	_apply_conviction_discount_visuals()
+
+var folio:Control
+func _apply_ritual_face() -> void:
+	var use_folio:=base_card_data.id.begins_with("bv_")
+	if use_folio or folio:
+		if not folio:
+			folio=preload("res://scripts/cards/folio_face.gd").new()
+			folio.card=self
+			visual_root.add_child(folio)
+			folio.z_index=5
+		folio.visible=use_folio and not is_madness_blocked and view_mode!=ViewMode.BACK
+		content_layer.visible=not use_folio and not is_madness_blocked
+		visual_root.get_node("BackgroundLayer").visible=not use_folio
+		if visual_root.has_node("RitualTrim"):visual_root.get_node("RitualTrim").visible=not use_folio
+		if use_folio:
+			folio.queue_redraw()
+			return
+	var bg: Control = visual_root.get_node("BackgroundLayer")
+	for node in ["GradientTop","GradientMid","GradientOverlay"]: bg.get_node(node).hide()
+	if not bg.has_node("ReadingShade"):
+		var shade := ColorRect.new();shade.name = "ReadingShade"
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bg.add_child(shade);shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var mat := ShaderMaterial.new();mat.shader = preload("res://shaders/card_readability.gdshader");shade.material = mat
+	if not visual_root.has_node("RitualTrim"):
+		var trim := RitualCardFrame.new();trim.name = "RitualTrim"
+		visual_root.add_child(trim);trim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var edge: StyleBoxFlat = border_panel.get_theme_stylebox("panel").duplicate()
+	edge.set_corner_radius_all(0);edge.set_border_width_all(0);edge.shadow_size = 0
+	edge.anti_aliasing = true
+	edge.border_color = Color(RitualDesign.GOLD,.7);border_panel.add_theme_stylebox_override("panel",edge)
+	var badge: PanelContainer = type_label.get_parent()
+	badge.add_theme_stylebox_override("panel",RitualDesign.box(Color(0,0,0,0),Color(0,0,0,0),0,0))
+	badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	type_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	type_label.add_theme_color_override("font_color",CombatPalette.intention("ATTACK" if card_data.card_type == CardData.CardType.ATTACK else ("BLOCK" if card_data.card_type == CardData.CardType.SKILL else ("SANITY_ATTACK" if card_data.card_type == CardData.CardType.SANITY else "BUFF"))))
+	type_label.add_theme_font_size_override("font_size",11 if view_mode != ViewMode.GRID else 9)
+	name_label.add_theme_font_override("font",RitualDesign.heading_font())
+	name_label.add_theme_font_size_override("font_size",18 if view_mode != ViewMode.DETAIL else 28)
+	if view_mode == ViewMode.GRID: name_label.add_theme_font_size_override("font_size",13)
+	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	name_label.max_lines_visible = 1
+	name_label.visible = true
+	var header: HBoxContainer = name_label.get_parent()
+	header.add_theme_constant_override("separation",8)
+	if cost_badge.get_parent()!=header:
+		cost_badge.reparent(header,false)
+		cost_badge.remove_theme_stylebox_override("panel")
+	if view_mode == ViewMode.HAND:
+		header.move_child(cost_badge,0)
+	else:
+		header.move_child(name_label,0);header.move_child(cost_badge,1)
+	name_label.custom_minimum_size.y = 28 if view_mode != ViewMode.DETAIL else 44
+	var mechanics: VBoxContainer = description_label.get_parent()
+	mechanics.get_node("StateIconsHBox").hide()
+	mechanics.get_node("Divider").hide()
+	mechanics.add_theme_constant_override("separation",8)
+	for side in ["left","right"]: content_layer.add_theme_constant_override("margin_"+side,16 if view_mode != ViewMode.GRID else 12)
+	content_layer.add_theme_constant_override("margin_top",14)
+	content_layer.add_theme_constant_override("margin_bottom",20)
+	var folio:=view_mode==ViewMode.HAND and RunState.letania and card_data.id.begins_with("bv_")
+	var column:=header.get_parent()
+	column.move_child(header,2 if folio else 0)
+	if folio:
+		name_label.add_theme_font_size_override("font_size",20)
+		description_label.add_theme_font_size_override("normal_font_size",18)
+		description_label.add_theme_constant_override("line_separation",3)
+		content_layer.add_theme_constant_override("margin_bottom",14)
+		header.add_theme_constant_override("separation",4)
+		for side in ["left","right"]: content_layer.add_theme_constant_override("margin_"+side,11)
+		type_label.add_theme_font_size_override("font_size",14)
+		cost_badge.reparent(visual_root,false)
+		cost_badge.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		cost_badge.position=Vector2(9,10)
+		cost_badge.size=Vector2(38,38)
+		badge.add_theme_constant_override("separation",0)
+		badge.size_flags_horizontal=Control.SIZE_SHRINK_END
+		content_layer.add_theme_constant_override("margin_top",16)
+		var badge_style:=RitualDesign.box(Color("091316e8"),Color("c49c52"),2,0)
+		badge_style.set_corner_radius_all(18)
+		cost_badge.add_theme_stylebox_override("panel",badge_style)
+		cost_label.add_theme_font_size_override("font_size",21)
+		cost_label.add_theme_color_override("font_color",Color("ffe4ad"))
+		name_label.add_theme_color_override("font_color",Color("ffda8f"))
 
 # Dibuja runas acumulativas sobre el arte según el umbral de cordura actual.
 # threshold 0 → sin runa
@@ -794,7 +934,7 @@ func _update_transformation_runes(scale_factor: float) -> void:
 	_rune_label = null
 
 	# Sin runa en Dorado (threshold 0)
-	if current_threshold <= 0:
+	if base_card_data.id.begins_with("bv_") or current_threshold <= 0:
 		return
 
 	# Una runa (ᛟ) por umbral cruzado
@@ -842,8 +982,7 @@ func _place_transformation_runes() -> void:
 	# reposicionamos sin esperar a otro repintado completo.
 	if not badge.resized.is_connected(_place_transformation_runes):
 		badge.resized.connect(_place_transformation_runes)
-	var card_top_y: float = visual_root.get_global_rect().position.y
-	var badge_bottom_rel: float = badge.get_global_rect().end.y - card_top_y
+	var badge_bottom_rel: float = (visual_root.get_global_transform().affine_inverse()*badge.get_global_transform()*badge.size).y
 	# Ignorar medidas basura: si los contenedores aún no hicieron layout,
 	# el fallback del offset_top (fijado al crear la runa) sigue en pie.
 	if badge_bottom_rel > 10.0:
@@ -865,20 +1004,28 @@ func _get_safe_cost_text(data: CardData) -> String:
 		push_warning("CardData '%s' tiene coste negativo: %d" % [data.resource_path, data.energy_cost])
 		return "?"
 
-	return _corrupt_text(str(data.energy_cost), current_threshold)
+	return str(data.energy_cost)
 
 func _apply_conviction_discount_visuals() -> void:
+	if folio:folio.queue_redraw()
 	if not is_node_ready(): return
 	if not is_instance_valid(conviction_discount_label): return
 
-	conviction_discount_label.visible = _conviction_discount_active
+	conviction_discount_label.visible = false
+	var in_folio:=cost_badge.get_parent()==visual_root
+	if in_folio:
+		cost_label.add_theme_color_override("font_color",Color("ffe4ad") if is_playable else Color("ffafa0"))
+		cost_badge.modulate=Color.WHITE
 	if not _conviction_discount_active:
 		if is_instance_valid(cost_label) and is_instance_valid(card_data):
 			cost_label.text = _get_safe_cost_text(card_data)
 		return
 
 	conviction_discount_label.text = "-1"
-	cost_label.text = _corrupt_text(str(_conviction_discount_cost), current_threshold)
+	cost_label.text = str(_conviction_discount_cost)
+	if in_folio:
+		cost_label.add_theme_color_override("font_color", Color("89f8de"))
+		return
 	cost_label.add_theme_color_override("font_color", Color("#0C0A08"))
 	cost_badge.modulate = Color(1.35, 1.2, 0.65)
 
@@ -958,7 +1105,7 @@ func _setup_video_art(path: String) -> void:
 		video_player.position.y = 0
 		
 		# Iniciar muteado a menos que sea modo detalle
-		video_player.volume_db = 0 if view_mode == ViewMode.DETAIL else -80
+		video_player.volume_db = -80
 		video_player.play()
 
 
@@ -970,3 +1117,29 @@ func stop_video() -> void:
 
 func _on_tooltip_dismissed() -> void:
 	tooltip_dismissed.emit()
+
+var dealing:=false
+var cover:Control
+func _deal():
+	dealing=true
+	var origin:=position
+	cover=preload("res://scripts/ui/ritual/folio_motion.gd").back(self)
+	pivot_offset=size/2
+	_tween=create_tween()
+	_tween.tween_method(func(p:float):
+		var folded:=minf(1,p/.37)
+		var opened:=clampf((p-.37)/.45,0,1)
+		var settle:=smoothstep(.82,1,p)
+		cover.visible=p<.37
+		scale=Vector2(lerpf(.33,.04,folded)+opened*.99,lerpf(.33,.81,folded)+opened*.22)-Vector2.ONE*.03*settle
+		var offset:=origin-target_pos
+		var hinge:=Vector2(.61*offset.x,-78)
+		position=target_pos+(offset-Vector2(0,91)).lerp(hinge,folded).lerp(Vector2(-8,-24),opened).lerp(Vector2.ZERO,settle)
+		rotation=lerpf(lerpf(lerpf(-.262,-.227,folded),.035,opened),target_rot,settle)
+		modulate.a=smoothstep(0,.08,p)
+	,0.0,1.0,.475)
+	_tween.tween_callback(func():
+		cover.queue_free()
+		dealing=false
+		_unlock_after_motion()
+	)

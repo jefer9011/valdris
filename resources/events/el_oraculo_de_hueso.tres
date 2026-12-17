@@ -3,14 +3,16 @@
 [ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
 [ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
 
+[ext_resource type="Texture2D" path="res://art/events/el_oraculo_de_hueso.png" id="variety_art"]
+
 [sub_resource type="Resource" id="Resource_opt_verdad"]
 script = ExtResource("1_opt")
 option_text = "La verdad"
-consequence_text = "+25 Cordura. +1 Fuerza."
+consequence_text = "+25 Cordura. Obtienes Hueso Veraz (+1 Fuerza al inicio de cada combate)."
 hidden_twist = "La verdad duele. También libera."
 effects = {
 "sanity": 25,
-"strength": 1
+"add_relic": "res://resources/relics/hueso_veraz.tres"
 }
 requirements = {}
 mini_game_outcome = "verdad"
@@ -40,6 +42,7 @@ mini_game_outcome = "vacio"
 
 [resource]
 script = ExtResource("2_event")
+illustration = ExtResource("variety_art")
 id = "el_oraculo_de_hueso"
 title = "El Oráculo de Hueso"
 description = "Un oráculo construido de vértebras apiladas te ofrece tres vasijas. Solo una contiene la verdad. Las otras dos también mienten."

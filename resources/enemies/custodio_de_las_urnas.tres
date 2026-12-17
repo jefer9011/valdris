@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/enemies/custodio_de_las_urnas.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+art_texture = ExtResource("2")
+enemy_name = "Custodio de las Urnas"
+combat_role = "Custodio"
+max_health = 30
+tactical_hint = "Otorga 6 de Escudo a todos los aliados en pie, incluido él. Su siguiente intención es un ataque de 9. El Escudo se pierde cuando cada objetivo empieza a actuar."
+second_wind = 0
+shield_penitent = false
+intentions = [
+  {
+    "name": "Círculo de urnas",
+    "type": "GUARD_ALL",
+    "value": 6,
+    "description": "Todos los aliados en pie ganan 6 de Escudo."
+  },
+  {
+    "name": "Golpe del guardián",
+    "type": "ATTACK",
+    "value": 9,
+    "description": "Hace 9 de daño."
+  }
+]

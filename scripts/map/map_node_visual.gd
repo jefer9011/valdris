@@ -1,126 +1,95 @@
 extends Control
-
 signal node_selected(node_data: MapNodeData)
-
+signal node_focused(node_data: MapNodeData)
+signal node_unfocused(node_data: MapNodeData)
 var node_data: MapNodeData
-var breath_tween: Tween
-
-@onready var aura: TextureRect = $Aura
-@onready var icon_label: Label = $Visuals/IconLabel
+var selected := false
+var hovered := false
+var glow := 0.0
+var _hover_tween: Tween
 @onready var button: Button = $Button
-@onready var background_panel: Panel = $BackgroundPanel
-@onready var tooltip: PanelContainer = $Tooltip
-@onready var tooltip_label: Label = $Tooltip/Margin/Label
+@onready var glyph: TextureRect = $Glyph
+@onready var caption: Label = $Caption
+@onready var state_label: Label = $State
 
-const COLOR_GOLD = Color("#C8A84B") # Dorado quemado/opaco (Standard de cartas)
-const COLOR_GOLD_BRIGHT = Color("#EBC259") # Dorado iluminado (sin HDR excesivo)
-const COLOR_VISITED = Color("#5C4B2B")
-const COLOR_LOCKED = Color("#1A1A1A") # Near black for background
-const ICON_COLOR_DARK = Color("#1A1A1A")
-const ICON_COLOR_LIGHT = Color("#C8A84B")
-
-const OCCULT_SYMBOLS = ["𒀭", "𒆠", "𒈨", "𒈾", "𒃻", " машиналарын", "𒅒", "𒈙", "原始内容存档", "𒎕", "𒎙"]
+func _ready() -> void:
+	theme = RitualDesign.get_theme()
+	button.focus_entered.connect(_on_button_mouse_entered)
+	button.focus_exited.connect(_on_button_mouse_exited)
+	button.draw.connect(_draw_focus)
+	button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
 
 func setup(data: MapNodeData) -> void:
 	node_data = data
-	
-	# Set icon and tooltip based on type
-	match node_data.type:
-		MapNodeData.NodeType.COMBAT:
-			icon_label.text = "⚔"
-			tooltip_label.text = "Prueba de Sangre"
-		MapNodeData.NodeType.REST:
-			icon_label.text = "⛺"
-			tooltip_label.text = "Refugio del Sol"
-		MapNodeData.NodeType.EVENT:
-			# 15% de probabilidad de La Sigila Amarilla (🜏) o runas mesopotámicas
-			if randf() < 0.15:
-				icon_label.text = "🜏"
-				icon_label.add_theme_color_override("font_color", Color(1.4, 1.1, 0.2)) # Signo Amarillo brillante
-				tooltip_label.text = "La Sigila de Carcosa"
-			else:
-				icon_label.text = OCCULT_SYMBOLS.pick_random()
-				tooltip_label.text = "Augurio Desconocido"
-		MapNodeData.NodeType.BOSS:
-			icon_label.text = "💀"
-			tooltip_label.text = "El Rey de Amarillo"
-		MapNodeData.NodeType.ELITE:
-			icon_label.text = "✦"
-			tooltip_label.text = "Élite: Reliquia Garantizada"
-	
+	glyph.texture = MapRitualDesign.ICONS[data.type]
+	caption.text = MapRitualDesign.caption(data.type)
+	if preload("res://scripts/map/verde.gd").green():
+		for label in [caption,state_label]:
+			label.add_theme_constant_override("outline_size",6)
+			label.add_theme_color_override("font_outline_color",Color("#140f0b"))
+	button.accessibility_name = MapRitualDesign.title(data.type)
 	update_visuals()
 
 func is_visible_for_sanity(sanity: int) -> bool:
 	return sanity >= node_data.sanity_requirement_min and sanity <= node_data.sanity_requirement_max
 
 func update_visuals() -> void:
-	if breath_tween:
-		breath_tween.kill()
-	self.scale = Vector2.ONE
-	tooltip.modulate.a = 0
-	tooltip.position.y = -60
-	
-	# Carcosa Visual Logic
-	var is_carcosa = node_data.sanity_requirement_max <= 25
-	var is_conviction = node_data.sanity_requirement_min >= 75
-	
-	if is_carcosa:
-		background_panel.self_modulate = Color(0.4, 0.1, 0.5) # Púrpura/Negro Carcosa
-		icon_label.add_theme_color_override("font_color", Color(1.5, 1.2, 0.2)) # Amarillo brillante
-	elif is_conviction:
-		background_panel.self_modulate = Color(0.9, 0.8, 0.2) # Oro brillante
-		icon_label.add_theme_color_override("font_color", Color(0.1, 0.1, 0.1))
-	
-	if node_data.is_visited:
-		background_panel.self_modulate = COLOR_VISITED
-		icon_label.add_theme_color_override("font_color", ICON_COLOR_DARK)
-		button.disabled = true
-		aura.modulate.a = 0
-	elif node_data.is_available:
-		background_panel.self_modulate = COLOR_GOLD
-		icon_label.add_theme_color_override("font_color", ICON_COLOR_DARK)
-		button.disabled = false
-		aura.modulate.a = 0.6 # Aura más visible para salas elegibles
-		_start_breathing()
-	else:
-		background_panel.self_modulate = COLOR_LOCKED
-		icon_label.add_theme_color_override("font_color", COLOR_VISITED) # Faded icon
-		button.disabled = true
-		aura.modulate.a = 0
+	# Un destino futuro puede inspeccionarse; el controlador valida antes de viajar.
+	button.disabled = false
+	button.focus_mode = Control.FOCUS_ALL if node_data.is_available and not node_data.is_visited else Control.FOCUS_NONE
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if node_data.is_available and not node_data.is_visited else Control.CURSOR_HELP
+	var color := MapRitualDesign.accent(node_data.type)
+	glyph.self_modulate = color if node_data.is_available else RitualDesign.MUTED.darkened(.3)
+	caption.add_theme_color_override("font_color",RitualDesign.IVORY if node_data.is_available else (Color("#decea9") if preload("res://scripts/map/verde.gd").green() else RitualDesign.MUTED.darkened(.25)))
+	state_label.text = "AQUÍ" if selected else ("RECORRIDO" if node_data.is_visited else ("ELEGIR" if node_data.is_available else ""))
+	state_label.add_theme_color_override("font_color",RitualDesign.GOLD)
+	queue_redraw()
 
-func _start_breathing() -> void:
-	breath_tween = create_tween().set_loops()
-	breath_tween.tween_property(self, "scale", Vector2(1.08, 1.05), 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	breath_tween.tween_property(self, "scale", Vector2(0.92, 0.95), 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+func _draw() -> void:
+	if not node_data: return
+	var center := Vector2(60,48)
+	var outline := RitualDesign.BRONZE.darkened(.25)
+	if node_data.is_available or selected: outline = MapRitualDesign.accent(node_data.type)
+	if hovered: outline = RitualDesign.GOLD
+	if node_data.is_available and not node_data.is_visited:
+		draw_circle(center,46,Color(outline,.055 + glow*.06))
+		draw_arc(center,45,0,TAU,48,Color(outline,.35 + glow*.35),1,true)
+	var points := PackedVector2Array()
+	for i in 8: points.append(center+Vector2.from_angle(TAU*i/8+PI/8)*37)
+	draw_colored_polygon(points,RitualDesign.STONE if node_data.is_available else RitualDesign.INK)
+	points.append(points[0])
+	draw_polyline(points,outline,2 if node_data.is_available or selected or hovered else 1,true)
+	if selected:
+		draw_circle(center+Vector2(0,-48),3,RitualDesign.GOLD)
+	if node_data.is_visited:
+		draw_line(center+Vector2(18,22),center+Vector2(23,27),RitualDesign.GOLD,2,true)
+		draw_line(center+Vector2(23,27),center+Vector2(33,16),RitualDesign.GOLD,2,true)
+
+func _draw_focus() -> void:
+	if button.has_focus():
+		button.draw_style_box(theme.get_stylebox("focus","RitualChoice"),Rect2(Vector2(2,2),button.size-Vector2(4,4)))
 
 func _on_button_pressed() -> void:
-	node_selected.emit(node_data)
+	if node_data.is_available and not node_data.is_visited: node_selected.emit(node_data)
+	else: node_focused.emit(node_data)
 
 func _on_button_mouse_entered() -> void:
-	if not button.disabled:
-		if breath_tween: breath_tween.pause()
-		
-		var hover_tween = create_tween().set_parallel(true)
-		# 1. Glow illumination
-		hover_tween.tween_property(background_panel, "self_modulate", COLOR_GOLD_BRIGHT, 0.1)
-		hover_tween.tween_property(aura, "modulate:a", 0.9, 0.1)
-		# 2. Scale
-		hover_tween.tween_property(self, "scale", Vector2(1.25, 1.25), 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		# 3. Tooltip fade & slide
-		hover_tween.tween_property(tooltip, "modulate:a", 1.0, 0.15)
-		hover_tween.tween_property(tooltip, "position:y", -80, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	hovered = true
+	if _hover_tween: _hover_tween.kill()
+	_hover_tween = create_tween().set_parallel(true)
+	_hover_tween.tween_property(self,"glow",1.0,.15)
+	_hover_tween.tween_property(glyph,"scale",Vector2(1.08,1.08),.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_hover_tween.tween_method(func(_v): queue_redraw(),0.0,1.0,.15)
+	node_focused.emit(node_data)
+	queue_redraw()
 
 func _on_button_mouse_exited() -> void:
-	if not button.disabled:
-		var exit_tween = create_tween().set_parallel(true)
-		# 1. Reset Glow
-		exit_tween.tween_property(background_panel, "self_modulate", COLOR_GOLD, 0.1)
-		exit_tween.tween_property(aura, "modulate:a", 0.6, 0.1)
-		# 2. Scale
-		exit_tween.tween_property(self, "scale", Vector2(1.0, 1.0), 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		# 3. Tooltip fade & reset position
-		exit_tween.tween_property(tooltip, "modulate:a", 0.0, 0.1)
-		exit_tween.tween_property(tooltip, "position:y", -60, 0.1)
-		
-		exit_tween.set_parallel(false)
-		exit_tween.tween_callback(func(): if breath_tween: breath_tween.play())
+	if button.has_focus() or Rect2(Vector2.ZERO,size).has_point(get_local_mouse_position()): return
+	hovered = false
+	if _hover_tween: _hover_tween.kill()
+	_hover_tween = create_tween().set_parallel(true)
+	_hover_tween.tween_property(self,"glow",0.0,.12)
+	_hover_tween.tween_property(glyph,"scale",Vector2.ONE,.12)
+	_hover_tween.tween_method(func(_v): queue_redraw(),0.0,1.0,.12)
+	node_unfocused.emit(node_data)
+	queue_redraw()

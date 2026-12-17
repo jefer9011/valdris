@@ -16,6 +16,7 @@ var is_active: bool = false
 var current_target: Node = null
 var current_hover_target: Node = null
 var current_hover_is_valid: bool = false
+var zones: Callable
 var target_validator: Callable
 
 const VALID_COLOR := Color(0.95, 0.76, 0.28, 0.95)
@@ -23,21 +24,26 @@ const INVALID_COLOR := Color(1.0, 0.18, 0.12, 0.95)
 
 func _ready() -> void:
 	visible = false
+	line.hide()
+	head.hide()
 	line.points = []
 	for i in range(points_count):
 		line.add_point(Vector2.ZERO)
 
+func _input(event:InputEvent):
+	if is_active and event is InputEventMouseMotion:
+		target_pos = get_global_transform_with_canvas().affine_inverse()*event.position
+
 func _process(_delta: float) -> void:
 	if not is_active: return
 	
-	target_pos = get_local_mouse_position()
+	_check_for_targets(target_pos)
 	update_curve()
-	_check_for_targets()
 
-func _check_for_targets() -> void:
+func _check_for_targets(at: Vector2 = get_global_mouse_position()) -> void:
 	var space_state = get_world_2d().direct_space_state
 	var query = PhysicsPointQueryParameters2D.new()
-	query.position = get_global_mouse_position()
+	query.position = at
 	query.collide_with_areas = true
 	query.collision_mask = target_mask
 	
@@ -53,6 +59,14 @@ func _check_for_targets() -> void:
 			if potential_target.has_signal("targeted"):
 				new_hover_target = potential_target
 	
+	if zones.is_valid():
+		var zone = zones.call(at)
+		if zone != null: new_hover_target = zone
+	if not new_hover_target:
+		for candidate in anchors:
+			if is_instance_valid(candidate) and at.distance_to(anchors[candidate]) < 51:
+				new_hover_target = candidate
+				break
 	var new_hover_is_valid := false
 	if is_instance_valid(new_hover_target):
 		new_hover_is_valid = true
@@ -78,6 +92,7 @@ func _check_for_targets() -> void:
 
 func start_targeting(from_pos: Vector2, validator: Callable = Callable()) -> void:
 	start_pos = from_pos
+	target_pos=from_pos
 	global_position = Vector2.ZERO
 	target_validator = validator
 	is_active = true
@@ -96,33 +111,67 @@ func stop_targeting() -> Node:
 	current_hover_target = null
 	current_hover_is_valid = false
 	target_validator = Callable()
+	anchors.clear()
+	origin = Callable()
 	return final_target
 
 func is_over_invalid_target() -> bool:
 	return is_instance_valid(current_hover_target) and not current_hover_is_valid
 
+var anchors:Dictionary = {}
+var origin:Callable
+var friendly:=false
+var neck:Node
+var eye:Node
+
 func update_curve() -> void:
-	var mid_point = (start_pos + target_pos) / 2.0
-	# El punto de control se desplaza hacia arriba para crear el arco
-	# La altura del arco escala un poco con la distancia
-	var dist = start_pos.distance_to(target_pos)
-	var dynamic_height = clamp(dist * 0.5, 50, curve_height)
-	var control_point = mid_point + Vector2.UP * dynamic_height
-	
-	for i in range(points_count):
-		var t = float(i) / (points_count - 1)
-		var q0 = start_pos.lerp(control_point, t)
-		var q1 = control_point.lerp(target_pos, t)
-		var bezier_point = q0.lerp(q1, t)
-		line.set_point_position(i, bezier_point)
-	
-	# Actualizar la punta de la flecha
-	head.position = target_pos
-	
-	# Rotar la punta hacia la dirección del último segmento
-	if points_count >= 2:
-		var last_dir = (target_pos - line.get_point_position(points_count - 2)).normalized()
-		head.rotation = last_dir.angle() + PI/2
+	if origin.is_valid(): start_pos=origin.call()
+	queue_redraw()
+
+func _draw():
+	if not is_active:return
+	var t:=Time.get_ticks_msec()*.001
+	var ink:=Color("8ce3d8") if friendly else Color("ffd788")
+	var dest:=target_pos
+	var gap:=2.
+	for actor in anchors:
+		if not is_instance_valid(actor):continue
+		var focus:bool=actor==current_target
+		var center:Vector2=anchors[actor]
+		var r:=42. if actor==neck else 50.
+		if focus:
+			dest=center
+			r=43. if actor==neck else (83. if actor==eye else 58.)
+			if actor==neck: ink=Color("e2bdff")
+			gap=r+15.
+			draw_arc(center,r+6.,0,TAU,72,Color(ink,.65),1.2,true)
+		var col:=ink if focus else Color("f0d39b")
+		for i in 4:
+			var a:=i*PI/2+.12*sin(t*2)
+			var v:=Vector2.from_angle(a)
+			var side:=v.orthogonal()*4
+			var p:=center+v*(r+2.)
+			draw_arc(center,r,a-.37,a+.37,16,Color("130d11aa"),5,true)
+			draw_arc(center,r,a-.37,a+.37,16,col,3 if focus else 2,true)
+			draw_colored_polygon(PackedVector2Array([p-v*9,p-side,p+v*13,p+side]),col)
+	var d:=dest-start_pos
+	if d.length()<42:return
+	var bend:=minf(250.,d.length()*.38)
+	var a:=start_pos+Vector2(.16*d.x,-bend)
+	var b:=dest-Vector2(.32*d.x,minf(100.,bend*.35)+.39*d.y)
+	var axis:=(dest-b).normalized()
+	var tip:=dest-axis*gap
+	var points:=PackedVector2Array()
+	for i in 49: points.append(start_pos.bezier_interpolate(a,b,tip,i/48.))
+	for layer in [[11.,Color("130d11d9")],[6.,ink],[3.,Color("644321")],[1.2,Color("fffbe6")]]:
+		draw_polyline(points,layer[1],layer[0],true)
+	for i in 11:
+		draw_circle(start_pos.bezier_interpolate(a,b,tip,fmod(i/11.+t*.45,1.)),3.3,Color("fff6cd"))
+	var wing:=axis.orthogonal()*16
+	var arrow:=PackedVector2Array([tip,tip-axis*40-wing,tip-axis*28,tip-axis*40+wing])
+	draw_colored_polygon(arrow,ink)
+	arrow.append(tip)
+	draw_polyline(arrow,Color("261707"),2.5,true)
 
 func _clear_hover_feedback() -> void:
 	if current_hover_is_valid and is_instance_valid(current_hover_target) and current_hover_target.has_method("_highlight"):

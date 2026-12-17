@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/testigo/capilla.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+enemy_name = "Bailarín del Velo"
+combat_role = "Jefe"
+tactical_hint = "Alterna tres tiempos. Con 39 PV o menos entra en Coda y suma 3 de daño."
+max_health = 78
+art_texture = ExtResource("1_art")
+intentions = [
+{"name":"Filo a compás","type":"ATTACK","value":14,"description":"Desde tu tercera carta, Filo suma 8 de daño."},
+{"name":"Contradanza","type":"ATTACK","value":24,"description":"Tu primer ataque suma 2. Con dos ataques, Contradanza pierde 12 de daño."},
+{"name":"Llanto inverso","type":"ATTACK","value":17,"description":"Absorbe 9 de daño para evitar perder 8 de cordura adicionales."}
+]

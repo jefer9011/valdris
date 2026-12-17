@@ -3,15 +3,18 @@
 [ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1_rdscript"]
 [ext_resource type="Script" path="res://scripts/relics/relic_effect_moneda_de_ur.gd" id="2_effect"]
 
+[ext_resource type="Texture2D" path="res://art/relics/verde/moneda_de_ur.svg" id="3_icon"]
+
 [sub_resource type="Resource" id="Effect_moneda"]
 script = ExtResource("2_effect")
 
 [resource]
 script = ExtResource("1_rdscript")
 id = "moneda_de_ur"
+icon = ExtResource("3_icon")
 relic_name = "Moneda de Ur"
 description = "Gana +1 de energía adicional al inicio de cada turno."
-flavor_text = "El comercio de almas es la moneda más estable de Mesopotamia."
+flavor_text = "En el último peaje de Valdris, el cobrador pidió un recuerdo a cambio."
 rarity = 1
 is_cursed = false
 effect = SubResource("Effect_moneda")

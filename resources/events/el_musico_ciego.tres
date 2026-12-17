@@ -41,6 +41,7 @@ mini_game_outcome = ""
 
 [resource]
 script = ExtResource("2_event")
+music_mood = 1
 id = "el_musico_ciego"
 title = "El Músico Ciego"
 description = "Un músico toca un instrumento sin cuerdas. La música es perfectamente audible. Te hace llorar sin saber por qué."

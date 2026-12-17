@@ -17,7 +17,7 @@ var _bg_style: StyleBoxFlat
 
 func _ready() -> void:
 	# Crear estilo de fondo (Altar de Piedra)
-	_bg_style = StyleBoxFlat.new()
+	_bg_style = RitualDesign.box(RitualDesign.STONE, RitualDesign.BRONZE, 1, 20)
 	_bg_style.bg_color = Color(0.08, 0.08, 0.08, 0.9)
 	_bg_style.border_width_left = 2
 	_bg_style.border_width_right = 2
@@ -39,8 +39,8 @@ func _ready() -> void:
 	add_child(vbox)
 	
 	_icon_rect = TextureRect.new()
-	_icon_rect.custom_minimum_size = Vector2(110, 110)
-	_icon_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	_icon_rect.custom_minimum_size = Vector2(140, 140)
+	_icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	vbox.add_child(_icon_rect)
 	
@@ -50,8 +50,9 @@ func _ready() -> void:
 	_name_lbl = RichTextLabel.new()
 	_name_lbl.bbcode_enabled = true
 	_name_lbl.fit_content = true
-	_name_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_name_lbl.add_theme_font_size_override("normal_font_size", 20)
+	_name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_name_lbl.add_theme_font_size_override("normal_font_size", 24)
+	_name_lbl.add_theme_font_override("normal_font", RitualDesign.heading_font())
 	vbox.add_child(_name_lbl)
 	
 	_rarity_lbl = Label.new()
@@ -61,15 +62,15 @@ func _ready() -> void:
 	
 	_desc_lbl = Label.new()
 	_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_desc_lbl.add_theme_font_size_override("font_size", 14)
-	_desc_lbl.custom_minimum_size = Vector2(220, 80)
+	_desc_lbl.add_theme_font_size_override("font_size", 18)
+	_desc_lbl.custom_minimum_size = Vector2(270, 105)
 	vbox.add_child(_desc_lbl)
 	
 	_flavor_lbl = RichTextLabel.new()
 	_flavor_lbl.bbcode_enabled = true
 	_flavor_lbl.fit_content = true
-	_flavor_lbl.add_theme_font_size_override("normal_font_size", 11)
-	_flavor_lbl.add_theme_color_override("default_color", Color(0.65, 0.6, 0.5))
+	_flavor_lbl.add_theme_font_size_override("normal_font_size", 15)
+	_flavor_lbl.add_theme_color_override("default_color", RitualDesign.MUTED)
 	vbox.add_child(_flavor_lbl)
 	
 	# Espaciador para empujar el botón al fondo
@@ -81,16 +82,21 @@ func _ready() -> void:
 	_select_btn = Button.new()
 	_select_btn.custom_minimum_size = Vector2(0, 44)
 	_select_btn.text = "RECOGER"
+	_select_btn.theme_type_variation = "RitualPrimary"
 	_select_btn.pressed.connect(func():
 		_select_btn.disabled = true
 		_select_btn.text = "RECOGIDA"
 		selected.emit()
 	)
 	vbox.add_child(_select_btn)
+	if RunState.letania:
+		_select_btn.text="Recoger"
+		preload("res://scripts/ui/ritual/metal.gd").button(_select_btn,true)
+		_select_btn.custom_minimum_size.y=50
 
 	# Asegurar que el panel se expanda verticalmente para que el spacer funcione
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	custom_minimum_size.y = 520 # Altura mínima consistente
+	custom_minimum_size = Vector2(320, 520) # Altura mínima consistente
 
 	# Hover effects
 	mouse_entered.connect(_on_mouse_entered)
@@ -115,7 +121,7 @@ func setup(relic: RelicData) -> void:
 	
 	var name_text = relic.relic_name.to_upper()
 	if is_madness or relic.is_cursed:
-		name_text = "[center][shake rate=20.0 level=5]%s[/shake][/center]" % name_text
+		name_text = "[center]%s[/center]" % name_text
 	else:
 		name_text = "[center]%s[/center]" % name_text
 		
@@ -160,9 +166,9 @@ func _rarity_text(rarity: int) -> String:
 
 func _rarity_color(rarity: int) -> Color:
 	match rarity:
-		RelicData.Rarity.COMUN:      return Color(0.55, 0.53, 0.50)
-		RelicData.Rarity.POCO_COMUN: return Color(0.15, 0.55, 0.20)
-		RelicData.Rarity.RARA:       return Color(0.15, 0.30, 0.75)
-		RelicData.Rarity.JEFE:       return Color(0.60, 0.05, 0.65)
+		RelicData.Rarity.COMUN:      return RitualDesign.MUTED
+		RelicData.Rarity.POCO_COMUN: return Color("#9CBB94")
+		RelicData.Rarity.RARA:       return Color("#A3BDD1")
+		RelicData.Rarity.JEFE:       return Color("#BEA6C7")
 		RelicData.Rarity.TIENDA:     return Color(0.70, 0.60, 0.10)
 	return Color(0.3, 0.3, 0.3)

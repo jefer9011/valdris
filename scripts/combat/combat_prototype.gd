@@ -44,8 +44,9 @@ var current_target: Node = null
 var active_tooltips: Array[Tooltip] = []
 var active_powers: Array[Dictionary] = [] # [{ "data": CardData, "duration": int }]
 var delayed_effects: Array[Dictionary] = [] # [{ "type": String, "amount": int, "source": String }]
-var current_inspection_index: int = -1
-var current_inspection_list: Array[CardData] = []
+var inspector := preload("res://scripts/ui/combat_card_inspector.gd").new()
+var _tooltip_generation := 0
+var _tooltip_owner: Control
 var _skip_intro_callable: Callable
 var codex_ui: CodexUI = null
 var _pause_menu: Node = null
@@ -62,16 +63,78 @@ var starting_deck: Array[CardData] = [
 
 var energy: int = 3
 var player_max_health: int = 50
-var player_current_health: int = 50
+var player_current_health: int = 50:
+	set(value):
+		if RunState.letania and turn_count>0 and not _restoring_snapshot and value<player_current_health:
+			bv.herida(player_current_health-value)
+		player_current_health=value
 var player_block: int = 0
 var player_strength: int = 0
 var player_vulnerable_turns: int = 0
 var player_weak_turns: int = 0
+var captain
+var dancer
+var ring
+const Green=preload("res://scripts/map/verde.gd")
+var harvest
+var interpreter
+var witness
+var escucha
+var epilogue
 var turn_count: int = 0
 var cards_played_this_turn: int = 0
 var sanity_manager: SanityManager
 var is_player_turn: bool = true
 var is_conviccion_active: bool = false
+var bv := preload("res://scripts/combat/letania.gd").new()
+var _bonus_in_play := 0
+
+func toggle_letania() -> void:
+	if not RunState.letania or not bv.carga or not _help_available(): return
+	if fsm.current_state != CombatStateMachine.State.PLAYER_TURN or _action_in_progress or _eye_action_pending: return
+	bv.preparada = not bv.preparada
+	_update_hand_playability()
+	if bv.preparada:
+		player_visual.pulse_passive_icon()
+		player_visual.clea.effect("fx5")
+
+func _refresh_letania() -> void:
+	if not RunState.letania or not combat_ui.ritual_layout: return
+	var button := combat_ui.ritual_layout.faith
+	if not is_instance_valid(button): return
+	var state := "F · Cancelar −1" if bv.preparada else ("F · Preparar −1" if bv.carga else ("Agotada" if bv.recargada else "Plegaria ≥50"))
+	button.text=("Convicción  −1" if bv.preparada else "Convicción")+"\n"+state
+	
+	var layout := combat_ui.ritual_layout
+	if layout.counters:
+		layout.counters.text="Luz  %d/3    Heridas  %d/6%s"%[bv.luz,bv.dolor,(" · Sello" if bv.serena else "")+(" · Ascua" if bv.ascua else "")]
+	layout.conviction_help="Plegaria Menor prepara Convicción si terminas con 50 o más de cordura. Si la carga está vacía, la recuperas una vez por combate.\nF prepara o cancela el descuento. Tu próxima carta de coste positivo este turno cuesta 1 menos."
+	layout.chain_help="Pira +%d · Represalia +%d · Golpe +%d · Avanzar +%d · Égida +%d"%[3*mini(3,deck_manager.exhaust_pile.size()),mini(bv.salvado,9),4 if bv.fe else 0,5 if bv.martirio else 0,5 if bv.herejia else 0]
+	button.add_theme_color_override("font_disabled_color",Color("#ccb895"))
+	button.add_theme_font_size_override("font_size",18)
+	button.disabled = not bv.carga
+
+var _action_in_progress: bool = false
+var _restoring_snapshot: bool = false
+var sacrifices_played_this_turn: int = 0
+var temporary_strength: int = 0
+var next_attack_discount: int = 0
+var next_attack_multiplier: int = 1
+var next_attack_ignores_block: bool = false
+var _current_attack_multiplier: int = 1
+var _current_ignore_block: bool = false
+var _preview_card: CardVisual
+var _enemy_turn_active: bool = false
+var encounter_names: Array[String] = []
+var last_played_card_name: String = ""
+var last_action_was_madness: bool = false
+var _final_boss_victory: bool = false
+var _results_navigation_started: bool = false
+var _eye_action_pending: bool = false
+var madness_impulse_resolved: bool = false
+var _eye_banner: VBoxContainer
+var _eye_banner_title: Label
+var _eye_banner_detail: Label
 
 var status_descriptions: Dictionary = {
 	"strength": {
@@ -120,23 +183,31 @@ func _ready() -> void:
 		enemy_res = load(enemies_pool.pick_random())
 		
 	var e_name: String = enemy_res.enemy_name if enemy_res else "Ente Desconocido"
+	encounter_names = [e_name]
+	var saved_enemy: Dictionary = RunState.combat_state.get("enemy",{})
+	var saved_hp := int(saved_enemy.get("hp",RunState.combat_state.get("enemy_hp",enemy_res.max_health)))
+	var saved_max := int(saved_enemy.get("max_hp",125 if not RunState.combat_state.is_empty() and enemy_res.phase_two_health_ratio > 0 else enemy_res.max_health))
+	var resume_phase_two := bool(saved_enemy.get("phase_two",enemy_res.phase_two_health_ratio > 0 and saved_hp > 0 and float(saved_hp)/maxi(1,saved_max) <= enemy_res.phase_two_health_ratio))
+	AudioManager.set_context("vals" if RunState.current_enemy_path == "res://resources/umbral/bailarin.tres" else AudioManager.combat_context(enemy_res,resume_phase_two))
 
 	RunState.is_in_combat = true
 	var is_restoring: bool = not RunState.combat_state.is_empty()
 	if not is_restoring:
-		_play_combat_intro(e_name)
+		RunState.record_metric("combat_started", {"enemy": enemy_res.resource_path if enemy_res else "unknown"})
+		if not RunState.letania:_play_combat_intro(e_name)
 
 	# Inicializar material de shader
 	sanity_material = ShaderMaterial.new()
 	sanity_material.shader = preload("res://shaders/sanity_effects.gdshader")
 	sanity_rect.material = sanity_material
 	
+	
 	# Inicializar timer de murmullos
 	murmur_timer = Timer.new()
 	murmur_timer.wait_time = 3.0
 	murmur_timer.timeout.connect(_spawn_random_murmur)
 	add_child(murmur_timer)
-	murmur_timer.start()
+	if not RunState.letania:murmur_timer.start()
 
 	# Load from RunState if it has data
 	if not RunState.current_deck.is_empty():
@@ -154,7 +225,9 @@ func _ready() -> void:
 	# Inicializar sistema de cordura
 	sanity_manager = SanityManager.new()
 	sanity_manager.max_sanity = RunState.player_max_sanity
+	sanity_manager.set_block_signals(true)
 	sanity_manager.current_sanity = RunState.player_current_sanity
+	sanity_manager.set_block_signals(false)
 	add_child(sanity_manager)
 	RelicManager.set_combat_context(self, sanity_manager)
 	
@@ -163,42 +236,18 @@ func _ready() -> void:
 		_update_player_sanity_ui()
 		_update_player_status_ui()
 
-		# Lógica para poderes que reaccionan a pérdida de cordura (Fragmento de Carcosa)
-		if val < 0:
-			for power in active_powers:
-				var p_data = power.data
-				if p_data.strength_on_sanity_loss > 0:
-					player_strength += p_data.strength_on_sanity_loss
-					_flash_status("PODER: +" + str(p_data.strength_on_sanity_loss) + " FUERZA")
-					_update_player_status_ui()
-
-		# Heartbeat dinámico: aparece al bajar al 40% de cordura
-		var pct = float(sanity_manager.current_sanity) / float(sanity_manager.max_sanity)
-		if pct < 0.40:
-			if not AudioManager.is_loop_active(AudioManager.SFX_HEARTBEAT):
-				AudioManager.play_loop(AudioManager.SFX_HEARTBEAT)
-			var hb_vol = lerp(-22.0, -10.0, (0.40 - pct) / 0.40)
-			AudioManager.update_loop_params(AudioManager.SFX_HEARTBEAT, hb_vol, 1.0)
-		else:
-			AudioManager.stop_loop(AudioManager.SFX_HEARTBEAT)
+		AudioManager.sync_sanity(sanity_manager.get_threshold(), float(sanity_manager.current_sanity) / sanity_manager.max_sanity)
 	)
+	sanity_manager.sanity_delta_changed.connect(func(delta: int):
+		if delta >= 0 or _restoring_snapshot: return
+		for power in active_powers:
+			player_strength += power.data.strength_on_sanity_loss
+		_update_player_status_ui()
+	)
+
 	sanity_manager.threshold_changed.connect(func(threshold):
 		_update_sanity_visuals()
 		player_visual.update_passive_icon(threshold)
-		# Mostrar/ocultar ojo de locura
-		if threshold == SanityManager.Threshold.LOCURA:
-			madness_eye.show_eye()
-			# Whispers intensos en Locura
-			AudioManager.update_loop_params(AudioManager.MUSIC_WHISPERS, -12.0, 1.0)
-		elif threshold == SanityManager.Threshold.RABIA:
-			madness_eye.hide_eye()
-			# Iniciar capa de susurros suave al entrar en Rabia
-			if not AudioManager.is_loop_active(AudioManager.MUSIC_WHISPERS):
-				AudioManager.play_loop(AudioManager.MUSIC_WHISPERS)
-			AudioManager.update_loop_params(AudioManager.MUSIC_WHISPERS, -25.0, 1.0)
-		else:
-			madness_eye.hide_eye()
-			AudioManager.stop_loop(AudioManager.MUSIC_WHISPERS)
 	)
 	
 	player_visual.passive_tooltip_requested.connect(_on_passive_tooltip_requested)
@@ -213,45 +262,27 @@ func _ready() -> void:
 	var targeting_layer := CanvasLayer.new()
 	targeting_layer.layer = 80
 	targeting_layer.add_child(targeting_line)
+	targeting_line.target_changed.connect(_on_damage_preview_target_changed)
 	add_child(targeting_layer)
 
-	# FSM + deck: normal start or restore from save
-	fsm.setup(self)
-	if is_restoring:
-		_inject_combat_state()
-	else:
-		player_visual.setup(player_max_health, player_current_health, sanity_manager.max_sanity, sanity_manager.current_sanity)
-		player_visual.update_passive_icon(sanity_manager.get_threshold())
-		# Mostrar ojo si empieza en locura
-		if sanity_manager.get_threshold() == SanityManager.Threshold.LOCURA:
-			madness_eye.show_eye()
-		_update_energy_ui()
-		_update_player_sanity_ui()
-		_update_piles_ui()
-		_update_turn_ui()
-		_update_sanity_visuals()
-		combat_ui.set_status_text("TU TURNO")
-		deck_manager.setup(starting_deck)
-		if RunState.pending_strength_bonus > 0:
-			player_strength += RunState.pending_strength_bonus
-			RunState.pending_strength_bonus = 0
-		fsm.start_combat()
-		RelicManager.call_on_combat_start(self)
-		_spawn_relic_bar()
-	
+	_initialize_combat.call_deferred(is_restoring)
+
 	# Conexiones
 	combat_ui.turn_button.pressed.connect(_on_end_turn_pressed)
-	enemy.intent_tooltip_requested.connect(_on_enemy_intent_tooltip)
-	enemy.tooltip_dismissed.connect(_on_card_tooltip_dismissed)
-	enemy.status_tooltip_requested.connect(_on_status_tooltip_requested)
-	enemy.death.connect(func(): 
+	enemy.intent_tooltip_requested.connect(_on_enemy_intent_tooltip.bind(enemy))
+	enemy.tooltip_dismissed.connect(_on_tooltip_dismissed.bind(enemy))
+	enemy.status_tooltip_requested.connect(_on_status_tooltip_requested.bind(enemy))
+	enemy.health_changed.connect(func(hp: int, _maximum: int):
+		if not _restoring_snapshot: _sync_boss_phase()
+		_refresh_enemy_previews()
+		if hp > 0: return
 		ProgressionManager.add_stat("enemies_killed", 1)
 		RelicManager.call_on_enemy_killed(self)
 		_check_victory_condition()
 	)
 
-	player_visual.status_tooltip_requested.connect(_on_status_tooltip_requested)
-	player_visual.tooltip_dismissed.connect(_on_card_tooltip_dismissed)
+	player_visual.status_tooltip_requested.connect(_on_status_tooltip_requested.bind(player_visual))
+	player_visual.tooltip_dismissed.connect(_on_tooltip_dismissed.bind(player_visual))
 	
 	# Conexiones del Handler de Efectos
 	effect_handler.effect_logged.connect(log_event)
@@ -263,21 +294,19 @@ func _ready() -> void:
 	deck_manager.card_drawn.connect(_on_card_drawn)
 	deck_manager.shuffle_started.connect(_on_shuffle_started)
 
-	# Click en el overlay para cerrarlo
-	combat_ui.detail_overlay.gui_input.connect(func(event):
-		if event is InputEventMouseButton and event.pressed:
-			if event.button_index == MOUSE_BUTTON_LEFT:
-				_hide_card_detail()
-	)
-
-	combat_ui.detail_prev_btn.pressed.connect(_on_detail_prev_pressed)
-	combat_ui.detail_next_btn.pressed.connect(_on_detail_next_pressed)
+	add_child(inspector)
+	inspector.setup(combat_ui)
+	deck_viewer.inspection_requested.connect(_show_card_detail)
+	deck_viewer.visibility_changed.connect(_clear_tooltips)
 	# Resultados
 	results_ui.continue_pressed.connect(_on_victory_continue)
 	results_ui.restart_pressed.connect(_on_defeat_restart)
 	results_ui.reward_selected.connect(_on_reward_selected)
 	results_ui.relic_reward_selected.connect(_on_relic_reward_selected)
-	results_ui.skip_pressed.connect(_on_victory_continue)
+	results_ui.skip_pressed.connect(func():
+		RunState.record_metric("reward_skipped")
+		_on_victory_continue()
+	)
 	
 	# Herramientas de Desarrollo
 	debug_menu.set_sanity_requested.connect(func(v):
@@ -349,14 +378,90 @@ func _ready() -> void:
 				_add_card_to_hand(data)
 	)
 
-	# Asegurar que la música esté sonando (por si se entra directo a combate sin pasar por el menú)
-	if not AudioManager.is_loop_active(AudioManager.MUSIC_COMBAT):
-		AudioManager.play_loop(AudioManager.MUSIC_COMBAT)
-	# Sting de intro para el boss
-	if RunState.current_enemy_path.contains("la_congregacion"):
+	if enemy_res and enemy_res.phase_two_health_ratio > 0 and not is_restoring:
 		AudioManager.play(AudioManager.SFX_BOSS_INTRO)
 
+func _initialize_combat(is_restoring: bool) -> void:
+	# FSM + deck: normal start or restore from save
+	bv.carga = RunState.letania and RunState.player_current_sanity > 0
+	if RunState.current_enemy_path == "res://resources/umbral/testigo.tres":
+		witness = preload("res://scripts/combat/testigo.gd").new()
+		add_child(witness)
+		move_child(witness, $EnemyContainer.get_index()+1)
+		if not RunState.run_metrics.has("witness_id"):
+			RunState.record_metric("witness_enter")
+			RunState.run_metrics["witness_id"] = Crypto.new().generate_random_bytes(16).hex_encode()
+		witness.setup(self)
+	if RunState.current_enemy_path == "res://resources/umbral/capitan.tres":
+		captain = preload("res://scripts/combat/capitan.gd").new()
+		add_child(captain)
+		move_child(captain, $EnemyContainer.get_index()+1)
+		captain.setup(self, is_restoring)
+	if RunState.current_enemy_path == "res://resources/umbral/bailarin.tres":
+		dancer = preload("res://scripts/combat/bailarin.gd").new()
+		add_child(dancer)
+		move_child(dancer, $EnemyContainer.get_index()+1)
+		dancer.setup(self, is_restoring)
+	if RunState.current_enemy_path in ["res://resources/umbral/palido.tres","res://resources/umbral/jauria.tres"]:
+		ring = preload("res://scripts/combat/anillo.gd").new()
+		add_child(ring)
+		move_child(ring, $EnemyContainer.get_index()+1)
+		ring.pack = RunState.current_enemy_path.ends_with("/jauria.tres")
+	if RunState.current_enemy_path in ["res://resources/umbral/cosechador.tres","res://resources/umbral/segador.tres"]:
+		harvest = preload("res://scripts/combat/cosechador.gd").new()
+		ring = harvest
+		add_child(ring)
+		move_child(ring,$EnemyContainer.get_index()+1)
+	if RunState.current_enemy_path == "res://resources/umbral/interprete.tres":
+		interpreter = preload("res://scripts/combat/interprete.gd").new()
+		ring = interpreter
+		add_child(ring)
+		move_child(ring,$EnemyContainer.get_index()+1)
+	if RunState.letania:
+		escucha = preload("res://scripts/combat/escucha.gd").new()
+		add_child(escucha)
+		escucha.setup(self,is_restoring)
+		for actor in [player_visual.clea,ring,captain,dancer,witness,escucha]:
+			if actor and not actor.material:
+				var ink:=ShaderMaterial.new()
+				ink.shader=preload("res://scripts/ui/ritual/grabado.gdshader")
+				ink.set_shader_parameter("clea",actor==player_visual.clea)
+				actor.material=ink
+	fsm.setup(self)
+	if is_restoring:
+		_inject_combat_state()
+		if ring: ring.setup(self,true)
+		if dancer: dancer.restore(RunState.combat_state.get("bailarin",{}))
+		if captain: captain.restore(RunState.combat_state.get("capitan",{}))
+		if witness: witness.restore(RunState.combat_state.get("testigo", {}))
+		_sync_boss_phase(false)
+	else:
+		_sync_boss_phase(false)
+		_spawn_encounter_companions()
+		if ring: ring.setup(self,false)
+		player_visual.setup(player_max_health, player_current_health, sanity_manager.max_sanity, sanity_manager.current_sanity)
+		player_visual.update_passive_icon(sanity_manager.get_threshold())
+		# Mostrar ojo si empieza en locura
+		if not witness and sanity_manager.get_threshold() >= SanityManager.Threshold.RABIA:
+			madness_eye.show_eye()
+		_update_energy_ui()
+		_update_player_sanity_ui()
+		_update_piles_ui()
+		_update_turn_ui()
+		_update_sanity_visuals()
+		combat_ui.set_status_text("TU TURNO")
+		deck_manager.setup(starting_deck)
+		if RunState.pending_strength_bonus > 0:
+			player_strength += RunState.pending_strength_bonus
+			RunState.pending_strength_bonus = 0
+		RelicManager.call_on_combat_start(self)
+		fsm.start_combat()
+		_spawn_relic_bar()
+	_layout_enemies()
+	AudioManager.sync_sanity(sanity_manager.get_threshold(), float(sanity_manager.current_sanity) / sanity_manager.max_sanity)
+
 func _on_codex_button_pressed() -> void:
+	_clear_tooltips()
 	var ui := _get_codex_ui()
 	if is_instance_valid(ui):
 		ui.open()
@@ -382,99 +487,84 @@ func _on_toggle_log_pressed() -> void:
 func _on_clear_log_pressed() -> void:
 	combat_ui.clear_log()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
+		_cancel_card_drag()
+		if inspector.temporary: inspector.close()
+		_clear_tooltips()
+
+func _input(event: InputEvent) -> void:
+	if is_instance_valid(epilogue): return
+	if not is_node_ready() or combat_ui.detail_overlay.visible: return
+	if is_instance_valid(_pause_menu) or (is_instance_valid(codex_ui) and codex_ui.visible): return
+	if RunState.letania and event is InputEventKey and event.keycode == KEY_F and event.pressed and not event.echo:
+		if event.is_command_or_control_pressed() or event.alt_pressed: return
+		var owner_control := get_viewport().gui_get_focus_owner()
+		if owner_control is LineEdit or owner_control is TextEdit: return
+		toggle_letania()
+		get_viewport().set_input_as_handled()
+		return
+	var right: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT
+	if right or event.is_action_pressed("ui_cancel"):
+		if _cancel_card_drag():
+			get_viewport().set_input_as_handled()
+		return
+	if not (event is InputEventKey and event.keycode == KEY_Z and event.pressed and not event.echo): return
+	if event.is_command_or_control_pressed() or event.alt_pressed: return
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit: return
+	var card := CardVisual._currently_hovered_card
+	if not is_instance_valid(card) or not card.is_hovered:
+		card = focus as CardVisual
+	if not is_instance_valid(card) or card.is_dragging: return
+	var parent := card.get_parent()
+	if deck_viewer.visible:
+		if parent != deck_viewer.grid_container: return
+	elif results_ui.visible:
+		if parent != results_ui.cards_container: return
+	elif parent != combat_ui.hand_container: return
+	_show_card_detail(card, true)
+	if combat_ui.detail_overlay.visible: get_viewport().set_input_as_handled()
+
+func _cancel_card_drag() -> bool:
+	# Las cartas de área también se arrastran, aunque no dibujen una flecha.
+	for card in combat_ui.hand_container.get_children():
+		if card is CardVisual and card.is_dragging:
+			_preview_card = null
+			if targeting_line.is_active: targeting_line.stop_targeting()
+			card.cancel_drag()
+			card.set_combat_preview(get_card_damage_context(card.card_data))
+			_clear_tooltips()
+			return true
+	return false
+
 func _unhandled_input(event: InputEvent) -> void:
+	if is_instance_valid(epilogue): return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		if is_instance_valid(_pause_menu) and _pause_menu.visible:
-			_hide_pause_menu()
+			if not _pause_menu.get_meta("action_taken",false): _hide_pause_menu()
 		elif combat_ui.detail_overlay.visible:
 			_hide_card_detail()
 		else:
 			_show_pause_menu()
-		return
 
-	if not combat_ui.detail_overlay.visible: return
-
-	if event.is_action_pressed("ui_left"):
-		_on_detail_prev_pressed()
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("ui_right"):
-		_on_detail_next_pressed()
-		get_viewport().set_input_as_handled()
-
-func _on_detail_prev_pressed() -> void:
-	if current_inspection_list.is_empty(): return
-	current_inspection_index = (current_inspection_index - 1 + current_inspection_list.size()) % current_inspection_list.size()
-	_update_detail_card(current_inspection_list[current_inspection_index])
-
-func _on_detail_next_pressed() -> void:
-	if current_inspection_list.is_empty(): return
-	current_inspection_index = (current_inspection_index + 1) % current_inspection_list.size()
-	_update_detail_card(current_inspection_list[current_inspection_index])
-
-func _get_current_hand_data() -> Array[CardData]:
-	var data_list: Array[CardData] = []
-	for child in combat_ui.hand_container.get_children():
-		if child is CardVisual and not child.is_queued_for_deletion():
-			data_list.append(child.card_data)
-	return data_list
-
-func _show_card_detail(card_node: CardVisual) -> void:
-	# Determinar la lista de inspección (Mano o Recompensas)
-	if results_ui.visible:
-		current_inspection_list = []
-		for child in results_ui.cards_container.get_children():
-			if child is CardVisual: current_inspection_list.append(child.card_data)
-	else:
-		current_inspection_list = _get_current_hand_data()
-
-	current_inspection_index = current_inspection_list.find(card_node.card_data)
-
-	# Mostrar el overlay
-	combat_ui.detail_overlay.visible = true
-	_update_detail_card(card_node.card_data, card_node.is_madness_blocked)
-
-	# Animación de entrada
-	combat_ui.detail_overlay.modulate.a = 0
-	var tween = create_tween()
-	tween.tween_property(combat_ui.detail_overlay, "modulate:a", 1.0, 0.2)
-
-func _update_detail_card(data: CardData, is_blocked: bool = false) -> void:
-	# Limpiar hijos previos del contenedor de detalle
-	var container = combat_ui.detail_overlay.get_node("CenterContainer")
-	for child in container.get_children():
-		child.queue_free()
-
-	# Instanciar copia en modo detalle
-	var detail_card = card_scene.instantiate()
-	container.add_child(detail_card)
-	detail_card.card_data = data
-	detail_card.view_mode = CardVisual.ViewMode.DETAIL
-	# Sincronizar todos los valores dinámicos para que el zoom coincida con la mano
-	detail_card.current_strength = player_strength
-	detail_card.update_sanity_values(sanity_manager.current_sanity, sanity_manager.get_threshold())
-	detail_card.is_madness_blocked = is_blocked
-
-	# Actualizar visibilidad de flechas según el tamaño de la lista actual
-	var list_size = current_inspection_list.size()
-	combat_ui.detail_prev_btn.visible = list_size > 1
-	combat_ui.detail_next_btn.visible = list_size > 1
+func _show_card_detail(card_node: CardVisual, transient := false) -> void:
+	if not is_instance_valid(card_node) or card_node.is_leaving or card_node.is_locked: return
+	if card_node.view_mode == CardVisual.ViewMode.HAND and (_action_in_progress or _eye_action_pending): return
+	_cancel_card_drag()
+	_clear_tooltips()
+	inspector.open(card_node, transient)
 
 func _hide_card_detail() -> void:
-	var tween = create_tween()
-	tween.tween_property(combat_ui.detail_overlay, "modulate:a", 0.0, 0.2)
-	tween.tween_callback(func(): 
-		combat_ui.detail_overlay.visible = false
-		# Limpiar la carta de detalle para detener audio
-		var container = combat_ui.detail_overlay.get_node("CenterContainer")
-		for child in container.get_children():
-			child.queue_free()
-	)
+	inspector.close()
 
 func _on_defeat() -> void:
+	if _action_in_progress: return
 	fsm.change_state(CombatStateMachine.State.DEFEAT)
 
 func _on_reward_selected(card: CardData) -> void:
+	RunState.record_metric("reward_selected", {"card": card.id})
 	RunState.current_deck.append(card)
 	_flash_status("CARTA AÑADIDA: " + card.card_name.to_upper())
 
@@ -484,41 +574,22 @@ func _on_relic_reward_selected(relic: RelicData) -> void:
 	_flash_status("RELIQUIA RECOGIDA: " + relic.relic_name.to_upper())
 
 func _on_victory_continue() -> void:
-	var is_final_victory = false
-	var is_elite = RunState.last_combat_was_elite
-	var is_boss = RunState.last_combat_was_boss
-	
-	if RunState.current_map and RunState.last_visited_node_idx != -1:
-		var current_node = RunState.current_map.nodes[RunState.last_visited_node_idx]
-		if current_node.type == MapNodeData.NodeType.BOSS:
-			is_final_victory = true
-		elif current_node.type == MapNodeData.NodeType.ELITE:
-			is_elite = true
-	
-	if is_final_victory:
-		ProgressionManager.add_stat("runs_completed", 1)
-		ProgressionManager.finalize_run()
-		
-		if not ProgressionManager.session_achievements.is_empty():
-			await _show_rescue_summary()
-		
+	if _results_navigation_started: return
+	_results_navigation_started = true
+	if _final_boss_victory or RunState.completed:
 		RunState.reset_run_state()
 		get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
-	else:
-		# Continuar partida normal: ir al mapa
-		RunState.player_current_health = player_current_health
-		RunState.player_current_sanity = sanity_manager.current_sanity
-		RunState.is_in_combat = false
-		RunState.combat_state = {}
-		
-		# Si fue élite o jefe, el mapa debe mostrar el modal de reliquias
-		# Pasamos la información via RunState
-		RunState.last_combat_was_elite = is_elite
-		RunState.last_combat_was_boss = is_boss
-		
-		get_tree().change_scene_to_file("res://scenes/map/map.tscn")
+		return
+	RunState.player_current_health = player_current_health
+	RunState.player_max_health = player_max_health
+	RunState.player_current_sanity = sanity_manager.current_sanity
+	RunState.is_in_combat = false
+	RunState.combat_state = {}
+	RunState.save_run_to_slot(ProgressionManager.current_slot)
+	preload("res://scripts/ui/ritual/umbral.gd").cross(get_tree(),"res://scenes/map/map.tscn")
 
 func _on_defeat_restart() -> void:
+	RunState.finish_metrics("defeat")
 	ProgressionManager.add_stat("runs_failed", 1)
 	ProgressionManager.finalize_run()
 
@@ -528,44 +599,53 @@ func _on_defeat_restart() -> void:
 	RunState.reset_run_state()
 	get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
 func draw_cards(count: int) -> void:
-	var is_locura = sanity_manager.get_threshold() == SanityManager.Threshold.LOCURA
-	await deck_manager.draw_cards(count, combat_ui.hand_container.get_child_count(), is_locura)
+	var is_locura = not RunState.letania and sanity_manager.get_threshold() == SanityManager.Threshold.LOCURA
+	if count>0 and deck_manager.draw_pile.size()+deck_manager.discard_pile.size()>0:
+		AudioManager.cue_162("robo" if count>1 else "papel")
+	await deck_manager.draw_cards(count, _get_live_hand_count(), is_locura)
 
 	_update_piles_ui()
 	_update_hand_playability()
 
+func _get_live_hand_count() -> int:
+	return combat_ui.hand_container.get_children().filter(func(c): return c is CardVisual and not c.is_leaving and not c.is_queued_for_deletion()).size()
+
 func _on_card_drawn(card_data: CardData, index: int, is_blocked: bool) -> void:
-	AudioManager.play("card_draw")
 	var card_inst = _add_card_to_hand(card_data, index)
 	if not is_instance_valid(card_inst):
 		return
 
-	if is_blocked:
+	if is_blocked and sanity_manager.get_threshold() == SanityManager.Threshold.LOCURA:
 		card_inst.is_madness_blocked = true
-		_flash_status("LOCURA: UNA CARTA HA SIDO BLOQUEADA")
+		madness_eye.claim_card(card_inst)
+		AudioManager.play(AudioManager.SFX_SANITY_HIT)
+		_flash_status("EL OJO HA SELLADO UNA CARTA")
+	_update_eye_banner()
 
 func _on_shuffle_started() -> void:
 	await _animate_shuffle()
 
+const Folio=preload("res://scripts/ui/ritual/folio_motion.gd")
 func _animate_shuffle() -> void:
+	AudioManager.cue_162("robo")
 	var discard_pos = combat_ui.discard_pile_container.global_position + combat_ui.discard_pile_container.size / 2
 	var draw_pos = combat_ui.draw_pile_container.global_position + combat_ui.draw_pile_container.size / 2
 
 	# Crear cartas temporales volando del descarte al mazo
 	for i in range(min(deck_manager.discard_pile.size(), 8)):
-		var temp_card = ColorRect.new()
-		temp_card.size = Vector2(40, 60) # Cartas pequeñas
-		temp_card.color = Color(0.784, 0.659, 0.294, 0.8) # Dorado Clea
+		var temp_card = Folio.new()
+		temp_card.size = Vector2(66, 86)
+		temp_card.pivot_offset=temp_card.size/2
 		$DistortedUILayer/DistortedUI.add_child(temp_card)
 		temp_card.global_position = discard_pos - temp_card.size / 2
 
 		var tween = create_tween().set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_QUAD)
-		tween.tween_interval(i * 0.05)
+		tween.tween_interval(i * 0.025)
 		# Trayectoria curva (subiendo un poco)
-		var mid_point = (discard_pos + draw_pos) / 2 + Vector2(0, -150)
+		var mid_point = (discard_pos + draw_pos) / 2 + Vector2(0, -136-i*7)
 		tween.tween_property(temp_card, "global_position", mid_point, 0.2)
 		tween.tween_property(temp_card, "global_position", draw_pos - temp_card.size / 2, 0.2)
-		tween.parallel().tween_property(temp_card, "rotation", PI * 2, 0.4)
+		tween.parallel().tween_property(temp_card, "rotation", -.18+i*.05, 0.2)
 		tween.tween_callback(func():
 			if is_instance_valid(temp_card):
 				temp_card.queue_free()
@@ -583,6 +663,9 @@ func _add_card_to_hand(card_data: CardData, index: int = 0, is_restoring: bool =
 
 	# Estado dinámico que no depende de nodos internos.
 	card_inst.current_strength = player_strength
+	card_inst.current_sanity=sanity_manager.current_sanity
+	card_inst.current_threshold=sanity_manager.get_threshold()
+	card_inst.combat_preview=get_card_damage_context(card_data)
 	# Establecer estado inicial ANTES de añadir al árbol para que HandManager anime desde aquí
 	card_inst.scale = Vector2.ZERO
 	card_inst.modulate.a = 0.0
@@ -593,148 +676,163 @@ func _add_card_to_hand(card_data: CardData, index: int = 0, is_restoring: bool =
 
 	# Inyectar datos después de entrar al árbol: aquí los @onready del CardVisual ya existen.
 	card_inst.card_data = card_data
+	if witness and is_player_turn: witness.badges()
 	card_inst.update_sanity_values(sanity_manager.current_sanity, sanity_manager.get_threshold())
 
 	if not is_restoring:
 		# Posición inicial: el mazo de robo (solo si no estamos restaurando)
 		var draw_pos = combat_ui.draw_pile_container.global_position + combat_ui.draw_pile_container.size / 2
 		# Restamos la mitad del tamaño escalado (275x385 / 2 = 137, 192)
-		card_inst.global_position = draw_pos - Vector2(137, 192)
+		card_inst.global_position = draw_pos - card_inst.size*combat_ui.hand_container.scale/2
 	else:
 		# Si restauramos, que aparezcan desde el centro de la mano para un efecto más limpio
 		card_inst.global_position = combat_ui.hand_container.global_position - Vector2(137, 192)
 	
 	# Asegurar que los visuales se actualicen (ahora que está en el árbol)
-	card_inst._update_visuals()
+	if RunState.letania: Folio.pulse(combat_ui.draw_pile_container)
 
 	# Conectar señales
 	card_inst.targeting_started.connect(_on_card_targeting_started)
 	card_inst.targeting_ended.connect(_on_card_targeting_ended)
 	card_inst.flavor_tooltip_requested.connect(_on_card_tooltip_requested.bind(card_inst))
-	card_inst.tooltip_dismissed.connect(_on_card_tooltip_dismissed)
+	card_inst.tooltip_dismissed.connect(_on_tooltip_dismissed.bind(card_inst))
 	card_inst.inspection_requested.connect(_show_card_detail)
-	card_inst.blocked_interaction_requested.connect(_on_blocked_card_interacted)
+	card_inst.blocked_interaction_requested.connect(_on_blocked_card_interacted.bind(card_inst))
 
 	return card_inst
 
-func _on_blocked_card_interacted() -> void:
-	_flash_status(madness_quotes.pick_random())
+func _on_blocked_card_interacted(card: CardVisual) -> void:
+	madness_eye.focus_card(card,"denied")
+	_flash_status("SELLADA POR EL OJO · VUELVE A 25 DE CORDURA")
 
 func discard_hand() -> void:
-	AudioManager.play("card_discard")
 	# Mover todas las cartas de la mano al descarte con animación secuencial
-	var cards = combat_ui.hand_container.get_children().filter(func(c): return c is CardVisual and not c.is_queued_for_deletion())
+	var cards = combat_ui.hand_container.get_children().filter(func(c): return c is CardVisual and not c.is_leaving and not c.is_queued_for_deletion())
 	# Invertir el orden para que salgan de derecha a izquierda
 	cards.reverse()
 
-	var discard_pos = combat_ui.discard_pile_container.global_position + combat_ui.discard_pile_container.size / 2
-
 	for i in range(cards.size()):
 		var card = cards[i]
+		AudioManager.play("card_discard")
 		card.is_leaving = true
 		# Usar base_card_data para que siempre vuelva la versión original al mazo
 		deck_manager.discard_card(card.base_card_data if card.base_card_data else card.card_data)
 
-		# Animación de salida secuencial
-		var tween = create_tween().set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		var target_global_pos = discard_pos - card.size / 2
-
-		tween.parallel().tween_property(card, "global_position", target_global_pos, 0.4)
-		tween.parallel().tween_property(card, "rotation", card.rotation + PI * 0.5, 0.4)
-		tween.parallel().tween_property(card, "scale", Vector2.ZERO, 0.4)
-		tween.parallel().tween_property(card, "modulate:a", 0.0, 0.3)
-
-		tween.tween_callback(func():
-			if is_instance_valid(card):
-				card.queue_free()
-		)
-
-		# Pequeña pausa entre cada carta
-		await get_tree().create_timer(0.08).timeout
-
+		var flight:=Folio.depart(card,combat_ui.discard_pile_container,false)
+		flight.tween_callback(card.queue_free)
+		await get_tree().create_timer(0.046).timeout
 	if not cards.is_empty():
-		await get_tree().create_timer(0.3).timeout
+		await get_tree().create_timer(0.35).timeout
 
 	_update_piles_ui()
-func _on_card_tooltip_requested(text: String, _source: String, _width: float, card_node: CardVisual) -> void:
+
+func _help_available() -> bool:
+	return not (combat_ui.detail_overlay.visible or deck_viewer.visible or results_ui.visible
+		or is_instance_valid(_pause_menu) or (is_instance_valid(codex_ui) and codex_ui.visible)
+		or targeting_line.is_active)
+
+func _on_card_tooltip_requested(_text: String, _source: String, _width: float, card_node: CardVisual) -> void:
+	if _enemy_turn_active or not _help_available() or card_node.is_dragging or card_node.is_leaving: return
 	_clear_tooltips()
-	
-	# 1. Añadimos Keywords y Mecánicas PRIMERO
-	var data = card_node.card_data
-	
-	if data.block > 0:
-		_add_tooltip("BLOQUEO", "Absorbe el daño recibido. Se pierde al inicio de tu siguiente turno.", Tooltip.Style.BLOCK, card_node)
-		
-	if data.is_sacred():
-		_add_tooltip("SAGRADO", "Esta carta resuena con la fe de Clea. Activa sinergias sagradas.", Tooltip.Style.MECHANIC, card_node)
-		
-	if data.has_tag("exhaust"):
-		_add_tooltip("EXHAUST", "Esta carta se elimina del mazo tras usarse en este combate.", Tooltip.Style.MECHANIC, card_node)
-
-	if data.rarity == CardData.Rarity.LEGENDARY:
-		_add_tooltip("LEGENDARIA", "Carta de poder absoluto. Marcada por el Signo Amarillo.", Tooltip.Style.STATE, card_node)
-	
-	# 2. Añadimos el Tooltip de Lore AL FINAL
-	_add_tooltip("LORE", text, Tooltip.Style.LORE, card_node)
-
-func _on_enemy_intent_tooltip(text: String) -> void:
-	_clear_tooltips()
-	var parts = text.split(": ")
-	if parts.size() >= 2:
-		# Si la intención hace daño o aplica vulnerable, podrías añadir tooltips extra aquí
-		_add_tooltip(parts[0], parts[1], Tooltip.Style.STATE, enemy)
-
-func _on_status_tooltip_requested(type: String, value: int, pos: Vector2) -> void:
-	if not status_descriptions.has(type): return
-	_clear_tooltips()
-	
-	var data = status_descriptions[type]
-	var content = data.desc % value
-	
-	# Usamos un tooltip temporal con posición absoluta
-	var tt = tooltip_scene.instantiate()
-	combat_ui.tooltip_layer.add_child(tt)
-	tt.display(data.title, content, pos, data.style, false)
-	active_tooltips.append(tt)
-
-func _add_tooltip(title: String, content: String, style: Tooltip.Style, anchor_node: Control) -> void:
-	var tt = tooltip_scene.instantiate()
-	combat_ui.tooltip_layer.add_child(tt)
-	
-	var anchor_pos = anchor_node.global_position
-	var anchor_size = anchor_node.size
-	var y_offset_anim = 0.0
-	
-	if anchor_node is CardVisual and anchor_node.has_node("VisualRoot"):
-		y_offset_anim = anchor_node.get_node("VisualRoot").position.y
-	
-	var is_left = anchor_pos.x > get_viewport_rect().size.x / 2
-	
-	# Offset vertical acumulado para múltiples tooltips
-	var offset_y = 0
-	for prev_tt in active_tooltips:
-		offset_y += prev_tt.get_combined_minimum_size().y + 6
-	
-	var target_pos = Vector2.ZERO
-	var base_y = anchor_pos.y + y_offset_anim
-	
-	var tooltip_width = tt.custom_minimum_size.x
-	if is_left:
-		# Lado izquierdo: cerca de la carta
-		target_pos = Vector2(anchor_pos.x - tooltip_width - 10, base_y + offset_y)
+	_tooltip_owner = card_node
+	var data := card_node.card_data
+	if RunState.letania:
+		var tags:=PackedStringArray()
+		if card_node.is_madness_blocked:tags.append("Sellada hasta recuperar 25 de cordura.")
+		else:
+			if data.block>0:tags.append("Bloqueo hasta tu próximo turno.")
+			if data.vulnerable_apply>0:tags.append("Vulnerable recibe un 50 % más de daño.")
+			if data.is_sacred():tags.append("Sagrada · activa Fe.")
+			if data.has_tag("exhaust"):tags.append("Se agota durante este combate.")
+		if tags.is_empty():tags.append("Clic derecho para ampliar.")
+		_add_tooltip("", CombatPalette.words(" ".join(tags)), Tooltip.Style.MECHANIC, card_node)
+		return
+	if card_node.is_madness_blocked:
+		_add_tooltip("SELLADA", "El Ojo impide jugarla hasta recuperar 25 de cordura.", Tooltip.Style.STATE, card_node)
 	else:
-		# Lado derecho: cerca de la carta
-		target_pos = Vector2(anchor_pos.x + anchor_size.x + 10, base_y + offset_y)
-	
-	active_tooltips.append(tt)
-	tt.display(title, content, target_pos, style, is_left)
+		if data.block > 0:
+			_add_tooltip("BLOQUEO", "Absorbe daño hasta el inicio de tu próximo turno.", Tooltip.Style.BLOCK, card_node)
+		if data.vulnerable_apply > 0:
+			_add_tooltip("VULNERABLE", "El objetivo recibe un 50 % más de daño de los ataques.", Tooltip.Style.STATE, card_node)
+		if data.is_sacred():
+			_add_tooltip("SAGRADA", "Activa las sinergias de fe de Clea.", Tooltip.Style.MECHANIC, card_node)
+		if data.has_tag("exhaust"):
+			_add_tooltip("SE AGOTA", "Sale del mazo durante el resto del combate al jugarla.", Tooltip.Style.MECHANIC, card_node)
+	# El relato completo y las versiones por cordura quedan en la lectura ampliada.
+	_add_tooltip("INSPECCIONAR", "Clic derecho para abrir · Mantén Z para consultar", Tooltip.Style.LORE, card_node)
 
-func _on_card_tooltip_dismissed() -> void:
+func _on_enemy_intent_tooltip(text: String, actor: EnemyVisual = null) -> void:
+	if not _help_available(): return
 	_clear_tooltips()
+	var parts := text.split(": ", true, 1)
+	var source := actor if is_instance_valid(actor) else enemy
+	_tooltip_owner = source
+	var anchor := source.intent_container
+	_add_tooltip(parts[0] if parts.size() > 1 else "INTENCIÓN", parts[-1], Tooltip.Style.STATE, anchor)
+
+func _on_status_tooltip_requested(type: String, value: int, pos: Vector2, owner_node: Control = null) -> void:
+	if not _help_available(): return
+	_clear_tooltips()
+	if not status_descriptions.has(type): return
+	_tooltip_owner = owner_node
+	var data: Dictionary = status_descriptions[type]
+	var tt: Tooltip = tooltip_scene.instantiate()
+	combat_ui.tooltip_layer.add_child(tt)
+	active_tooltips.append(tt)
+	tt.display(data.title, data.desc % value, pos, data.style, false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(tt) or not active_tooltips.has(tt): return
+	var view := get_viewport_rect().size
+	var y := pos.y - tt.size.y
+	if y < 12: y = pos.y + 52
+	var point := Vector2(pos.x - tt.size.x * 0.5, y)
+	tt.settle_position(point.clamp(Vector2(12, 12), view - tt.size - Vector2(12, 12)))
+
+func _add_tooltip(title: String, content: String, style: Tooltip.Style, anchor: Control) -> void:
+	var tt: Tooltip = tooltip_scene.instantiate()
+	combat_ui.tooltip_layer.add_child(tt)
+	active_tooltips.append(tt)
+	tt.display(title, content, anchor.global_position, style)
+	# Un solo cálculo por grupo. Un cambio rápido de carta invalida el grupo anterior.
+	if active_tooltips.size() == 1:
+		_arrange_tooltip_group(anchor, _tooltip_generation)
+
+func _arrange_tooltip_group(anchor: Control, generation: int) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if generation != _tooltip_generation: return
+	if not is_instance_valid(anchor) or not anchor.is_visible_in_tree() or not _help_available():
+		_clear_tooltips()
+		return
+	var bounds := anchor.get_global_rect()
+	if anchor is CardVisual: bounds = anchor.visual_root.get_global_rect()
+	var height := -10.0
+	var width := 0.0
+	for item in active_tooltips:
+		height += item.size.y + 10
+		width = maxf(width, item.size.x)
+	var view := get_viewport_rect().size
+	var x := bounds.position.x - width - 14 if bounds.get_center().x > view.x * 0.5 else bounds.end.x + 14
+	x = clampf(x, 14, maxf(14, view.x - width - 14))
+	var y := clampf(bounds.position.y, 14, maxf(14, view.y - height - 14))
+	if anchor is CardVisual and not RunState.letania:
+		# Dejar la mano libre, incluso con el abanico de diez cartas.
+		x = clampf(bounds.get_center().x - width * 0.5, 14, maxf(14, view.x - width - 14))
+		y = maxf(14, minf(bounds.position.y - 18, view.y - 470) - height)
+	for item in active_tooltips:
+		item.settle_position(Vector2(x, y))
+		y += item.size.y + 10
+
+func _on_tooltip_dismissed(source: Control) -> void:
+	if source == _tooltip_owner: _clear_tooltips()
 
 func _clear_tooltips() -> void:
+	_tooltip_generation += 1
+	_tooltip_owner = null
 	for tt in active_tooltips:
 		if is_instance_valid(tt):
+			tt.hide()
 			tt.queue_free()
 	active_tooltips.clear()
 
@@ -746,6 +844,7 @@ func _update_energy_ui() -> void:
 	_update_hand_playability()
 
 func _update_hand_playability() -> void:
+	_refresh_letania()
 	for child in combat_ui.hand_container.get_children():
 		if child is CardVisual and not child.is_queued_for_deletion():
 			var data = child.card_data
@@ -754,60 +853,90 @@ func _update_hand_playability() -> void:
 				child.set_conviction_discount(false)
 				continue
 
-			var actual_cost = data.energy_cost
+			var actual_cost = get_card_cost(data)
 			var has_conviction_discount := false
 			
 			# Tener en cuenta el descuento de Convicción para la primera carta del turno
 			if cards_played_this_turn == 0 and is_conviccion_active:
-				actual_cost = max(0, actual_cost - 1)
 				has_conviction_discount = actual_cost < data.energy_cost
 			
-			child.set_playable(energy >= actual_cost)
-			child.set_conviction_discount(has_conviction_discount, actual_cost)
+			child.set_combat_preview(get_card_damage_context(data))
+			if child.folio:child.folio.modulate=Color("777783") if energy<actual_cost else Color.WHITE
+			child.set_playable(energy >= actual_cost and not _action_in_progress and not _eye_action_pending and not child.is_leaving)
+			child.set_conviction_discount(actual_cost < data.energy_cost, actual_cost)
 
 func _update_piles_ui() -> void:
 	combat_ui.update_pile_counts(deck_manager.draw_pile.size(), deck_manager.discard_pile.size())
 
 func _update_turn_ui() -> void:
 	if combat_ui.turn_button:
-		combat_ui.turn_button.text = "TERMINAR TURNO (" + str(turn_count) + ")"
+		combat_ui.turn_button.text = "Terminar turno" if RunState.letania else "TERMINAR TURNO"
+	if combat_ui.ritual_layout and combat_ui.ritual_layout.turn_label:
+		combat_ui.ritual_layout.refresh_turn()
 
 func _update_player_status_ui() -> void:
 	if player_visual.has_method("update_statuses"):
 		player_visual.update_statuses(player_strength, player_vulnerable_turns, player_weak_turns)
 
+	_refresh_enemy_previews()
 	# Actualizar todas las cartas en mano con los nuevos valores
 	for card in combat_ui.hand_container.get_children():
 		if card is CardVisual:
 			card.current_strength = player_strength
+			card.set_combat_preview(get_card_damage_context(card.base_card_data))
 			card.update_sanity_values(sanity_manager.current_sanity, sanity_manager.get_threshold())
-			card._update_visuals()
 
 func _update_player_sanity_ui() -> void:
 	player_visual.update_sanity(sanity_manager.current_sanity)
 
 func _on_card_targeting_started(card_node: CardVisual) -> void:
 
-	if not is_player_turn: return
+	if not is_player_turn or _action_in_progress or _eye_action_pending: return
 	
+	AudioManager.cue_162("elegir")
 	card_node.set_targeting_active(true)
+	_preview_card = card_node
+	card_node.set_combat_preview(get_card_damage_context(card_node.card_data))
 		
 	targeting_line.start_targeting(card_node.get_targeting_origin(), _get_target_validator(card_node.card_data))
 
+	targeting_line.origin=card_node.get_targeting_origin
+	targeting_line.friendly=card_node.card_data.targeting_mode==CardData.TargetingMode.SELF
+	targeting_line.neck=witness
+	targeting_line.eye=enemy if witness else null
+	if targeting_line.friendly:
+		targeting_line.anchors[player_visual]=player_visual.detection_area.global_position
+	elif witness:
+		targeting_line.anchors[enemy]=witness.eye()
+		if witness.can_cut(card_node.card_data):targeting_line.anchors[witness]=witness.neck()
+	elif ring:
+		for i in ring.members.size():
+			if ring.living(i):targeting_line.anchors[ring.members[i]]=ring.feet(i)-Vector2(0,120 if ring.pack else 226)
+	elif captain or dancer:
+		targeting_line.anchors[enemy]=(captain if captain else dancer).feet()-Vector2(0,240)
+	else:
+		for actor in $EnemyContainer.get_children().filter(_is_valid_enemy_target):
+			targeting_line.anchors[actor]=actor.get_global_rect().get_center()
+
 func _on_card_targeting_ended(card_node: CardVisual) -> void:
+	_preview_card = null
+	card_node.set_combat_preview(get_card_damage_context(card_node.card_data))
 	card_node.set_targeting_active(false)
+	if _action_in_progress:
+		targeting_line.stop_targeting()
+		return
 	var data = card_node.card_data
+	var quick:Node=null
+	if targeting_line.is_active:
+		if card_node.release_point.is_finite():targeting_line._check_for_targets(card_node.release_point)
+		if card_node.quick_play and targeting_line.anchors.size()==1:
+			quick=targeting_line.anchors.keys()[0]
 	var invalid_drop := targeting_line.is_over_invalid_target()
 	var target = targeting_line.stop_targeting()
-	
-	# Si la carta es AUTO-TARGET (SELF), y no hay objetivo seleccionado, 
-	# o el objetivo es el campo, la jugamos igual sobre Clea.
+	if quick and not target and not invalid_drop:target=quick
 	if data.targeting_mode == CardData.TargetingMode.SELF:
-		if invalid_drop:
-			card_node.shake()
-			_flash_status("OBJETIVO INVÁLIDO")
-			return
-		play_card(card_node, player_visual)
+		if target==player_visual:play_card(card_node,player_visual)
+		elif invalid_drop:_flash_status("Apunta a Clea")
 		return
 
 	# Si es ALL_ENEMIES, la jugamos si se soltó en la zona de juego (mitad superior)
@@ -831,95 +960,208 @@ func _get_target_validator(data: CardData) -> Callable:
 			CardData.TargetingMode.SELF:
 				return candidate == player_visual
 			CardData.TargetingMode.SINGLE_ENEMY:
-				return _is_valid_enemy_target(candidate)
+				return _is_valid_enemy_target(candidate) or (witness != null and candidate == witness and witness.can_cut(data))
 			_:
 				return false
 
+## Una jugada conserva su contexto y termina antes de aceptar la siguiente.
 func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false) -> void:
-	# Interrumpir intro si sigue activa
+	if _action_in_progress or _eye_action_pending or not is_instance_valid(card_node) or card_node.is_leaving:
+		return
+	var valid_state := fsm.current_state == CombatStateMachine.State.PLAYER_TURN
+	if is_free:
+		valid_state = valid_state or fsm.current_state == CombatStateMachine.State.PLAYER_START
+	if not valid_state or (card_node.is_madness_blocked and not is_free):
+		return
+	var data: CardData = card_node.card_data
+	if not is_instance_valid(data):
+		return
+	var final_target := target
+	var cutting: bool = witness != null and target == witness and not is_free
+	if cutting and not witness.can_cut(data): return
+	if data.targeting_mode == CardData.TargetingMode.SINGLE_ENEMY and not data.is_aoe:
+		if is_free and not _is_valid_enemy_target(final_target):
+			var targets = $EnemyContainer.get_children().filter(_is_valid_enemy_target)
+			final_target = targets[0] if not targets.is_empty() else null
+		if not cutting and not _is_valid_enemy_target(final_target):
+			return
+
+	var powers_before_play := active_powers.duplicate()
+	var first_card := cards_played_this_turn == 0
+	var actual_cost := get_card_cost(data, is_free)
+	if is_free and not RunState.letania:
+		actual_cost = 0
+	if energy < actual_cost:
+		_flash_status("¡SIN ENERGÍA!")
+		return
 	if _skip_intro_callable.is_valid():
 		_skip_intro_callable.call()
-
-	var data = card_node.card_data
-	AudioManager.play("card_play")
+	_action_in_progress = true
+	if witness: witness.before(card_node, cutting)
+	_current_attack_multiplier = 1
+	_current_ignore_block = false
+	if data.card_type == CardData.CardType.ATTACK:
+		_current_attack_multiplier = next_attack_multiplier
+		_current_ignore_block = next_attack_ignores_block
+		next_attack_multiplier = 1
+		next_attack_ignores_block = false
+		next_attack_discount = 0
+	combat_ui.set_turn_button_enabled(false)
+	card_node.is_leaving = true
+	card_node.is_locked = true
+	var flight:Tween
+	if RunState.letania:
+		combat_ui.hand_container.reorganize_hand(false)
+		var burn:=data.is_exhaust()
+		var pile:Control=combat_ui.ritual_layout.spent if burn else combat_ui.discard_pile_container
+		flight=Folio.depart(card_node,pile,burn,true)
+		_bonus_in_play = bv.situacion(self,data)+bv.bonus(data,cards_played_this_turn,sanity_manager.current_sanity,deck_manager.exhaust_pile.size(),is_free)
+		if bv.preparada and not is_free and get_card_cost(data,true) > 0:
+			bv.preparada = false
+			bv.carga = false
+	energy -= actual_cost
+	cards_played_this_turn += 1
+	_update_energy_ui()
+	_update_hand_playability()
+	AudioManager.play_card_sound(data)
+	last_played_card_name = card_node.base_card_data.card_name
+	last_action_was_madness = is_free
 	log_event("Jugada: " + data.card_name, "PLAY")
-	
+	RunState.record_metric("card_played", {"base": card_node.base_card_data.id, "effective": data.id, "cost": actual_cost})
 	if data.is_sacred():
 		ProgressionManager.add_stat("sacred_cards_played", 1)
-	
-	# Aplicar descuento de Convicción si es la primera carta
-	var actual_cost = data.energy_cost
-	if not is_free:
-		if cards_played_this_turn == 0 and is_conviccion_active:
-			actual_cost = max(0, actual_cost - 1)
-			if actual_cost < data.energy_cost:
-				_flash_status("¡CONVICCIÓN: -1 ENERGÍA!")
-		
-		if energy < actual_cost:
-			_flash_status("¡SIN ENERGÍA!")
-			return
-			
-		energy -= actual_cost
-	else:
-		actual_cost = 0
-	
-	_update_energy_ui()
-	
-	# 1. Aplicar efectos a enemigos (Daño principalmente)
-	if data.is_aoe or data.targeting_mode == CardData.TargetingMode.ALL_ENEMIES:
+
+	player_visual.clea.ritual(data)
+	if escucha and not is_free: escucha.card(data)
+	if interpreter: interpreter.on_card(data)
+	if RunState.letania: await bv.aplicar(self,data,is_free)
+	if cutting:
+		await witness.interrupt(data)
+	elif data.is_aoe or data.targeting_mode == CardData.TargetingMode.ALL_ENEMIES:
 		for enemy_node in $EnemyContainer.get_children():
 			if _is_valid_enemy_target(enemy_node):
-				_apply_card_effects(data, enemy_node)
+				await effect_handler.apply_effects(data, enemy_node, self, first_card)
 	elif data.targeting_mode == CardData.TargetingMode.SINGLE_ENEMY:
-		var final_target = target
-		# Si es un juego automático por Locura y no hay target, elegimos el primero disponible
-		if is_free and final_target == null:
-			var enemies = $EnemyContainer.get_children().filter(func(node): return _is_valid_enemy_target(node))
-			if not enemies.is_empty():
-				final_target = enemies[0]
-
-		if _is_valid_enemy_target(final_target):
-			_apply_card_effects(data, final_target)
-		elif not is_free:
-			# Solo devolvemos energía si no era un juego gratuito
-			energy += actual_cost
-			_update_energy_ui()
-			return
-
-	# 2. Aplicar efectos al jugador (Bloqueo, Robo, Cordura, Poderes)
-	# Siempre llamamos con player_visual para los efectos de 'self'
-	_apply_card_effects(data, player_visual)
-	
-	cards_played_this_turn += 1
+		await effect_handler.apply_effects(data, final_target, self, first_card)
+	await effect_handler.apply_effects(data, player_visual, self, first_card)
+	if data.has_tag("sacrificio"):
+		sacrifices_played_this_turn += 1
+	if data.is_sacred():
+		for power in powers_before_play:
+			gain_block(power.data.block_per_sacred_play)
+	if RunState.letania:
+		bv.terminar(data,sanity_manager.current_sanity)
+		if not is_free and data.id=="bv_plegaria" and sanity_manager.current_sanity>=50 and bv.carga:
+			bv.preparada=true
+			player_visual.pulse_passive_icon()
+			player_visual.clea.effect("fx5")
+			_flash_status("Convicción   ·   Próximo coste −1")
 	RelicManager.call_on_card_played(self, data)
-	_update_hand_playability()
-		
-	# Gestión de pilas — siempre usar la versión base para que no se filtren
-	# transformaciones al mazo de descarte/exhaust
-	var base = card_node.base_card_data if card_node.base_card_data else data
+	if captain and player_current_health > 0: await captain.after_card(data)
+
+	# Solo la identidad base vuelve a las pilas; nunca la versión temporal.
+	var base: CardData = card_node.base_card_data
 	if data.is_exhaust():
 		deck_manager.exhaust_card(base)
 	else:
 		deck_manager.discard_card(base)
-	
-	# Animación de jugar carta
-	card_node.is_leaving = true
-	var tween = create_tween()
-	tween.tween_property(card_node, "modulate:a", 0.0, 0.2)
-	tween.parallel().tween_property(card_node, "scale", Vector2(1.2, 1.2), 0.2)
-	tween.tween_callback(func():
-		if is_instance_valid(card_node):
-			card_node.queue_free()
-	)
+	var ashes:=data.is_exhaust() and is_instance_valid(combat_ui.ritual_layout.spent)
+	var destination:Control=combat_ui.ritual_layout.spent if ashes else combat_ui.discard_pile_container
+	if not flight:flight=Folio.depart(card_node,destination,ashes)
+	if flight.is_running():await flight.finished
+	combat_ui.hand_container.remove_child(card_node)
+	card_node.queue_free()
+	_action_in_progress = false
+	_update_hand_playability()
+	if player_current_health <= 0:
+		_on_defeat()
+	else:
+		_check_victory_condition()
+	combat_ui.set_turn_button_enabled(fsm.current_state == CombatStateMachine.State.PLAYER_TURN)
 
-func _apply_card_effects(data: CardData, target: Object) -> void:
-	await effect_handler.apply_effects(data, target, self)
+func get_card_damage_context(data: CardData, resolving := false) -> Dictionary:
+	var effective := data.get_version_for_sanity(sanity_manager.get_threshold())
+	var extra := 0
+	if RunState.letania:
+		extra = _bonus_in_play if resolving else bv.situacion(self,effective)+bv.bonus(effective,cards_played_this_turn,sanity_manager.current_sanity,deck_manager.exhaust_pile.size(),false)
+	if ((captain and captain.phase == 1) or (dancer and dancer.phase == 1) or (ring and not interpreter and not harvest and not ring.pack and is_instance_valid(enemy) and enemy.current_intention_index%3 == 1)) and effective.card_type == CardData.CardType.ATTACK and bv.ataques == (1 if resolving else 0):
+		extra += 2
+	return {"vow_hp":player_current_health,"vow_guard":player_block,"light":bv.luz,"ember":bv.ascua,"wounds":bv.dolor,"kept":bv.salvado,"ashes":deck_manager.exhaust_pile.size(),"strength": player_strength + extra, "relic_bonus": RelicManager.get_total_attack_damage_bonus(effective),
+		"sanity": sanity_manager.current_sanity, "weak": player_weak_turns > 0,
+		"first": cards_played_this_turn == 0, "multiplier": next_attack_multiplier,
+		"ignore_block": next_attack_ignores_block, "sacrifices": sacrifices_played_this_turn}
 
-func _is_valid_enemy_target(target: Object) -> bool:
-	return is_instance_valid(target) and target is EnemyVisual and not target.is_queued_for_deletion()
+func _on_damage_preview_target_changed(target: Node) -> void:
+	if not is_instance_valid(_preview_card): return
+	var context := get_card_damage_context(_preview_card.card_data)
+	if captain and target == enemy and captain.mirror(): context["reflect"] = true
+	if witness and target == witness: context["cut_link"] = true
+	if _is_valid_enemy_target(target):
+		context["target_vulnerable"] = target.vulnerable_turns > 0
+		context["target_block"] = target.block + (witness.extra_block(_preview_card.card_data) if witness else 0)
+		context["target_health"] = target.current_health
+		context["target_immune"] = target.enemy_data.shield_penitent
+	_preview_card.set_combat_preview(context)
+
+func get_enemy_damage_multiplier(source: EnemyVisual) -> float:
+	if source == enemy:
+		var data := source.enemy_data
+		if data.phase_two_health_ratio > 0 and (source.phase_two_active or float(source.current_health) / data.max_health <= data.phase_two_health_ratio):
+			return data.phase_two_multiplier
+	elif active_minions.has(source) and is_instance_valid(enemy):
+		if get_enemy_damage_multiplier(enemy) > 1.0: return 1.3
+	return 1.0
+
+func _refresh_enemy_previews() -> void:
+	if not is_node_ready() or _enemy_turn_active: return
+	var forecast_vulnerable := player_vulnerable_turns > 0
+	var forecast_block := player_block
+	var forecast_health := player_current_health
+	for node in $EnemyContainer.get_children():
+		if not (node is EnemyVisual) or node.current_health <= 0: continue
+		node.set_damage_context(get_enemy_damage_multiplier(node), forecast_vulnerable, forecast_block, forecast_health)
+		var intent: Dictionary = ring.intent(node) if ring else node.active_intention()
+		if node.stun_turns > 0: continue
+		if intent.get("type") in ["ATTACK", "ATTACK_DEBUFF", "ATTACK_IGNORE_BLOCK", "ATTACK_MULTI", "ATTACK_DRAIN"]:
+			var hits := clampi(int(intent.get("hits", 1)), 1, 4) if intent.type == "ATTACK_MULTI" else 1
+			for hit_index in hits:
+				var result := DamageRules.hit(node.get_intent_value(intent), forecast_block, forecast_health) if ring and ring.pack else DamageRules.incoming(node.get_intent_value(intent), forecast_block, forecast_health, intent.type == "ATTACK_IGNORE_BLOCK")
+				forecast_block = result.block
+				forecast_health = result.health
+		if intent.get("vulnerable", 0) > 0 or (intent.get("type") == "DEBUFF" and intent.get("value", 0) > 0):
+			forecast_vulnerable = true
+
+func get_card_cost(data: CardData, automatic := false) -> int:
+	var cost := data.energy_cost
+	if data.card_type == CardData.CardType.ATTACK:
+		cost = max(0, cost - next_attack_discount)
+	for power in active_powers:
+		if power.data.free_sanity_cards and data.card_type == CardData.CardType.SANITY:
+			cost = 0
+	if RunState.letania:
+		return maxi(0,cost-1) if bv.preparada and not automatic else cost
+	if cards_played_this_turn == 0 and is_conviccion_active:
+		cost = max(0, cost - 1)
+	return cost
+
+func gain_block(amount: int) -> void:
+	if amount <= 0:
+		return
+	player_block += amount
+	player_visual.update_block(player_block)
+	player_visual.spawn_popup(amount, PopupType.BLOCK)
+	ProgressionManager.add_stat("total_block_gained", amount)
+	_refresh_enemy_previews()
+
+func _is_valid_enemy_target(target: Variant) -> bool:
+	return is_instance_valid(target) and target is EnemyVisual and target.current_health > 0 and not target.is_queued_for_deletion()
 
 func _start_player_turn_logic() -> void:
+	madness_impulse_resolved = false
+	madness_eye.release_cards()
 	turn_count += 1
+	bv.ataques = 0
+	RunState.record_metric("turn_started", {"turn": turn_count, "sanity": sanity_manager.current_sanity, "hp": player_current_health})
 	log_event("--- TURNO %d (JUGADOR) ---" % turn_count, "INFO")
 	_update_turn_ui()
 
@@ -928,6 +1170,7 @@ func _start_player_turn_logic() -> void:
 
 	# Procesar poderes al inicio del turno
 	var draw_bonus = 0
+	if escucha and turn_count == 2 and escucha.active == 2: energy -= 1
 	for power in active_powers:
 		var p_data = power.data
 		if p_data.draw_per_turn > 0:
@@ -936,18 +1179,17 @@ func _start_player_turn_logic() -> void:
 	if draw_bonus > 0:
 		_flash_status("PODER: +" + str(draw_bonus) + " CARTAS")
 
-	if player_vulnerable_turns > 0:
-		player_vulnerable_turns -= 1
-	
-	if player_weak_turns > 0:
-		player_weak_turns -= 1
 
 	# El bloqueo se pierde al inicio del turno
-	player_block = 0
+	player_block = mini(8,player_block) if RunState.letania and bv.vigilia else 0
+	bv.vigilia=false
+	if escucha and turn_count == 1: draw_bonus += escucha.enter()
 	player_visual.update_block(player_block)
 
 	# Aplicar efectos retrasados (ej: Guardia de Zigurats da bloqueo al inicio del turno)
 	for effect in delayed_effects:
+		if effect.get("type") == "gain_energy":
+			energy += effect.get("amount", 0)
 		if effect.get("type") == "gain_block":
 			var amount: int = effect.get("amount", 0)
 			player_block += amount
@@ -960,14 +1202,21 @@ func _start_player_turn_logic() -> void:
 
 	_update_player_status_ui()
 	cards_played_this_turn = 0
+	sacrifices_played_this_turn = 0
 	RelicManager.call_on_player_turn_start(self)
 
 	_update_energy_ui()
 	await draw_cards(5 + draw_bonus)
+	if witness: witness.begin()
+	if interpreter: interpreter.begin()
+	if dancer: dancer.begin()
+	if captain: await captain.begin()
 
 	# Determinar si Convicción está activa para este turno
 	var threshold = sanity_manager.get_threshold()
-	if threshold == SanityManager.Threshold.DORADO:
+	if RunState.letania:
+		is_conviccion_active = false
+	elif threshold == SanityManager.Threshold.DORADO:
 		is_conviccion_active = true
 		_flash_status("CONVICCIÓN ACTIVADA")
 		player_visual.pulse_passive_icon()
@@ -985,18 +1234,22 @@ func _start_player_turn_logic() -> void:
 	_apply_powers() # Aplicar efectos de poderes activos
 
 	# Efectos de Locura
-	if threshold == SanityManager.Threshold.LOCURA:
+	if threshold == SanityManager.Threshold.LOCURA and (not RunState.letania or turn_count > 1):
 		await get_tree().create_timer(0.6).timeout # Esperar a que las cartas se posicionen
-		_play_random_card_free()
+		await _play_random_card_free()
 
 func _start_enemy_turn_logic() -> void:
-	if is_instance_valid(enemy) and enemy.current_health > 0:
+	if ring and ring.pack:
+		combat_ui.set_status_text("TURNO DE LA JAURÍA")
+	elif is_instance_valid(enemy) and enemy.current_health > 0:
 		combat_ui.set_status_text("TURNO DE " + enemy.enemy_data.enemy_name.to_upper() + "...")
 	else:
 		combat_ui.set_status_text("TURNO DE LOS ESBIRROS...")
 	
 	# Efectos de fin de turno del jugador (Rabia)
-	if sanity_manager.get_threshold() <= SanityManager.Threshold.RABIA:
+	bv.preparada = false
+	_refresh_letania()
+	if not RunState.letania and sanity_manager.get_threshold() >= SanityManager.Threshold.RABIA:
 		player_strength += 1
 		_flash_status("¡RABIA: +1 FUERZA!")
 	
@@ -1004,20 +1257,37 @@ func _start_enemy_turn_logic() -> void:
 	await get_tree().create_timer(1.0).timeout
 
 func _execute_enemy_turn_logic() -> void:
+	_enemy_turn_active = true
+	_clear_tooltips()
+	var before_hp := player_current_health
+	var before_guard:=player_block
+	var existing_vulnerable := player_vulnerable_turns
 	# 1. Ejecutar intención del Boss (si está vivo y no fue liberado)
 	if is_instance_valid(enemy) and enemy.current_health > 0:
-		var intent = enemy.enemy_data.get_intention(enemy.current_intention_index)
+		enemy.start_turn()
+		var intent = witness.intent() if witness else enemy.active_intention()
+		if ring: intent = ring.intent(enemy)
+		if dancer: intent = dancer.intent()
+		if captain: intent = captain.intent()
 		var e_name = enemy.enemy_data.enemy_name.to_upper()
 		log_event(e_name + " intenta: " + intent.name.to_upper(), "ENEMY")
 
 		# Fase 2 check (Desesperación)
-		var boss_hp_ratio = float(enemy.current_health) / float(enemy.enemy_data.max_health)
-		var phase_multiplier = 1.0
-		if boss_hp_ratio <= 0.5:
-			phase_multiplier = 1.5 # +50% daño/sanity en fase 2
+		var phase_multiplier := get_enemy_damage_multiplier(enemy)
 
-		_execute_enemy_action(enemy, intent, phase_multiplier)
-		enemy.advance_turn()
+		if witness and enemy.stun_turns == 0: await witness.chant()
+		if ring and enemy.stun_turns == 0:
+			await ring.act(enemy,intent,phase_multiplier)
+		elif dancer and enemy.stun_turns == 0:
+			await dancer.act(intent, phase_multiplier)
+		elif captain and enemy.stun_turns == 0:
+			await captain.act(intent, phase_multiplier)
+		else:
+			await _execute_enemy_action(enemy, intent, phase_multiplier)
+		if player_current_health <= 0:
+			_on_defeat()
+			return
+		if is_instance_valid(enemy) and enemy.current_health > 0: enemy.advance_turn()
 		await get_tree().create_timer(0.5).timeout
 
 	# 2. Ejecutar acciones de Minions
@@ -1025,107 +1295,100 @@ func _execute_enemy_turn_logic() -> void:
 		if not is_instance_valid(minion) or minion.current_health <= 0:
 			continue
 		
-		var m_intent = minion.enemy_data.get_intention(0) # Ataque fijo
+		minion.start_turn()
+		var m_intent = ring.intent(minion) if ring else minion.active_intention()
 		log_event(minion.enemy_data.enemy_name.to_upper() + " intenta: " + m_intent.name.to_upper(), "ENEMY")
 		
-		var boss_hp_ratio = float(enemy.current_health) / float(enemy.enemy_data.max_health) if (is_instance_valid(enemy) and enemy.current_health > 0) else 0.0
-		var m_phase_mult = 1.3 if boss_hp_ratio <= 0.5 else 1.0 # Minions más agresivos en fase 2
-		_execute_enemy_action(minion, m_intent, m_phase_mult)
+		var m_phase_mult := get_enemy_damage_multiplier(minion)
+		if ring and minion.stun_turns == 0:
+			await ring.act(minion,m_intent,m_phase_mult)
+		else:
+			await _execute_enemy_action(minion, m_intent, m_phase_mult)
 		
-		minion.advance_turn()
+		if player_current_health <= 0:
+			_on_defeat()
+			return
+		if is_instance_valid(minion) and minion.current_health > 0: minion.advance_turn()
 		await get_tree().create_timer(0.3).timeout
 
+	_enemy_turn_active = false
+	bv.salvado=maxi(0,before_guard-player_block)
+	if RunState.letania and player_current_health > 0:
+		if escucha and ring and ring.pack and turn_count == 1: escucha.hint()
+		var loss := 7 if player_current_health < before_hp else 3
+		sanity_manager.change_sanity(-loss)
+		log_event("Cordura −%d" % loss)
+		if sanity_manager.current_sanity < 50: player_strength += 1
+	_check_victory_condition()
+	if existing_vulnerable > 0:
+		player_vulnerable_turns = max(0, player_vulnerable_turns - 1)
+	_update_player_status_ui()
 	# 3. Verificar muerte del jugador
 	if player_current_health <= 0:
 		fsm.change_state(CombatStateMachine.State.DEFEAT)
 		return
 
 func _execute_enemy_action(source: EnemyVisual, intent: Dictionary, mult: float = 1.0) -> void:
+	source.set_damage_context(mult, player_vulnerable_turns > 0, player_block, player_current_health)
+	if source.stun_turns > 0:
+		source.stun_turns -= 1
+		log_event(source.enemy_data.enemy_name + " no puede actuar este turno", "ENEMY")
+		return
 	var src_name = source.enemy_data.enemy_name.to_upper()
 	
 	match intent.type:
-		"ATTACK", "ATTACK_DEBUFF":
-			source.play_attack()
-			await get_tree().create_timer(0.15).timeout
-
-			var base_damage = int(intent.value * mult)
-			var incoming_damage = base_damage + source.strength
-			if source.weak_turns > 0:
-				incoming_damage = int(incoming_damage * 0.75)
-			if player_vulnerable_turns > 0:
-				incoming_damage = int(incoming_damage * 1.5)
-
-			var blocked = min(player_block, incoming_damage)
-			var actual_damage = incoming_damage - blocked
-
-			player_block -= blocked
-			player_current_health = max(0, player_current_health - actual_damage)
-
-			player_visual.update_health(player_current_health)
-			player_visual.update_block(player_block)
-
-			if blocked > 0:
-				player_visual.spawn_popup(blocked, PopupType.BLOCK)
-				AudioManager.play("shield_block")
-			if actual_damage > 0:
-				player_visual.play_hurt()
-				player_visual.spawn_popup(actual_damage, PopupType.DAMAGE)
-				AudioManager.play("player_hit")
-				log_event("Recibiste %d de DAÑO" % actual_damage, "DAMAGE")
-
-			# Debuffs opcionales data-driven: cualquier ataque puede llevar
-			# campos "vulnerable" / "weak" sin hardcodear nombres de intención.
-			var vul := int(intent.get("vulnerable", 0))
-			var wk := int(intent.get("weak", 0))
-			if vul > 0:
-				player_vulnerable_turns += vul
-				log_event("¡Eres VULNERABLE! (%d turnos)" % vul, "DAMAGE")
-			if wk > 0:
-				player_weak_turns += wk
-				log_event("¡Eres DÉBIL! (%d turnos)" % wk, "DAMAGE")
-			if vul > 0 or wk > 0:
-				_flash_status("¡DEBILITADO!")
-				_update_player_status_ui()
-
-			_flash_status("¡" + src_name + " ATACA!")
-
-		"ATTACK_IGNORE_BLOCK":
-			# Ataque que ignora bloqueo completamente
-			source.play_attack()
-			await get_tree().create_timer(0.15).timeout
-
-			var base_damage = int(intent.value * mult)
-			var incoming_damage = base_damage + source.strength
-			if source.weak_turns > 0:
-				incoming_damage = int(incoming_damage * 0.75)
-
-			player_current_health = max(0, player_current_health - incoming_damage)
-			player_visual.update_health(player_current_health)
-			player_visual.update_block(player_block)
-
-			player_visual.play_hurt()
-			player_visual.spawn_popup(incoming_damage, PopupType.DAMAGE)
-			AudioManager.play("player_hit")
-			log_event("¡SE PULTAR! %d de DAÑO IGNORANDO ESCUDO" % incoming_damage, "DAMAGE")
-			_flash_status("¡" + src_name + " TE SEPULTA!")
+		"ATTACK", "ATTACK_DEBUFF", "ATTACK_IGNORE_BLOCK", "ATTACK_MULTI", "ATTACK_DRAIN":
+			var hits: int = clampi(int(intent.get("hits",1)),1,4) if intent.type == "ATTACK_MULTI" else 1
+			for hit_index in hits:
+				source.play_attack()
+				await get_tree().create_timer(0.15).timeout
+				var incoming_damage := source.get_intent_value(intent)
+				var ignores: bool = intent.type == "ATTACK_IGNORE_BLOCK"
+				var result := DamageRules.hit(incoming_damage, player_block, player_current_health) if ring and ring.pack else DamageRules.incoming(incoming_damage, player_block, player_current_health, ignores)
+				player_block = result.block
+				player_current_health = result.health
+				player_visual.update_health(player_current_health)
+				player_visual.update_block(player_block)
+				player_visual.show_hit_feedback(result.blocked, result.lost)
+				if result.blocked > 0:
+					AudioManager.play("shield_block")
+				if result.lost > 0:
+					if AudioManager.in_ring() and result.lost>=10: AudioManager.cue_162("grave")
+					else: AudioManager.play("player_hit")
+				if intent.type == "ATTACK_DRAIN" and result.lost > 0:
+					var healed: int = mini(int(intent.get("heal",result.lost)), result.lost)
+					healed = source.heal(healed)
+					log_event("%s drena %d de vida." % [src_name,healed],"ENEMY")
+				log_event("%s: %d daño, %d absorbidos, %d de vida%s" % [src_name, incoming_damage, result.blocked, result.lost, " (IGNORA BLOQUEO)" if ignores else ""], "DAMAGE")
+				if source.enemy_data.shield_penitent and result.blocked > 0:
+					var recoil := source.suffer_shield_recoil(result.blocked)
+					source.show_hit_feedback(0,recoil)
+					if recoil > 0: AudioManager.play("enemy_hit")
+					log_event("%s recibe %d de daño por tu escudo." % [src_name,recoil],"DAMAGE")
+				if player_current_health <= 0 or source.current_health <= 0: break
+			player_vulnerable_turns += int(intent.get("vulnerable", 0))
+			player_weak_turns += int(intent.get("weak", 0))
+			_update_player_status_ui()
+			if not RunState.letania:_flash_status("¡" + src_name + " ATACA!")
 
 		"SANITY_ATTACK", "SANITY_DAMAGE":
 			source.play_attack()
 			await get_tree().create_timer(0.2).timeout
-			var sanity_damage = int(intent.value * mult)
+			var sanity_damage := source.get_intent_value(intent)
 			sanity_manager.change_sanity(-sanity_damage)
-			player_visual.spawn_popup(sanity_damage, PopupType.SANITY)
+			player_visual.spawn_popup(-sanity_damage if RunState.letania else sanity_damage, PopupType.SANITY)
 			AudioManager.play(AudioManager.SFX_SANITY_HIT)
-			_flash_status("¡MURMULLOS DE " + src_name + "!")
+			if not RunState.letania:_flash_status("¡MURMULLOS DE " + src_name + "!")
 			log_event("Perdiste %d de CORDURA" % sanity_damage, "SANITY")
 
 			# Débil opcional data-driven (campo "weak" en la intención)
 			var wk := int(intent.get("weak", 0))
 			if wk > 0:
 				player_weak_turns += wk
-				_flash_status("¡DÉBIL!")
+				if not RunState.letania:_flash_status("¡DÉBIL!")
 				log_event("¡Eres DÉBIL! (%d turnos)" % wk, "DAMAGE")
-				player_visual.spawn_popup(wk, PopupType.BUFF)
+				if RunState.letania:HitFeedback.verse(player_visual,"Débil · %d"%wk,CombatPalette.VULNERABLE)
+				else:player_visual.spawn_popup(wk, PopupType.BUFF)
 				_update_player_status_ui()
 
 		"DEBUFF":
@@ -1133,31 +1396,63 @@ func _execute_enemy_action(source: EnemyVisual, intent: Dictionary, mult: float 
 			await get_tree().create_timer(0.2).timeout
 			# Generalizado: value = turnos de Vulnerable (antes solo "Atar" funcionaba)
 			player_vulnerable_turns += int(intent.value)
-			_flash_status("¡VULNERABLE!")
+			if not RunState.letania:_flash_status("¡VULNERABLE!")
 			log_event("¡Eres VULNERABLE! (%d turnos)" % int(intent.value), "DAMAGE")
-			player_visual.spawn_popup(int(intent.value), PopupType.BUFF)
+			if RunState.letania:HitFeedback.verse(player_visual,"Vulnerable · %d"%int(intent.value),CombatPalette.VULNERABLE)
+			else:player_visual.spawn_popup(int(intent.value), PopupType.BUFF)
 			_update_player_status_ui()
 
 		"DEBUFF_WEAK":
 			source.play_attack()
 			await get_tree().create_timer(0.2).timeout
 			player_weak_turns += intent.value
-			_flash_status("¡DÉBIL!")
-			player_visual.spawn_popup(intent.value, PopupType.BUFF)
+			if not RunState.letania:_flash_status("¡DÉBIL!")
+			if RunState.letania:HitFeedback.verse(player_visual,"Débil · %d"%intent.value,CombatPalette.VULNERABLE)
+			else:player_visual.spawn_popup(intent.value, PopupType.BUFF)
 			_update_player_status_ui()
+
+		"REVIVE_SELF":
+			if source.rise_from_dust():
+				source.play_buff()
+				log_event(src_name+" vuelve del polvo. Su retorno ya se consumió.","ENEMY")
+		"REANIMATE":
+			var allies := _encounter_targets()
+			var fallen: EnemyVisual
+			for ally in allies:
+				if ally != source and ally.is_downed: fallen = ally;break
+			if is_instance_valid(fallen):
+				fallen.rise_from_dust()
+				log_event(src_name+" levanta a "+fallen.enemy_data.enemy_name+". Rematarlo impide el rito.","ENEMY")
+			else:
+				var wounded: EnemyVisual
+				var missing := 0
+				for ally in allies:
+					var deficit := ally.enemy_data.max_health-ally.current_health
+					if not ally.is_downed and deficit > missing:
+						wounded = ally
+						missing = deficit
+				if is_instance_valid(wounded): wounded.heal(int(intent.value))
+			source.play_buff()
+		"GUARD_ALL":
+			for ally in _encounter_targets():
+				if not ally.is_downed:
+					ally.set_block(ally.block+int(intent.value))
+					ally.spawn_popup(int(intent.value),PopupType.BLOCK)
+			source.play_buff()
+			log_event(src_name+" protege al grupo con %d de Escudo." % int(intent.value),"ENEMY")
 
 		"BUFF":
 			source.play_buff()
 			source.apply_strength(intent.value)
 			source.spawn_popup(intent.value, PopupType.BUFF)
-			_flash_status(src_name + " SE FORTALECE")
+			if not RunState.letania:_flash_status(src_name + " SE FORTALECE")
 			log_event(src_name + " ganó %d de FUERZA" % intent.value, "ENEMY")
 
 		"BLOCK":
 			source.play_buff()
 			source.set_block(intent.value)
 			source.spawn_popup(intent.value, PopupType.BLOCK)
-			_flash_status(src_name + " SE DEFIENDE")
+			if not RunState.letania:_flash_status(src_name + " SE DEFIENDE")
 			log_event(src_name + " ganó %d de BLOQUEO" % intent.value, "ENEMY")
 
 		"SUMMON_AND_BLOCK":
@@ -1166,8 +1461,27 @@ func _execute_enemy_action(source: EnemyVisual, intent: Dictionary, mult: float 
 				_spawn_minions()
 			source.set_block(intent.value)
 			source.spawn_popup(intent.value, PopupType.BLOCK)
-			_flash_status(src_name + " SE CONGREGA")
+			if not RunState.letania:_flash_status(src_name + " SE CONGREGA")
 			log_event(src_name + " ganó %d de BLOQUEO" % intent.value, "ENEMY")
+
+func _encounter_targets() -> Array[EnemyVisual]:
+	var result: Array[EnemyVisual] = []
+	if _is_valid_enemy_target(enemy): result.append(enemy)
+	for ally in active_minions:
+		if _is_valid_enemy_target(ally): result.append(ally)
+	return result
+
+func _spawn_encounter_companions() -> void:
+	if not is_instance_valid(enemy): return
+	for path in enemy.enemy_data.companion_paths.slice(0,2):
+		var ally: EnemyVisual = enemy_scene.instantiate()
+		ally.enemy_data = load(path)
+		minion_container.add_child(ally)
+		active_minions.append(ally)
+		encounter_names.append(ally.enemy_data.enemy_name)
+		_connect_minion_signals(ally)
+	minions_alive = not active_minions.is_empty()
+	_layout_enemies()
 
 func _spawn_minions() -> void:
 	minions_alive = true
@@ -1199,17 +1513,60 @@ func _spawn_minions() -> void:
 		m_visual.enemy_data = m_res
 		
 		active_minions.append(m_visual)
+		encounter_names.append(m_res.enemy_name)
 		
-		m_visual.death.connect(func():
-			ProgressionManager.add_stat("enemies_killed", 1)
-			RelicManager.call_on_enemy_killed(self)
-			_check_victory_condition()
-		)
-		
+		_connect_minion_signals(m_visual)
+		_refresh_enemy_previews()
+
 		log_event(m_res.enemy_name + " aparece", "ENEMY")
+	_layout_enemies()
+
+func _layout_enemies() -> void:
+	var targets: Array[EnemyVisual] = []
+	for minion in active_minions:
+		if _is_valid_enemy_target(minion): targets.append(minion)
+	if _is_valid_enemy_target(enemy): targets.append(enemy)
+	if targets.is_empty(): return
+	var width: float = minion_container.size.x
+	var spacing: float = minf(320.0, width / targets.size())
+	var start: float = (width - spacing * targets.size()) / 2.0
+	for index in targets.size():
+		var target := targets[index]
+		target.scale = Vector2.ONE
+		target.position = Vector2(start + spacing * index + (spacing - target.size.x) / 2.0, 0)
+
+func _is_final_encounter() -> bool:
+	if RunState.current_map and RunState.last_visited_node_idx >= 0:
+		return RunState.current_map.nodes[RunState.last_visited_node_idx].type == MapNodeData.NodeType.BOSS
+	return RunState.current_enemy_path.contains("la_congregacion")
+
+func _stop_combat_presentation() -> void:
+	if dancer: dancer.stop_music()
+	_hide_card_detail()
+	_cancel_card_drag()
+	if is_instance_valid(_eye_banner): _eye_banner.hide()
+	_eye_action_pending = false
+	murmur_timer.stop()
+	murmur_container.hide()
+	madness_eye.hide_eye()
+	madness_eye.hide()
+	sanity_rect.hide()
+	_clear_tooltips()
+	AudioManager.set_context("verde_mapa" if AudioManager.in_ring() else "results")
+
+func _result_stats() -> String:
+	return "Vida %d / %d   ·   Cordura %d / %d (%s)   ·   %d %s" % [player_current_health, player_max_health, sanity_manager.current_sanity, sanity_manager.max_sanity, sanity_manager.get_threshold_name(), turn_count, ("turno" if turn_count == 1 else "turnos")+(" en este combate" if Green.green() else "")]
+
+func _victory_explanation() -> String:
+	var names := ", ".join(encounter_names)
+	var text := "Enemigos derrotados: " + names + ". No quedan enemigos en pie."
+	if not last_played_card_name.is_empty():
+		text += "\nÚltima carta: " + last_played_card_name
+		text += " — jugada automáticamente por Impulso Ciego (Locura)." if last_action_was_madness else "."
+	return text
 
 func _check_victory_condition() -> void:
-	if _check_all_enemies_dead():
+	if not _action_in_progress and not _enemy_turn_active and _check_all_enemies_dead():
 		fsm.change_state(CombatStateMachine.State.VICTORY)
 
 func _check_all_enemies_dead() -> bool:
@@ -1221,62 +1578,70 @@ func _check_all_enemies_dead() -> bool:
 	return true
 
 func _on_victory_logic() -> void:
+	if dancer: await dancer.dissolve()
+	if captain: await captain.dissolve()
+	if witness: await witness.release_body()
+	_stop_combat_presentation()
+	if witness:
+		epilogue = preload("res://scripts/combat/testigo_destinos.gd").new()
+		add_child(epilogue)
+		epilogue.open(sanity_manager.current_sanity)
+		await epilogue.continued
+		epilogue.queue_free()
+		epilogue = null
 	AudioManager.play("victory")
-	# Verificar que todos los enemigos estén muertos
-	if not _check_all_enemies_dead():
-		# Si el boss murió pero quedan minions, permitir que el jugador siga jugando o morir si hay minions
-		# En este diseño, si el boss muere, los minions huyen o mueren
-		for m in active_minions:
-			if is_instance_valid(m) and m.current_health > 0:
-				m.queue_free()
-		active_minions.clear()
-	
-	# Pausa dramática tras la muerte del enemigo
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.35).timeout
 	RelicManager.call_on_combat_end(self, true)
 	RelicManager.clear_combat_context()
-
-	# Determinar el nivel actual del mapa para escalar las recompensas por tramo
-	var current_map_level: int = 0
-	var is_final_boss = false
-	var is_elite = false
-	if RunState.current_map and RunState.last_visited_node_idx != -1:
-		var current_node = RunState.current_map.nodes[RunState.last_visited_node_idx]
-		current_map_level = current_node.column
-		if current_node.type == MapNodeData.NodeType.BOSS:
-			is_final_boss = true
-		elif current_node.type == MapNodeData.NodeType.ELITE:
-			is_elite = true
-
-	# Generar recompensas filtradas por tramo del mapa:
-	# Niveles 0-4 → solo Comunes | 5-10 → +Poco Comunes | 11-14 → todo el pool
-	var reward_cards = CardPoolManager.get_reward_cards(3, current_map_level)
-
-
-	# Guardar estado para que el mapa sepa qué modal mostrar
-	RunState.last_combat_was_elite = is_elite
-	RunState.last_combat_was_boss = is_final_boss
-
-	# Los combates de Jefe recompensan una reliquia además de las cartas.
-	var boss_relic: RelicData = null
-	if is_final_boss:
-		boss_relic = RelicPoolManager.get_random_relic_of_rarity(RelicData.Rarity.JEFE)
-		if not boss_relic:
-			boss_relic = RelicPoolManager.get_random_relic()
-
-	results_ui.show_victory(reward_cards, sanity_manager.current_sanity, sanity_manager.get_threshold(), player_strength, "Has derrotado al enemigo. Tu cordura aún resiste.", boss_relic)
-
-	if is_final_boss:
-		results_ui.continue_btn.text = "FINALIZAR EXPEDICIÓN"
-	else:
-		results_ui.continue_btn.text = "AÑADIR Y CONTINUAR"
-
-	await get_tree().process_frame
-	for card_inst in results_ui.cards_container.get_children():
-		if card_inst is CardVisual:
-			card_inst.inspection_requested.connect(_show_card_detail)
+	_final_boss_victory = _is_final_encounter()
+	if Green.green() and RunState.last_visited_node_idx>=0:
+		var prize:=48 if RunState.current_map.nodes[RunState.last_visited_node_idx].type==MapNodeData.NodeType.ELITE else 24
+		RunState.run_metrics.gold=Green.gold()+prize
+		RunState.record_metric("green_gold",{"amount":prize})
+	if escucha:
+		if _final_boss_victory: escucha.archive(true)
+		else: await escucha.after()
+	if _final_boss_victory:
+		RunState.record_metric("combat_won", {"turns": turn_count, "sanity": sanity_manager.current_sanity, "offered": []})
+		if not RunState.completed:
+			RunState.finish_metrics("victory")
+			ProgressionManager.add_stat("runs_completed", 1)
+			ProgressionManager.finalize_run()
+			RunState.player_current_health = player_current_health
+			RunState.player_max_health = player_max_health
+			RunState.player_current_sanity = sanity_manager.current_sanity
+			RunState.complete_run()
+		var unlocks := 0
+		for achievement in ProgressionManager.session_achievements: unlocks += achievement.unlocked_cards.size()
+		results_ui.show_run_victory({"message": _victory_explanation(), "stats": _result_stats(),
+			"unlocks": "%d cartas desbloqueadas para futuras expediciones. Tu progreso se conserva." % unlocks if unlocks > 0 else "Tu progreso se conserva. La próxima expedición comenzará desde el inicio."})
+		return
+	var level := 0
+	var elite := false
+	if RunState.current_map and RunState.last_visited_node_idx >= 0:
+		var node = RunState.current_map.nodes[RunState.last_visited_node_idx]
+		level = node.column
+		elite = node.type == MapNodeData.NodeType.ELITE
+	var count:=3
+	if Green.green() and RunState.last_visited_node_idx>=0:
+		match Green.route(RunState.current_map.nodes[RunState.last_visited_node_idx]):
+			"Sello": count=2
+			"Eco": count=4
+	var rewards := preload("res://scripts/combat/votos.gd").offer(RunState.current_deck,count,int(RunState.run_metrics.get("green_seed",0))*64+RunState.last_visited_node_idx+1) if Green.green() else CardPoolManager.get_reward_cards(count, level)
+	var offered: Array[String] = []
+	for card in rewards: offered.append(card.id)
+	RunState.record_metric("combat_won", {"turns": turn_count, "sanity": sanity_manager.current_sanity, "offered": offered})
+	RunState.last_combat_was_elite = elite
+	RunState.last_combat_was_boss = false
+	results_ui.show_victory(rewards, 100, 0, 0, _victory_explanation())
+	results_ui.set_summary(_result_stats())
+	for visual in results_ui.cards_container.get_children():
+		visual.inspection_requested.connect(_show_card_detail)
 
 func _on_defeat_logic() -> void:
+	if escucha: escucha.archive(false)
+	_stop_combat_presentation()
+	RunState.record_metric("combat_lost", {"turns": turn_count, "sanity": sanity_manager.current_sanity, "hp": player_current_health})
 	AudioManager.stop_all()
 	AudioManager.play("defeat")
 	# No añadimos run_failed aquí, lo hacemos en _on_defeat_restart para dar opción de resumen
@@ -1284,14 +1649,40 @@ func _on_defeat_logic() -> void:
 	RelicManager.call_on_combat_end(self, false)
 	RelicManager.clear_combat_context()
 	RunState.combat_state = {}
-	results_ui.show_defeat("Tu sangre fertiliza las tierras de Valdris.")
-	results_ui.restart_btn.text = "TERMINAR PARTIDA"
+	if player_visual.clea.action == "death":
+		await get_tree().create_timer(1.38).timeout
+	var epitaph:="Tu sangre fertiliza las tierras de Valdris."
+	if Green.green() and not encounter_names.is_empty():
+		epitaph+="\nÚltimo encuentro · "+", ".join(encounter_names)
+	results_ui.show_defeat(epitaph)
+	results_ui.set_summary(_result_stats())
+	if not Green.green():results_ui.restart_btn.text = "VOLVER AL MENÚ"
 
 
 func _on_end_turn_pressed() -> void:
-	if fsm.current_state == CombatStateMachine.State.PLAYER_TURN:
+	if combat_ui.detail_overlay.visible: return
+	_clear_tooltips()
+	_cancel_card_drag()
+	if fsm.current_state == CombatStateMachine.State.PLAYER_TURN and not _action_in_progress and not _eye_action_pending:
+		_action_in_progress = true
+		combat_ui.set_turn_button_enabled(false)
+		_update_hand_playability()
+		AudioManager.play("turn_end")
+		await get_tree().create_timer(0.10).timeout
 		await discard_hand()
+		for power in active_powers:
+			gain_block(power.data.block_at_turn_end)
+		active_powers = active_powers.filter(func(power): return power.duration > 0)
+		if player_weak_turns > 0:
+			player_weak_turns -= 1
+		player_strength -= temporary_strength
+		temporary_strength = 0
+		next_attack_discount = 0
+		next_attack_multiplier = 1
+		next_attack_ignores_block = false
+		_update_player_status_ui()
 		RelicManager.call_on_player_turn_end(self)
+		_action_in_progress = false
 		fsm.change_state(CombatStateMachine.State.ENEMY_START)
 
 func _flash_status(msg: String) -> void:
@@ -1300,25 +1691,122 @@ func _flash_status(msg: String) -> void:
 func log_event(text: String, type: String = "INFO") -> void:
 	combat_ui.log_event(text, type)
 
-func _on_passive_tooltip_requested(title: String, desc: String, pos: Vector2) -> void:
-	_on_card_tooltip_dismissed() # Limpiar previos
-	var tt = tooltip_scene.instantiate()
-	combat_ui.add_tooltip(tt)
-	tt.display(title, desc, pos - Vector2(105 * 1.25, 50)) # Ajustar offset base
-	active_tooltips.append(tt)
+func _on_passive_tooltip_requested(title: String, desc: String, _pos: Vector2) -> void:
+	if not _help_available(): return
+	_clear_tooltips()
+	_tooltip_owner = player_visual
+	_add_tooltip(title,desc,Tooltip.Style.MECHANIC,player_visual.passive_hover_area)
 
 func _play_random_card_free() -> void:
-	var hand = combat_ui.hand_container.get_children()
+	if madness_impulse_resolved or _eye_action_pending: return
+	if sanity_manager.get_threshold() != SanityManager.Threshold.LOCURA: return
+	var hand = combat_ui.hand_container.get_children().filter(func(c): return c is CardVisual and not c.is_leaving and not c.is_madness_blocked and not c.is_queued_for_deletion())
 	if hand.is_empty(): return
-	
-	var random_card = hand.pick_random()
-	if random_card is CardVisual:
-		_flash_status("¡LOCURA: IMPULSO CIEGO!")
-		play_card(random_card, null, true)
+	if RunState.letania and bv.control():
+		madness_impulse_resolved=true
+		log_event("Voz del Umbral · Impulso contenido")
+		_flash_status("IMPULSO CONTENIDO")
+		_refresh_letania()
+		return
+	var chosen: CardVisual = hand.pick_random()
+	madness_impulse_resolved = true
+	_eye_action_pending = true
+	chosen.set_eye_forced(true)
+	madness_eye.focus_card(chosen,"impulse")
+	_flash_status("EL OJO IMPONE: " + chosen.base_card_data.card_name.to_upper())
+	_update_eye_banner()
+	_update_hand_playability()
+	combat_ui.set_turn_button_enabled(false)
+	# El jugador ve qué carta será usada antes de que se resuelva la jugada.
+	await get_tree().create_timer(0.55).timeout
+	_eye_action_pending = false
+	var valid_state := fsm.current_state in [CombatStateMachine.State.PLAYER_START,CombatStateMachine.State.PLAYER_TURN]
+	if is_instance_valid(chosen) and chosen.is_inside_tree() and not chosen.is_leaving and valid_state and sanity_manager.get_threshold() == SanityManager.Threshold.LOCURA:
+		await play_card(chosen,null,true)
+	if is_instance_valid(chosen): chosen.set_eye_forced(false)
+	_update_eye_banner()
+	_update_hand_playability()
+	combat_ui.set_turn_button_enabled(fsm.current_state == CombatStateMachine.State.PLAYER_TURN)
+
+func _sync_eye_hand_state() -> void:
+	if _restoring_snapshot: return
+	if RunState.letania:
+		_update_eye_banner()
+		return
+	var hand = combat_ui.hand_container.get_children().filter(func(c): return c is CardVisual and not c.is_leaving and not c.is_queued_for_deletion())
+	if sanity_manager.current_sanity >= 25:
+		for card in hand:
+			if card.is_madness_blocked: card.is_madness_blocked = false
+		madness_eye.release_cards()
+	elif not deck_manager.madness_card_blocked_this_turn and fsm.current_state in [CombatStateMachine.State.PLAYER_START,CombatStateMachine.State.PLAYER_TURN]:
+		var candidates = hand.filter(func(c): return not c.is_madness_blocked)
+		if not candidates.is_empty():
+			var card: CardVisual = candidates.pick_random()
+			card.is_madness_blocked = true
+			deck_manager.madness_card_blocked_this_turn = true
+			madness_eye.claim_card(card)
+			AudioManager.play(AudioManager.SFX_SANITY_HIT)
+			_flash_status("EL OJO HA SELLADO UNA CARTA")
+	for card in hand:
+		if card.is_madness_blocked: madness_eye.claim_card(card,false)
+	_update_eye_banner()
+
+func _update_eye_banner() -> void:
+	if RunState.letania: return
+	if not is_instance_valid(_eye_banner):
+		var layer := CanvasLayer.new()
+		layer.name = "EyeHandLayer"
+		layer.layer = 6
+		add_child(layer)
+		_eye_banner = VBoxContainer.new()
+		layer.add_child(_eye_banner)
+		_eye_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		_eye_banner.anchor_top = 0.54
+		_eye_banner.anchor_bottom = 0.54
+		_eye_banner.offset_left = -540
+		_eye_banner.offset_right = 540
+		_eye_banner.offset_top = 0
+		_eye_banner.offset_bottom = 48
+		_eye_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_eye_banner.add_theme_constant_override("separation",4)
+		_eye_banner_title = Label.new()
+		_eye_banner_detail = Label.new()
+		for label in [_eye_banner_title,_eye_banner_detail]:
+			label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			label.add_theme_color_override("font_outline_color",Color(0.01,0.005,0.005))
+			label.add_theme_constant_override("outline_size",5)
+			_eye_banner.add_child(label)
+		_eye_banner_title.add_theme_font_size_override("font_size",19)
+		_eye_banner_detail.add_theme_font_size_override("font_size",15)
+		_eye_banner_detail.add_theme_color_override("font_color",Color(0.9,0.78,0.63))
+	var active := fsm.current_state not in [CombatStateMachine.State.VICTORY,CombatStateMachine.State.DEFEAT]
+	_eye_banner.visible = sanity_manager.current_sanity < 50 and active
+	if witness:
+		_eye_banner.offset_left = -825
+		_eye_banner.offset_right = 255
+	if sanity_manager.current_sanity >= 25:
+		_eye_banner_title.text = "EL OJO OBSERVA"
+		_eye_banner_detail.text = "Por debajo de 25 de cordura puede sellar tu mano e imponer una jugada."
+	elif sanity_manager.current_sanity > 0:
+		_eye_banner_title.text = "EL OJO RECLAMA TU MANO"
+		_eye_banner_detail.text = "%d carta sellada · Impulso Ciego al inicio de turno · Vuelve a 25 para romper el sello" % madness_eye.claimed_count()
+	else:
+		_eye_banner_title.text = "DOMINIO DEL OJO"
+		_eye_banner_detail.text = "%d carta sellada · Una jugada impuesta por turno · Vuelve a 25 para romper el sello" % madness_eye.claimed_count()
+	_eye_banner_title.add_theme_color_override("font_color",Color(1.0,0.35,0.20) if sanity_manager.current_sanity <= 0 else Color(0.92,0.69,0.35))
+	if _eye_action_pending: _eye_banner_detail.text = "La carta marcada será jugada gratis por Impulso Ciego."
+
 
 func _update_sanity_visuals() -> void:
 	if not sanity_manager or not player_visual: return
 	
+	madness_eye.set_sanity(sanity_manager.current_sanity)
+	if not witness and sanity_manager.current_sanity < 50 and fsm.current_state not in [CombatStateMachine.State.VICTORY, CombatStateMachine.State.DEFEAT]:
+		madness_eye.show_eye()
+	else:
+		madness_eye.hide_eye()
+	_sync_eye_hand_state()
 	var threshold = sanity_manager.get_threshold()
 	var color = Color("#C8A84B") # Dorado base
 	
@@ -1333,20 +1821,24 @@ func _update_sanity_visuals() -> void:
 			color = Color("#C8A84B")
 		SanityManager.Threshold.MURMULLOS:
 			color = Color.YELLOW
-			ca = 0.001 # Antes 0.003
+			ca = 0.0003 # Mantener legibles nombres e intenciones
 			vig = 0.2  # Antes 0.3
 		SanityManager.Threshold.RABIA:
 			color = Color.ORANGE_RED
-			ca = 0.003 # Antes 0.008
+			ca = 0.0005 # Horror sin duplicar cifras de combate
 			vig = 0.35 # Antes 0.5
 			dist = 0.005 # Antes 0.02 (Mucho más legible)
 		SanityManager.Threshold.LOCURA:
 			color = Color.DARK_RED
-			ca = 0.006 # Antes 0.015
+			ca = 0.0008 # Desplazamiento inferior a dos píxeles en 1080p
 			vig = 0.5  # Antes 0.7
 			dist = 0.012 # Antes 0.05 (Sigue siendo caótico pero legible)
 			tint = 0.15 # Antes 0.2
 			
+	if RunState.letania:
+		sanity_rect.visible=threshold>=SanityManager.Threshold.RABIA
+		ca*=.4
+		dist*=.3
 	player_visual.update_sanity_color(color)
 	
 	# Aplicar al shader con un tween para transición suave
@@ -1369,6 +1861,18 @@ func _update_sanity_visuals() -> void:
 		current_dist, dist, 1.0)
 	tween.tween_method(func(v): sanity_material.set_shader_parameter("murmur_intensity", v), 
 		current_murmur, tint, 1.0)
+
+# Una voz del lugar ocupa un hueco del repertorio. Misma tirada y misma cadencia.
+const ROOM_MURMUR := {
+	"palido":"Aún hace guardia. ¿Ante quién?",
+	"jauria":"Tres collares. Ningún amo.",
+	"capitan":"El espejo se quebró antes del duelo.",
+	"bailarin":"El último aplauso vino de un palco vacío.",
+	"interprete":"La puerta pronunció mi nombre.",
+	"testigo":"Los tres jueces dejaron sus ojos.",
+	"segador":"El trigo crece donde faltan nombres.",
+	"cosechador":"El trigo crece donde faltan nombres."
+}
 
 var murmur_texts: Array[String] = [
 	"¿Habéis visto el Signo Amarillo?",
@@ -1412,6 +1916,8 @@ func _spawn_random_murmur() -> void:
 		murmur.add_theme_font_size_override("font_size", randi_range(40, 80))
 	else:
 		murmur.text = murmur_texts.pick_random()
+		if turn_count % 2 == 1 and murmur.text == "No mires al lago de Hali.":
+			murmur.text = ROOM_MURMUR.get(RunState.current_enemy_path.get_file().get_basename(),murmur.text)
 		murmur.add_theme_font_size_override("font_size", randi_range(16, 28))
 		
 	murmur.modulate.a = 0.0
@@ -1428,8 +1934,8 @@ func _spawn_random_murmur() -> void:
 	# Posición aleatoria
 	var screen_size = get_viewport().get_visible_rect().size
 	murmur.global_position = Vector2(
-		randf_range(100, screen_size.x - 400),
-		randf_range(100, screen_size.y - 100)
+		randf_range(501, screen_size.x - 938) if RunState.letania else randf_range(100, screen_size.x - 400),
+		randf_range(348, 531) if RunState.letania else randf_range(100, screen_size.y - 100)
 	)
 	
 	# Animación
@@ -1465,13 +1971,17 @@ func _apply_powers() -> void:
 				_flash_status("DOCTRINA: +" + str(block_gain) + " BLOQUEO")
 		
 		# Efecto específico: Regeneración de Cordura (Éxtasis del Luciente)
-		if data.sanity_regen_per_turn > 0:
+		if data.sanity_regen_per_turn != 0:
 			sanity_manager.change_sanity(data.sanity_regen_per_turn)
 			_flash_status("ÉXTASIS: +" + str(data.sanity_regen_per_turn) + " CORDURA")
 		
+		gain_block(data.block_per_turn)
+		player_strength += data.strength_per_turn
+		_update_player_status_ui()
+
 		# Decrementar duración
 		power.duration -= 1
-		if power.duration > 0:
+		if power.duration > 0 or data.block_at_turn_end > 0:
 			powers_to_keep.append(power)
 		else:
 			_flash_status("PODER EXPIRADO: " + data.card_name.to_upper())
@@ -1601,68 +2111,107 @@ func _play_combat_intro(e_name: String) -> void:
 
 ## Serializes the current mid-combat state into RunState.combat_state.
 func save_combat_state() -> void:
-	var hand_cards: Array[CardData] = []
+	var hand_cards: Array[Dictionary] = []
 	for child in combat_ui.hand_container.get_children():
-		if child is CardVisual and not child.is_queued_for_deletion():
-			hand_cards.append(child.card_data)
-
+		if child is CardVisual and not child.is_leaving and not child.is_queued_for_deletion():
+			hand_cards.append({"base": child.base_card_data, "blocked": child.is_madness_blocked})
+	var minion_states: Array[Dictionary] = []
+	for minion in active_minions:
+		if _is_valid_enemy_target(minion):
+			minion_states.append(minion.capture_state())
+	RunState.player_current_health = player_current_health
+	RunState.player_current_sanity = sanity_manager.current_sanity
 	RunState.combat_state = {
-		"hand": hand_cards,
+		"lengua": interpreter.snapshot() if interpreter else {},
+		"cosecha": harvest.snapshot() if harvest else {},
+		"bailarin": dancer.snapshot() if dancer else {},
+		"capitan": captain.snapshot() if captain else {},
+		"testigo": witness.snapshot() if witness else {},
+		"version": 3 if RunState.letania else 2, "hand": hand_cards,
+		"letania": bv.guardar() if RunState.letania else {},
+		"encounter_names": encounter_names.duplicate(), "last_card": last_played_card_name, "last_madness": last_action_was_madness,
 		"draw_pile": deck_manager.draw_pile.duplicate(),
 		"discard_pile": deck_manager.discard_pile.duplicate(),
 		"exhaust_pile": deck_manager.exhaust_pile.duplicate(),
-		"player_hp": player_current_health,
-		"player_block": player_block,
-		"player_strength": player_strength,
-		"player_vulnerable": player_vulnerable_turns,
-		"player_weak": player_weak_turns,
-		"energy": energy,
-		"turn_count": turn_count,
+		"player_hp": player_current_health, "player_block": player_block,
+		"player_strength": player_strength, "player_vulnerable": player_vulnerable_turns,
+		"player_weak": player_weak_turns, "energy": energy, "turn_count": turn_count,
 		"cards_played_this_turn": cards_played_this_turn,
+		"conviction": is_conviccion_active,
+		"sacrifices": sacrifices_played_this_turn, "temporary_strength": temporary_strength,
+		"next_attack_discount": next_attack_discount, "next_attack_multiplier": next_attack_multiplier,
+		"next_attack_ignores_block": next_attack_ignores_block,
 		"active_powers": active_powers.duplicate(true),
-		"enemy_hp": enemy.current_health,
-		"enemy_block": enemy.block,
-		"enemy_strength": enemy.strength,
-		"enemy_vulnerable": enemy.vulnerable_turns,
-		"enemy_intention_idx": enemy.current_intention_index,
+		"delayed_effects": delayed_effects.duplicate(true),
+		"enemy": enemy.capture_state() if is_instance_valid(enemy) else {},
+		"minions": minion_states, "minions_summoned": minions_alive,
+		"madness_card_blocked": deck_manager.madness_card_blocked_this_turn,
+		"madness_impulse_resolved": madness_impulse_resolved,
 		"sanity": sanity_manager.current_sanity
 	}
 
-## Injects a previously saved combat snapshot into the live combat state.
-## Called from _ready() when RunState.combat_state is non-empty.
+func _connect_minion_signals(minion: EnemyVisual) -> void:
+	minion.intent_tooltip_requested.connect(_on_enemy_intent_tooltip.bind(minion))
+	minion.tooltip_dismissed.connect(_on_tooltip_dismissed.bind(minion))
+	minion.status_tooltip_requested.connect(_on_status_tooltip_requested.bind(minion))
+	minion.health_changed.connect(func(hp: int, _maximum: int):
+		_refresh_enemy_previews()
+		if hp > 0: return
+		ProgressionManager.add_stat("enemies_killed", 1)
+		RelicManager.call_on_enemy_killed(self)
+		_check_victory_condition()
+	)
+
 func _inject_combat_state() -> void:
 	var cs: Dictionary = RunState.combat_state
-
-	# Player
+	_restoring_snapshot = true
+	encounter_names.assign(cs.get("encounter_names", encounter_names))
+	last_played_card_name = cs.get("last_card", "")
+	last_action_was_madness = cs.get("last_madness", false)
 	player_current_health = cs.get("player_hp", player_current_health)
-	player_block          = cs.get("player_block", 0)
-	player_strength       = cs.get("player_strength", 0)
+	player_block = cs.get("player_block", 0)
+	player_strength = cs.get("player_strength", 0)
 	player_vulnerable_turns = cs.get("player_vulnerable", 0)
-	player_weak_turns     = cs.get("player_weak", 0)
-	energy                = cs.get("energy", 3)
-	turn_count            = cs.get("turn_count", 1)
+	player_weak_turns = cs.get("player_weak", 0)
+	energy = cs.get("energy", 3)
+	turn_count = cs.get("turn_count", 1)
 	cards_played_this_turn = cs.get("cards_played_this_turn", 0)
-	var saved_powers: Array = cs.get("active_powers", [])
-	active_powers.assign(saved_powers)
-
-	# Sanity — already initialized from RunState; override with combat snapshot
-	if cs.has("sanity"):
-		sanity_manager.current_sanity = cs["sanity"]
-
-	# Enemy — enemy_data setter already called _setup_enemy(); override values
-	if cs.has("enemy_hp"):
-		enemy.current_health = cs["enemy_hp"]
-	if cs.has("enemy_block"):
-		enemy.block = cs["enemy_block"]
-	if cs.has("enemy_strength"):
-		enemy.strength = cs["enemy_strength"]
-	if cs.has("enemy_vulnerable"):
-		enemy.vulnerable_turns = cs["enemy_vulnerable"]
-	if cs.has("enemy_intention_idx"):
-		enemy.current_intention_index = cs["enemy_intention_idx"]
-
-	# Deck piles
-	var draw:    Array[CardData] = []
+	sacrifices_played_this_turn = cs.get("sacrifices", 0)
+	temporary_strength = cs.get("temporary_strength", 0)
+	next_attack_discount = cs.get("next_attack_discount", 0)
+	next_attack_multiplier = cs.get("next_attack_multiplier", 1)
+	next_attack_ignores_block = cs.get("next_attack_ignores_block", false)
+	active_powers.assign(cs.get("active_powers", []))
+	delayed_effects.assign(cs.get("delayed_effects", []))
+	# Restaurar no equivale a perder cordura ni volver a obtener un logro.
+	sanity_manager.set_block_signals(true)
+	sanity_manager.current_sanity = cs.get("sanity", sanity_manager.current_sanity)
+	sanity_manager.set_block_signals(false)
+	if RunState.letania: bv.restaurar(cs.get("letania",{}))
+	is_conviccion_active = cs.get("conviction", sanity_manager.get_threshold() == SanityManager.Threshold.DORADO)
+	if cs.get("version", 1) >= 2:
+		var enemy_state: Dictionary = cs.get("enemy", {})
+		if not enemy_state.is_empty():
+			enemy.restore_state(enemy_state)
+		else:
+			enemy.current_health = 0
+			enemy.hide()
+		for state in cs.get("minions", []):
+			var minion: EnemyVisual = enemy_scene.instantiate()
+			minion_container.add_child(minion)
+			minion.restore_state(state)
+			active_minions.append(minion)
+			_connect_minion_signals(minion)
+		minions_alive = cs.get("minions_summoned", not active_minions.is_empty())
+	else:
+		# Compatibilidad con partidas anteriores al snapshot v2.
+		enemy.current_health = cs.get("enemy_hp", enemy.current_health)
+		enemy.block = cs.get("enemy_block", 0)
+		enemy.strength = cs.get("enemy_strength", 0)
+		enemy.vulnerable_turns = cs.get("enemy_vulnerable", 0)
+		enemy.current_intention_index = cs.get("enemy_intention_idx", 0)
+		enemy.refresh_display()
+	var draw: Array[CardData] = []
 	var discard: Array[CardData] = []
 	var exhaust: Array[CardData] = []
 	for c in cs.get("draw_pile", []):
@@ -1672,14 +2221,15 @@ func _inject_combat_state() -> void:
 	for c in cs.get("exhaust_pile", []):
 		if c is CardData: exhaust.append(c)
 	deck_manager.restore_piles(draw, discard, exhaust)
-
-	# Hand — recreate card visuals without draw animation
-	for c in cs.get("hand", []):
-		if c is CardData:
-			_add_card_to_hand(c, 0, true)
-
-	# Refresh all UIs with restored values
+	deck_manager.madness_card_blocked_this_turn = cs.get("madness_card_blocked", false)
+	madness_impulse_resolved = cs.get("madness_impulse_resolved", true)
+	for entry in cs.get("hand", []):
+		var base: CardData = entry if entry is CardData else entry.get("base")
+		if base is CardData:
+			var card := _add_card_to_hand(base, 0, true)
+			card.is_madness_blocked = entry.get("blocked", false) if entry is Dictionary else false
 	player_visual.setup(player_max_health, player_current_health, sanity_manager.max_sanity, sanity_manager.current_sanity)
+	player_visual.update_block(player_block)
 	player_visual.update_passive_icon(sanity_manager.get_threshold())
 	_update_energy_ui()
 	_update_player_status_ui()
@@ -1687,20 +2237,29 @@ func _inject_combat_state() -> void:
 	_update_piles_ui()
 	_update_turn_ui()
 	_update_sanity_visuals()
-	combat_ui.set_status_text("TU TURNO")
-	enemy.refresh_display()
-
+	_restoring_snapshot = false
+	_sync_eye_hand_state()
 	fsm.resume_combat()
+	if RunState.letania: _update_hand_playability()
+	_spawn_relic_bar()
+
+func _has_pending_deaths() -> bool:
+	for node in $EnemyContainer.get_children():
+		if node is EnemyVisual and node.current_health <= 0 and node.visible:
+			return true
+	return false
 
 ## Saves the current combat state and returns to the main menu.
 ## Only valid during the player's turn.
 func _on_save_and_quit_pressed() -> void:
-	if fsm.current_state != CombatStateMachine.State.PLAYER_TURN:
-		_flash_status("Solo puedes guardar durante tu turno.")
+	if fsm.current_state != CombatStateMachine.State.PLAYER_TURN or _action_in_progress or _eye_action_pending or _has_pending_deaths():
+		_flash_status("Espera a que termine la acción para guardar.")
 		return
 
 	save_combat_state()
-	RunState.save_run_to_slot(ProgressionManager.current_slot)
+	if RunState.save_run_to_slot(ProgressionManager.current_slot) != OK:
+		_flash_status("No se pudo guardar. La partida sigue abierta.")
+		return
 	ProgressionManager.save_progression()
 
 	var fade_overlay := ColorRect.new()
@@ -1716,92 +2275,135 @@ func _on_save_and_quit_pressed() -> void:
 
 
 func _spawn_relic_bar() -> void:
-	# La RelicBar vive en su propia CanvasLayer para no interferir con el
-	# HBoxContainer del DistortedUI ni con los botones del HUD.
 	var bar: RelicBar = relic_bar_scene.instantiate()
 	bar.name = "RelicBar"
-	# Posición: esquina superior izquierda, con un pequeño margen.
-	bar.position = Vector2(20, 20)
-
 	var layer := CanvasLayer.new()
 	layer.name = "RelicBarLayer"
-	layer.layer = 10   # Por encima del juego (layer 0) pero debajo del HUD principal.
-	layer.add_child(bar)
+	layer.layer = 10
 	add_child(layer)
+	var scroll := ScrollContainer.new()
+	scroll.theme = RitualDesign.get_theme()
+	scroll.position = Vector2(30,81) if RunState.letania else Vector2(60,620)
+	scroll.size = Vector2(253,81) if RunState.letania else Vector2(280,150)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	layer.add_child(scroll)
+	if RunState.letania: bar.horizontal_icons=true
+	scroll.add_child(bar)
 
 
 func _show_pause_menu() -> void:
-	if is_instance_valid(_pause_menu):
-		return
-
-	# CanvasLayer propio para renderizar encima de todo el combate.
+	_clear_tooltips()
+	if is_instance_valid(_pause_menu): return
 	var layer := CanvasLayer.new()
 	layer.layer = 85
 	layer.name = "PauseMenuLayer"
 	add_child(layer)
 	_pause_menu = layer
-
 	var overlay := ColorRect.new()
-	overlay.color = Color(0, 0, 0, 0.72)
+	overlay.theme = RitualDesign.get_theme()
+	overlay.color = Color(0.025,0.035,0.03,0.94)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	layer.add_child(overlay)
-
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(420, 0)
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	overlay.add_child(panel)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 18)
-	panel.add_child(vbox)
-
-	var title := Label.new()
-	title.text = "PAUSA"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 30)
-	title.add_theme_color_override("font_color", Color("#C8A84B"))
-	vbox.add_child(title)
-
-	var sep := HSeparator.new()
-	vbox.add_child(sep)
-
-	var save_btn := Button.new()
-	save_btn.text = "GUARDAR Y SALIR"
-	save_btn.custom_minimum_size = Vector2(380, 52)
-	save_btn.pressed.connect(func():
+	panel.custom_minimum_size = Vector2(650,0)
+	center.add_child(panel)
+	var margin := MarginContainer.new()
+	for side in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+side,24)
+	panel.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation",16)
+	margin.add_child(column)
+	column.add_child(RitualDesign.label("VALDRIS · UN RESPIRO ENTRE SOMBRAS",14,RitualDesign.GOLD))
+	column.add_child(RitualDesign.label("Pausa",40,RitualDesign.IVORY,true))
+	var hint := RitualDesign.label("Turno %d · Vida %d/%d · Cordura %d" % [turn_count,player_current_health,player_max_health,sanity_manager.current_sanity],16,RitualDesign.MUTED)
+	column.add_child(hint)
+	column.add_child(HSeparator.new())
+	var resume := RitualChoiceButton.new()
+	resume.name = "Resume"
+	resume.setup("Continuar", "Vuelve al combate.", "01")
+	resume.theme_type_variation = "RitualPrimary"
+	resume.pressed.connect(_hide_pause_menu)
+	column.add_child(resume)
+	var save := RitualChoiceButton.new()
+	save.name = "SaveAndQuit"
+	save.setup("Guardar y salir", "Conserva esta partida y vuelve al menú.", "02")
+	save.pressed.connect(func():
+		if not _claim_pause_action(): return
 		_hide_pause_menu()
 		_on_save_and_quit_pressed()
 	)
-	vbox.add_child(save_btn)
-
-	var quit_btn := Button.new()
-	quit_btn.text = "SALIR SIN GUARDAR"
-	quit_btn.custom_minimum_size = Vector2(380, 52)
-	quit_btn.add_theme_color_override("font_color", Color(0.85, 0.30, 0.30))
-	quit_btn.pressed.connect(func():
+	column.add_child(save)
+	var quit := RitualChoiceButton.new()
+	quit.name = "QuitWithoutSaving"
+	quit.setup("Salir sin guardar", "Los cambios desde el último guardado se perderán.", "×",true)
+	quit.pressed.connect(func():
+		if not _claim_pause_action(): return
 		var fade := ColorRect.new()
 		fade.color = Color.BLACK
-		fade.modulate.a = 0.0
+		fade.modulate.a = 0
 		fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		layer.add_child(fade)
-		var t := create_tween().set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
-		t.tween_property(fade, "modulate:a", 1.0, 0.4)
-		t.tween_callback(func(): get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn"))
+		var tween := create_tween()
+		tween.tween_property(fade,"modulate:a",1.0,0.3)
+		tween.tween_callback(func(): get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn"))
 	)
-	vbox.add_child(quit_btn)
+	column.add_child(quit)
+	var trim := RitualOrnament.new()
+	trim.compact = true
+	panel.add_child(trim)
+	resume.grab_focus()
 
-	var sep2 := HSeparator.new()
-	vbox.add_child(sep2)
-
-	var cont_btn := Button.new()
-	cont_btn.text = "CONTINUAR"
-	cont_btn.custom_minimum_size = Vector2(380, 52)
-	cont_btn.pressed.connect(_hide_pause_menu)
-	vbox.add_child(cont_btn)
-
+func _claim_pause_action() -> bool:
+	if not is_instance_valid(_pause_menu) or _pause_menu.get_meta("action_taken",false): return false
+	_pause_menu.set_meta("action_taken",true)
+	for button in _pause_menu.find_children("*","Button",true,false): button.disabled = true
+	return true
 
 func _hide_pause_menu() -> void:
 	if is_instance_valid(_pause_menu):
 		_pause_menu.queue_free()
 		_pause_menu = null
+
+func _exit_tree() -> void:
+	if RelicManager._combat_node == self: RelicManager.clear_combat_context()
+	if AudioManager.current_context in ["combat", "boss", "results", "vals","verde_combate","verde_jefe"]:
+		AudioManager.stop_all()
+		AudioManager.current_context = ""
+
+func _sync_boss_phase(announce: bool = true) -> void:
+	if fsm.current_state in [CombatStateMachine.State.VICTORY,CombatStateMachine.State.DEFEAT]: return
+	if not is_instance_valid(enemy) or enemy.current_health <= 0 or enemy.enemy_data.phase_two_health_ratio <= 0: return
+	var threshold := enemy.enemy_data.phase_two_health_ratio
+	var crossed := float(enemy.current_health)/enemy.enemy_data.max_health <= threshold
+	var changed := crossed and not enemy.phase_two_active
+	if changed: enemy.activate_phase_two()
+	var desired := "boss" if enemy.phase_two_active else "boss_intro"
+	if AudioManager.current_context != desired:
+		AudioManager.set_context(desired,changed)
+		AudioManager.sync_sanity(sanity_manager.get_threshold(),float(sanity_manager.current_sanity)/maxi(1,sanity_manager.max_sanity))
+	if changed and announce:
+		log_event("FASE II: LA CONGREGACIÓN SE DESATA. El coro prepara 16 de Escudo e invocación.","ENEMY")
+		RunState.record_metric("boss_phase_two")
+		_show_boss_phase_banner()
+
+func _show_boss_phase_banner() -> void:
+	var panel := PanelContainer.new()
+	panel.name = "BossPhaseBanner"
+	panel.theme = RitualDesign.get_theme()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$UILayer.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	panel.offset_left = -390;panel.offset_right = 390;panel.offset_top = 114;panel.offset_bottom = 228
+	var box := VBoxContainer.new();box.mouse_filter = Control.MOUSE_FILTER_IGNORE;panel.add_child(box)
+	var title := RitualDesign.label("FASE II · DESESPERACIÓN",28,RitualDesign.BLOOD,true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER;box.add_child(title)
+	var text := RitualDesign.label("El coro cambia sus intenciones. La obra continúa.",18,RitualDesign.IVORY)
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER;box.add_child(text)
+	panel.modulate.a = 1
+	var tween := create_tween()
+	tween.tween_interval(1.4)
+	tween.tween_property(panel,"modulate:a",0,.35)
+	tween.tween_callback(panel.queue_free)

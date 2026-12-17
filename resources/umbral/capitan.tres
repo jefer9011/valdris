@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/testigo/capilla.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+enemy_name = "Capitán del Velo"
+combat_role = "Duelista"
+tactical_hint = "Guardia devuelve 1. El Espejo refleja el primer ataque o carga Aguja. Tres defensas seguidas provocan una burla."
+max_health = 58
+art_texture = ExtResource("1_art")
+intentions = [
+{"name":"Aguja","type":"ATTACK","value":11,"description":"Dos ataques suman 6 a Aguja."},
+{"name":"Reverencia","type":"ATTACK","value":14,"description":"Dos cortes cruzados."},
+{"name":"La sonrisa vacía","type":"ATTACK","value":10,"description":"Pierdes 8 de cordura."},
+{"name":"Espejo áureo","type":"BLOCK","value":0,"description":"Devuelve el primer ataque o carga Aguja."}
+]

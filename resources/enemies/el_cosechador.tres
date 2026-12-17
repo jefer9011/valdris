@@ -6,6 +6,8 @@
 [resource]
 script = ExtResource("2_script")
 enemy_name = "El Cosechador"
+combat_role = "Ejecutor"
+tactical_hint = "La marca de Vulnerable prepara su golpe fuerte. El escudo y Débil reducen su amenaza."
 max_health = 45
 art_texture = ExtResource("1_art")
 intentions = [

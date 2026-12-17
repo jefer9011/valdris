@@ -53,6 +53,8 @@ func get_reward_cards(count: int, map_level: int) -> Array[CardData]:
 			continue
 
 		# Nunca ofrecer versiones de transformación como recompensa directa
+		if RunState.letania and (card.has_tag("maldicion") or card.id in ["avanzar","golpe_consagrado","escudo_de_la_fe","plegaria_menor","cenizas_de_ur","martirio_de_bronce","cera_de_los_palidos"]):
+			continue
 		if card.sanity_tier > 0:
 			continue
 

@@ -6,12 +6,12 @@
 [sub_resource type="Resource" id="Resource_opt1"]
 script = ExtResource("1_opt")
 option_text = "Arrodillarse con ellos"
-consequence_text = "-20 Cordura. -10 Cordura máxima. +3 Fuerza."
+consequence_text = "-20 Cordura. -10 Cordura máxima. Obtienes Sello de la Congregación (+1 Fuerza al inicio de cada combate)."
 hidden_twist = "La llama negra te acepta como hermana."
 effects = {
 "sanity": -20,
 "max_sanity": -10,
-"strength": 3
+"add_relic": "res://resources/relics/sello_de_la_congregacion.tres"
 }
 requirements = {}
 mini_game_outcome = ""
@@ -42,6 +42,7 @@ mini_game_outcome = ""
 
 [resource]
 script = ExtResource("2_event")
+music_mood = 2
 id = "la_congregacion_menor"
 title = "La Pequeña Congregación"
 description = "Siete figuras arrodilladas alrededor de una llama que arde en negro. Te invitan sin hablar."

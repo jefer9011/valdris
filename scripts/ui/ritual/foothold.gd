@@ -1,0 +1,154 @@
+extends Node2D
+## Sigue las poses en coordenadas del escenario. No cambia las áreas de selección.
+var combat
+var plate:Control
+var marks:={}
+var hits:=[]
+func setup(c,caption:Label):
+	combat=c
+	var player:PlayerVisual=c.player_visual
+	plate=Control.new()
+	plate.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(plate)
+	var row=player.get_node("VBox/StatusRow")
+	for element in [caption,player.health_bar_ui,row]:
+		element.reparent(plate,false)
+		element.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		element.size=Vector2(236,32)
+	caption.hide()
+	player.health_bar_ui.hide()
+	caption.position=Vector2.ZERO
+	caption.add_theme_font_size_override("font_size",20)
+	caption.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	caption.add_theme_constant_override("outline_size",5)
+	caption.add_theme_color_override("font_outline_color",Color("0b0708"))
+	player.health_bar_ui.position=Vector2(0,28)
+	row.position=Vector2(0,62)
+	row.alignment=BoxContainer.ALIGNMENT_CENTER
+	player.impact_received.connect(_impact)
+
+func _impact(lost:int,blocked:int):
+	if lost+blocked<=0:return
+	var path:="acero"
+	if combat.harvest:path="espiga"
+	elif combat.dancer:path="sangre"
+	elif combat.captain:path="oro"
+	elif combat.witness or combat.interpreter:path="umbral"
+	elif combat.ring and combat.ring.pack:path="tinta"
+	elif combat.ring and combat.enemy.current_intention_index%3==2:path="rayo"
+	var clea=combat.player_visual.clea
+	hits.append([0.0,clea.to_global(clea.follow)+Vector2(97 if blocked else 28,-93 if path=="tinta" else -175),path,blocked>0,lost+blocked])
+
+func _process(dt:float):
+	var clea=combat.player_visual.clea
+	var foot:Vector2=clea.to_global(clea.follow)
+	var left:=clampf(foot.x,198,1310)
+	var right:=1840.0
+	if combat.ring and combat.ring.pack:
+		var ordered:=[]
+		for i in 3:
+			if combat.ring.living(i): ordered.append(i)
+		ordered.sort_custom(func(a,b):return _foot(a).x<_foot(b).x)
+		for i in ordered:
+			var anchor:=_foot(i)
+			anchor.x=clampf(anchor.x,604+276*ordered.find(i),1780-276*(ordered.size()-1-ordered.find(i)))
+			if ordered.find(i)>0:anchor.x=maxf(anchor.x,marks[ordered[ordered.find(i)-1]].x+276)
+			_mark(i,anchor,dt)
+			right=minf(right,marks[i].x)
+	elif is_instance_valid(combat.enemy) and combat.enemy.current_health>0:
+		_mark(0,_foot(0),dt)
+		right=marks[0].x
+	left=minf(left,right-295)
+	var floor_y:=preload("res://scripts/ui/ritual/escenario.gd").floor_y(self)
+	var dest:=Vector2(left-118,clampf(foot.y+7,floor_y-97,floor_y+8))
+	plate.position=dest if plate.position==Vector2.ZERO else plate.position.lerp(dest,1-exp(-dt*23))
+	for event in hits: event[0]+=dt
+	while hits.size() and hits[0][0]>.51:hits.pop_front()
+	queue_redraw()
+
+func _mark(i:int,point:Vector2,dt:float):
+	point.x=clampf(point.x,610,1780)
+	var floor_y:=preload("res://scripts/ui/ritual/escenario.gd").floor_y(self)
+	point.y=clampf(point.y+7,floor_y-116,floor_y+16)
+	marks[i]=marks.get(i,point).lerp(point,1-exp(-dt*24))
+
+func _foot(i:int)->Vector2:
+	if combat.witness:return combat.witness.origin()+Vector2(299,556)
+	var actor=combat.ring if combat.ring else (combat.captain if combat.captain else combat.dancer)
+	if actor:
+		if actor.has_meta("track"+str(i)):return actor.get_meta("track"+str(i))
+		return actor.feet(i) if combat.ring else actor.feet()
+	return Vector2(1490,652)
+
+var trailing:={}
+func _meter(id:int,p:Vector2,title:String,hp:int,limit:int,shield:int):
+	var font:=RitualDesign.heading_font()
+	var gold:=Color("c5995e")
+	var ratio:=clampf(float(hp)/maxi(1,limit),0,1)
+	trailing[id]=maxf(ratio,move_toward(trailing.get(id,ratio),ratio,get_process_delta_time()*.55))
+	draw_string_outline(font,p+Vector2(0,20),title,HORIZONTAL_ALIGNMENT_CENTER,236,20,5,Color("100b0b"))
+	draw_string(font,p+Vector2(0,20),title,HORIZONTAL_ALIGNMENT_CENTER,236,20,Color("ffe6b9"))
+	var rect:=Rect2(p+Vector2(6,27),Vector2(224,29))
+	draw_rect(rect,Color("1b0e12f5"))
+	var part:=rect.grow(-3)
+	part.size.x*=trailing[id]
+	draw_rect(part,Color("b78652"))
+	part.size.x=218*ratio
+	draw_rect(part,Color("87212b"))
+	part.size.y=10
+	draw_rect(part,Color("b83d35"))
+	draw_rect(rect,gold,false,1.6,true)
+	for dx in [6,230]:
+		var a:=p+Vector2(dx,41)
+		draw_colored_polygon([a+Vector2.UP*10,a+Vector2.RIGHT*6,a+Vector2.DOWN*10,a+Vector2.LEFT*6],gold)
+	var label:="%d / %d"%[hp,limit]
+	draw_string_outline(font,p+Vector2(0,49),label,HORIZONTAL_ALIGNMENT_CENTER,236,20,4,Color("190b0c"))
+	draw_string(font,p+Vector2(0,49),label,HORIZONTAL_ALIGNMENT_CENTER,236,20,Color("fff2d7"))
+	if shield>0:
+		var a:=p+Vector2(19,41)
+		draw_rect(Rect2(a-Vector2(11,13),Vector2(51,26)),Color("102335"))
+		preload("res://scripts/ui/ritual/insignia.gd").symbol(self,a,"guard",CombatPalette.BLOCK,.68)
+		draw_string(font,a+Vector2(12,7),str(shield),0,-1,18,CombatPalette.BLOCK)
+
+func _draw():
+	_meter(-1,plate.position,"Clea",combat.player_current_health,combat.player_max_health,combat.player_block)
+	for i in marks:
+		var model=combat.ring.members[i] if combat.ring else combat.enemy
+		if not is_instance_valid(model) or model.current_health<=0: continue
+		var pos:Vector2=marks[i]-Vector2(118,0)
+		var maxhp:int=model.enemy_data.max_health
+		var fill:float=float(model.current_health)/maxhp
+		var tag:String="Ojo abisal" if combat.witness else model.enemy_data.enemy_name
+		if combat.captain and combat.captain.anger:tag+=" · Furia"
+		if combat.dancer and combat.dancer.coda:tag+=" · Coda"
+		_meter(i,pos,tag,model.current_health,maxhp,model.block)
+	for e in hits:_sparks(e)
+
+func _sparks(event:Array):
+	var u:float=event[0]/.51
+	var origin:Vector2=event[1]
+	var kind:String=event[2]
+	var pigment:Color={"oro":Color("f7bc51"),"acero":Color("e5b69c"),"tinta":Color("26182a"),"sangre":Color("d11138"),"umbral":Color("a473e0"),"rayo":Color("b680ea"),"espiga":Color("ec9b35")}[kind]
+	var strength:=smoothstep(0,.08,u)*(1-smoothstep(.28,.99,u))
+	var size:=clampf(.7+event[4]*.035,.8,1.42)
+	for i in 37:
+		var d:=Vector2.from_angle(i*2.4+0.42)
+		var fly:=d*size*(32+i%9*22)
+		var end:=origin+fly*(1-pow(1-u,3))+Vector2(0,128*u*u)
+		var shade:=Color("ffda88") if i%5==0 else pigment
+		if event[3] and i%2==0:shade=Color("73c9e4")
+		var w:=d.orthogonal()*(1.2+i%3)
+		draw_line(end,end-d*(7+i%6*4)*(1-u),Color(shade,strength),w.length(),true)
+	if event[3]:
+		for i in 3:draw_arc(origin-Vector2(66,0),58+u*(18+i*26),-1.22,1.22,24,Color(.47,.78,.95,strength*(.75-i*.2)),2,true)
+	if kind=="rayo" and u<.58:
+		var path:=PackedVector2Array([origin])
+		for i in range(1,19):path.append(origin+Vector2(i*29+sin(i*15.4)*23,-i*13+cos(i*24)*32))
+		for w in [17,8,3]:draw_polyline(path,Color(pigment,strength*2/w),w,true)
+	if kind in ["sangre","oro","tinta","espiga"]:
+		for j in (3 if kind=="tinta" else 2):
+			var path:=PackedVector2Array()
+			for i in 19:
+				var k:=i/18.0-.5+u*.46
+				path.append(origin+Vector2(k*258,k*190*(-1 if j==1 and kind!="tinta" else 1)+57*k*k+j*24))
+			draw_polyline(path,Color(pigment,strength),4,true)

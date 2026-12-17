@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/folio/cenizas.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "bv_cenizas"
+card_name = "Cenizas de Ur"
+art_texture = ExtResource("2")
+description = "Gana 9 de bloqueo. Pierde 5 de cordura."
+card_type = 1
+targeting_mode = 0
+tags = Array[String]([])
+block = 9
+sanity_loss = 5

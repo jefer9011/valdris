@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/votos/diezmo.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "bv_diezmo"
+card_name = "Diezmo de sangre"
+art_texture = ExtResource("2")
+description = "6 de daño. Consume tus heridas y suma 1 por cada vida perdida, hasta +6."
+card_type = 0
+targeting_mode = 1
+damage = 6
+energy_cost = 1
+

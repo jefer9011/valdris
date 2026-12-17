@@ -19,7 +19,7 @@ art_texture = ExtResource("1_art")
 damage = 14
 bonus_damage_first_card = 0
 block = 0
-bonus_block_high_sanity = 8 # Usamos este campo como bono de primera carta para el mazo
+bonus_block_high_sanity = 0
 bonus_block_low_sanity = 0
 sanity_restore = 0
 sanity_loss = 0
@@ -35,3 +35,5 @@ sanity_regen_per_turn = 0
 strength_on_sanity_loss = 0
 draw_per_turn = 0
 video_path = ""
+
+block_on_first_card = 8

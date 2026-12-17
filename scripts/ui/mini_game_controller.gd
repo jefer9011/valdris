@@ -6,13 +6,13 @@ extends Control
 
 signal mini_game_finished(outcome: String, effects: Dictionary)
 
-const GOLD := Color("#C8A84B")
-const DARK := Color("#0D0B08")
-const MID  := Color("#1A1408")
-const DIM  := Color("#5A4520")
-const TEXT := Color("#D4C8A0")
+const GOLD := RitualDesign.GOLD
+const DARK := RitualDesign.INK
+const MID  := RitualDesign.STONE
+const DIM  := RitualDesign.BRONZE
+const TEXT := RitualDesign.IVORY
 
-const CUNEIFORM_POOL := ["𒆠", "𒈨", "𒌋", "𒀸", "𒄩", "𒅗", "𒊺", "𒆳"]
+const CUNEIFORM_POOL := ["○", "△", "◇", "□", "⊕", "×", "≋", "∴"]
 const DICE_FACES     := ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"]
 
 var _event_data: EventData
@@ -42,6 +42,7 @@ var _door_outcomes: Array = []  # shuffled list of outcome keys
 
 
 func setup(event: EventData) -> void:
+	theme = RitualDesign.get_theme()
 	_event_data = event
 	_config = event.mini_game_config
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -98,9 +99,9 @@ func _build_stakes_strip() -> HBoxContainer:
 		for key in opt.effects:
 			if key in ["hp", "sanity", "max_sanity"]:
 				net += opt.effects[key]
-		var col = Color("#CC4444") if net < 0 else Color("#C8A84B")
+		var col = Color("#CC4444") if net < 0 else RitualDesign.GOLD
 		var prefix = "✗ " if net < 0 else "● "
-		row.add_child(_make_label(prefix + opt.consequence_text, 13, col))
+		row.add_child(_make_label(prefix + opt.consequence_text, 16, col))
 
 	return row
 
@@ -118,7 +119,7 @@ func _build_dice_game() -> void:
 	add_child(vbox)
 	vbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	vbox.add_child(_make_label("𒀭  LOS DADOS DEL DESTINO  𒀭", 16, GOLD))
+	vbox.add_child(_make_label("DOS DADOS · UN DESTINO", 16, GOLD))
 	vbox.add_child(_build_stakes_strip())
 
 	# Outer atmospheric frame centering the dice
@@ -152,7 +153,7 @@ func _build_dice_game() -> void:
 	var dice_labels: Array[Label] = []
 	for i in range(num_dice):
 		var frame = PanelContainer.new()
-		frame.custom_minimum_size = Vector2(110, 110)
+		frame.custom_minimum_size = Vector2(150, 150)
 		var fs = StyleBoxFlat.new()
 		fs.bg_color = Color("#111111")
 		fs.border_color = GOLD
@@ -177,14 +178,15 @@ func _build_dice_game() -> void:
 	vbox.add_child(result_label)
 
 	var roll_btn = Button.new()
-	roll_btn.text = "⚄  LANZAR  ⚄"
+	roll_btn.text = "LANZAR LOS DADOS"
 	roll_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	roll_btn.custom_minimum_size.y = 54
 	roll_btn.add_theme_font_size_override("font_size", 18)
 	roll_btn.add_theme_color_override("font_color", GOLD)
 	roll_btn.add_theme_stylebox_override("normal", _gold_btn_style(MID, GOLD, 1))
 	roll_btn.add_theme_stylebox_override("hover", _gold_btn_style(Color("#221C0A"), GOLD, 2))
 	roll_btn.add_theme_stylebox_override("pressed", _gold_btn_style(DARK, GOLD, 1))
-	roll_btn.add_theme_stylebox_override("focus", _gold_btn_style(MID, GOLD, 1))
+	roll_btn.add_theme_stylebox_override("focus", RitualDesign.get_theme().get_stylebox("focus", "RitualChoice"))
 	vbox.add_child(roll_btn)
 
 	roll_btn.pressed.connect(func():
@@ -277,7 +279,7 @@ func _animate_dice(dice_labels: Array, low: int, high: int,
 	done_btn.add_theme_stylebox_override("normal", _gold_btn_style(MID, GOLD, 1))
 	done_btn.add_theme_stylebox_override("hover", _gold_btn_style(Color("#221C0A"), GOLD, 2))
 	done_btn.add_theme_stylebox_override("pressed", _gold_btn_style(DARK, GOLD, 1))
-	done_btn.add_theme_stylebox_override("focus", _gold_btn_style(MID, GOLD, 1))
+	done_btn.add_theme_stylebox_override("focus", RitualDesign.get_theme().get_stylebox("focus", "RitualChoice"))
 	roll_btn.get_parent().add_child(done_btn)
 	roll_btn.queue_free()
 
@@ -333,7 +335,7 @@ func _build_card_pairs_game() -> void:
 	var attempts_lbl = _make_label("Errores: %d/%d" % [0, _config.get("attempts", 3)], 14, Color("#CC4444"))
 	info.add_child(attempts_lbl)
 
-	_pairs_found_lbl = _make_label("Pares: 0/%d" % _total_pairs, 14, Color("#C8A84B"))
+	_pairs_found_lbl = _make_label("Pares: 0/%d" % _total_pairs, 14, RitualDesign.GOLD)
 	info.add_child(_pairs_found_lbl)
 
 	vbox.add_child(_build_stakes_strip())
@@ -351,14 +353,14 @@ func _build_card_pairs_game() -> void:
 
 	for i in range(_card_symbols.size()):
 		var btn = Button.new()
-		btn.custom_minimum_size = Vector2(90, 90)
-		btn.text = "𒀭"
+		btn.custom_minimum_size = Vector2(120, 120)
+		btn.text = "◈"
 		btn.add_theme_font_size_override("font_size", 36)
 		btn.add_theme_color_override("font_color", DIM)
 		btn.add_theme_stylebox_override("normal", _gold_btn_style(Color("#111111"), DIM, 1))
-		btn.add_theme_stylebox_override("hover", _gold_btn_style(Color("#1A1408"), GOLD, 1))
+		btn.add_theme_stylebox_override("hover", _gold_btn_style(RitualDesign.STONE, GOLD, 1))
 		btn.add_theme_stylebox_override("pressed", _gold_btn_style(DARK, GOLD, 1))
-		btn.add_theme_stylebox_override("focus", _gold_btn_style(Color("#111111"), DIM, 1))
+		btn.add_theme_stylebox_override("focus", RitualDesign.get_theme().get_stylebox("focus", "RitualChoice"))
 		grid.add_child(btn)
 		_card_buttons.append(btn)
 
@@ -433,7 +435,7 @@ func _flip_card_back(idx: int) -> void:
 	var t = create_tween()
 	t.tween_property(btn, "scale:x", 0.0, 0.07)
 	t.tween_callback(func():
-		btn.text = "𒀭"
+		btn.text = "◈"
 		btn.add_theme_color_override("font_color", DIM)
 	)
 	t.tween_property(btn, "scale:x", 1.0, 0.07).set_trans(Tween.TRANS_BACK)
@@ -488,7 +490,7 @@ func _build_roulette_game() -> void:
 	spin_btn.add_theme_stylebox_override("normal", _gold_btn_style(MID, GOLD, 1))
 	spin_btn.add_theme_stylebox_override("hover", _gold_btn_style(Color("#221C0A"), GOLD, 2))
 	spin_btn.add_theme_stylebox_override("pressed", _gold_btn_style(DARK, GOLD, 1))
-	spin_btn.add_theme_stylebox_override("focus", _gold_btn_style(MID, GOLD, 1))
+	spin_btn.add_theme_stylebox_override("focus", RitualDesign.get_theme().get_stylebox("focus", "RitualChoice"))
 	vbox.add_child(spin_btn)
 
 	spin_btn.pressed.connect(func():
@@ -531,7 +533,7 @@ func _start_roulette_spin(vbox: VBoxContainer, spin_btn: Button) -> void:
 	done_btn.add_theme_color_override("font_color", GOLD)
 	done_btn.add_theme_stylebox_override("normal", _gold_btn_style(MID, GOLD, 1))
 	done_btn.add_theme_stylebox_override("hover", _gold_btn_style(Color("#221C0A"), GOLD, 2))
-	done_btn.add_theme_stylebox_override("focus", _gold_btn_style(MID, GOLD, 1))
+	done_btn.add_theme_stylebox_override("focus", RitualDesign.get_theme().get_stylebox("focus", "RitualChoice"))
 	vbox.add_child(done_btn)
 	spin_btn.queue_free()
 
@@ -583,8 +585,9 @@ func _build_doors_game() -> void:
 		var label_text = door_labels[i] if i < door_labels.size() else "Puerta %d" % (i + 1)
 		door_btn.text = "𒀭\n%s\n???" % label_text
 		door_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		door_btn.custom_minimum_size = Vector2(140, 160)
-		door_btn.add_theme_font_size_override("font_size", 16)
+		door_btn.custom_minimum_size = Vector2(240, 240)
+		door_btn.add_theme_font_size_override("font_size", 20)
+		door_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		door_btn.add_theme_color_override("font_color", TEXT)
 		door_btn.add_theme_color_override("font_color_hover", GOLD)
 
@@ -596,7 +599,7 @@ func _build_doors_game() -> void:
 		dn.corner_radius_top_left = 4; dn.corner_radius_top_right = 4
 
 		var dh = StyleBoxFlat.new()
-		dh.bg_color = Color("#1A1408")
+		dh.bg_color = RitualDesign.STONE
 		dh.border_color = GOLD
 		dh.border_width_left = 2; dh.border_width_right = 2
 		dh.border_width_top = 2;  dh.border_width_bottom = 2
@@ -605,7 +608,7 @@ func _build_doors_game() -> void:
 		door_btn.add_theme_stylebox_override("normal", dn)
 		door_btn.add_theme_stylebox_override("hover", dh)
 		door_btn.add_theme_stylebox_override("pressed", dn)
-		door_btn.add_theme_stylebox_override("focus", dn)
+		door_btn.add_theme_stylebox_override("focus", RitualDesign.get_theme().get_stylebox("focus", "RitualChoice"))
 
 		doors_row.add_child(door_btn)
 
@@ -639,7 +642,7 @@ func _build_doors_game() -> void:
 			done_btn.add_theme_color_override("font_color", GOLD)
 			done_btn.add_theme_stylebox_override("normal", _gold_btn_style(MID, GOLD, 1))
 			done_btn.add_theme_stylebox_override("hover", _gold_btn_style(Color("#221C0A"), GOLD, 2))
-			done_btn.add_theme_stylebox_override("focus", _gold_btn_style(MID, GOLD, 1))
+			done_btn.add_theme_stylebox_override("focus", RitualDesign.get_theme().get_stylebox("focus", "RitualChoice"))
 			vbox.add_child(done_btn)
 
 			var captured_outcome = outcome_key

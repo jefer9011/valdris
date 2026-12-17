@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/folio/escudo.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "bv_escudo"
+card_name = "Escudo de la Fe"
+art_texture = ExtResource("2")
+description = "Gana 6 de bloqueo. Con más de 75 de cordura gana 9."
+card_type = 1
+targeting_mode = 0
+tags = Array[String](["sagrado"])
+block = 6
+bonus_block_high_sanity = 3

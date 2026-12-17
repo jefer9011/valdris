@@ -26,3 +26,5 @@ draw_count = 0
 duration = 0
 upkeep_cost = 0
 block_per_sacred_card = 0
+
+strength_on_kill = 1

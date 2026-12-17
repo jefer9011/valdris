@@ -6,11 +6,11 @@
 [sub_resource type="Resource" id="Resource_opt1"]
 script = ExtResource("1_opt")
 option_text = "Aceptar la moneda"
-consequence_text = "-25 Cordura. +4 Fuerza."
+consequence_text = "-25 Cordura. Obtienes Óbolo del Niño Amarillo (+1 Fuerza al inicio de cada combate)."
 hidden_twist = "La moneda pesa como un reino entero."
 effects = {
 "sanity": -25,
-"strength": 4
+"add_relic": "res://resources/relics/obolo_del_nino.tres"
 }
 requirements = {}
 mini_game_outcome = ""

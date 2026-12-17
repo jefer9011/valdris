@@ -1,40 +1,39 @@
 [gd_resource type="Resource" script_class="EnemyData" format=3]
 
-[ext_resource type="Texture2D" path="res://icon.svg" id="1_art"]
+[ext_resource type="Texture2D" path="res://art/enemies/susurro_del_rey_ritual.png" id="1_art"]
 [ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
 
 [resource]
 script = ExtResource("2_script")
+art_faces_right = true
 enemy_name = "Susurro del Rey"
+combat_role = "Asedio mental"
+tactical_hint = "Alterna pérdida de Cordura con un golpe que ignora Escudo: bloquear no resuelve todas sus amenazas."
 max_health = 60
 art_texture = ExtResource("1_art")
 intentions = [
-	{
-		"name": "Mirada Amarilla",
-		"type": "SANITY_ATTACK",
-		"value": 12,
-		"description": "Reduce 12 de Cordura.",
-		"murmur": "...solo un vistazo al Signo..."
-	},
-	{
-		"name": "Escalofrío",
-		"type": "DEBUFF_WEAK",
-		"value": 2,
-		"description": "Aplica 2 de DÉBIL.",
-		"murmur": "...tus brazos pesan..."
-	},
-	{
-		"name": "Verdad Insufrida",
-		"type": "SANITY_ATTACK",
-		"value": 18,
-		"description": "Reduce 18 de Cordura.",
-		"murmur": "...la máscara caerá..."
-	},
-	{
-		"name": "Vórtice de Locura",
-		"type": "BUFF",
-		"value": 4,
-		"description": "Gana 4 de Fuerza.",
-		"murmur": "...el Rey se acerca..."
-	}
+  {
+    "name": "Mirada Amarilla",
+    "type": "SANITY_ATTACK",
+    "value": 8,
+    "description": "Reduce 8 de Cordura."
+  },
+  {
+    "name": "Escalofrío",
+    "type": "DEBUFF_WEAK",
+    "value": 1,
+    "description": "Aplica 1 de Débil."
+  },
+  {
+    "name": "Atravesar la Máscara",
+    "type": "ATTACK_IGNORE_BLOCK",
+    "value": 6,
+    "description": "Hace 6 de daño e ignora Escudo."
+  },
+  {
+    "name": "Verdad Insufrida",
+    "type": "SANITY_ATTACK",
+    "value": 12,
+    "description": "Reduce 12 de Cordura."
+  }
 ]

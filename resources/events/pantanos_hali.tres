@@ -26,11 +26,11 @@ requirements = {}
 [sub_resource type="Resource" id="Resource_opt3"]
 script = ExtResource("1_opt")
 option_text = "[LOCURA] Caminar hacia la ciudad profunda"
-consequence_text = "Ganas 10 de Fuerza para el próximo combate. -30 Cordura."
+consequence_text = "Obtienes Fragmento de la Ciudad Hundida (+2 Fuerza al inicio de cada combate). -30 Cordura."
 hidden_twist = "No caminas, caes. Carcosa no está en el mapa, está en la base de tu cráneo."
 effects = {
 "sanity": -30,
-"strength": 10
+"add_relic": "res://resources/relics/fragmento_de_la_ciudad_hundida.tres"
 }
 requirements = {
 "sanity_below": 25

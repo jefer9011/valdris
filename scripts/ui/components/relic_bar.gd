@@ -10,11 +10,18 @@ const _ICON_SIZE := Vector2(48, 48)
 const _SEPARATION := 6
 
 var _blur_shader: Shader = preload("res://shaders/ui_blur.gdshader")
+var horizontal_icons:=false
+var rack:GridContainer
 var _icon_nodes: Dictionary = {}   # relic_id → Panel
 var _tooltip_panel: PanelContainer = null
 
 func _ready() -> void:
 	add_theme_constant_override("separation", _SEPARATION)
+	if horizontal_icons:
+		rack=GridContainer.new()
+		rack.columns=4
+		rack.add_theme_constant_override("h_separation",9)
+		add_child(rack)
 	RelicManager.relic_added.connect(_on_relic_added)
 	RelicManager.relic_removed.connect(_on_relic_removed)
 	for relic in RelicManager.active_relics:
@@ -45,6 +52,7 @@ func _build_tooltip_panel() -> void:
 	if _tooltip_panel != null:
 		return
 	_tooltip_panel = PanelContainer.new()
+	_tooltip_panel.theme = RitualDesign.get_theme()
 	_tooltip_panel.top_level = true
 	_tooltip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tooltip_panel.z_index = 200
@@ -52,6 +60,7 @@ func _build_tooltip_panel() -> void:
 	_tooltip_panel.custom_minimum_size = Vector2(240, 0)
 	
 	var parent = get_parent()
+	while parent is Control: parent = parent.get_parent()
 	if parent and is_inside_tree():
 		parent.add_child(_tooltip_panel)
 
@@ -68,7 +77,7 @@ func _show_tooltip(relic: RelicData, icon_panel: Panel) -> void:
 
 	var name_lbl := Label.new()
 	name_lbl.text = relic.relic_name + (" [MALDITA]" if relic.is_cursed else "")
-	name_lbl.add_theme_font_size_override("font_size", 14)
+	name_lbl.add_theme_font_size_override("font_size", 18)
 	name_lbl.add_theme_color_override("font_color", _rarity_color(relic.rarity))
 	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(name_lbl)
@@ -77,7 +86,7 @@ func _show_tooltip(relic: RelicData, icon_panel: Panel) -> void:
 	desc_lbl.text = relic.description
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc_lbl.custom_minimum_size = Vector2(220, 0)
-	desc_lbl.add_theme_font_size_override("font_size", 12)
+	desc_lbl.add_theme_font_size_override("font_size", 16)
 	desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(desc_lbl)
 
@@ -142,7 +151,8 @@ func _build_icon(relic: RelicData) -> void:
 	panel.mouse_entered.connect(_on_hover_enter.bind(panel, relic))
 	panel.mouse_exited.connect(_on_hover_exit.bind(panel))
 
-	add_child(panel)
+	if rack: rack.add_child(panel)
+	else: add_child(panel)
 	_icon_nodes[relic.id] = panel
 
 # === Hover ===

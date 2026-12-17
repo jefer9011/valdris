@@ -1,0 +1,92 @@
+extends RefCounted
+const ROWS=["JJJ","PAT","JCJ","ATR","CHJ","TRA","HIC","ART","IKH","RTA","KWC","TRA","WFK","TRA","DDD"]
+const FOES={"J":"jauria","C":"palido","H":"cosechador","I":"interprete","K":"capitan","W":"testigo","F":"segador","D":"bailarin"}
+const DOORS={1:"X",7:"Y",11:"Z"}
+const ROOMS={"J": ["Jauría", "Combate", "Tres sabuesos de tinta. El primero fortalece al segundo mientras siga vivo.", "M4 24L10 10 16 18 22 10 28 24 16 29Z M4 8L7 4M16 10V3M28 8L25 4"], "C": ["Caballero Pálido", "Combate", "El segundo ataque alimenta Estocada. Lee su intención antes de gastar tu última energía.", "M6 15L9 6 16 3 23 6 26 15 22 25 16 29 10 25ZM8 14L16 17 24 14M16 17V28"], "H": ["Cosechador", "Élite", "En los trigales, guarda 9 de bloqueo cuando anuncie Atar. Absolución elimina Vulnerable.", "M16 30V8M16 11Q9 7 16 2Q23 7 16 11ZM16 19Q6 19 5 10Q14 10 16 19Q26 19 27 10Q18 10 16 19M16 26L6 21M16 26L26 21"], "I": ["Intérprete", "Élite", "Sus gestos anuncian el peligro. Con menos de 50 de cordura comprendes una palabra. Bajo 25, las tres.", "M16 2L28 16 16 30 4 16ZM16 9L21 16 16 23 11 16Z"], "K": ["Capitán del Velo", "Élite", "Guardia responde al golpe. Su Espejo devuelve el primer ataque y carga la siguiente Aguja si lo dejas intacto.", "M5 6Q16 12 27 6L24 22 16 29 8 22ZM9 13L14 15M23 13L18 15M12 21Q16 25 20 21M16 7V1"], "W": ["Testigo de la Obra", "Élite", "El ojo abisal tiene la vida. Interrumpir el cuello deshace una mirada. Veredicto baja de 21 a 9.", "M2 16Q16 -1 30 16Q16 33 2 16ZM10 16A6 6 0 1 0 22 16A6 6 0 1 0 10 16M16 2V6M16 26V30"], "F": ["Último Segador", "Élite mayor", "Dos fases en el trigal. Al quedar con 37 de vida o menos, sus ataques ganan 5 de daño.", "M8 29L21 5M6 7Q25 1 29 22Q21 11 4 12ZM5 24L14 28"], "D": ["Bailarín del Velo", "Jefe del acto", "78 de vida. Ante Filo, evita jugar una tercera carta. Dos ataques debilitan Contradanza. Bloquea 9 ante Llanto. En Coda suma 3 de daño.", "M3 8L11 15 16 3 21 15 29 8 25 24H7ZM8 28H24M16 15L19 19 16 22 13 19Z"], "R": ["Refugio", "Descanso", "Recupera vida o reza para recuperar cordura. Con 20 de oro puedes comprar provisiones.", "M15 28Q-1 24 12 10L13 18Q21 13 17 2Q37 24 15 28ZM16 28Q10 24 18 19L20 25"], "P": ["Pacto", "Decisión", "Ofrenda Dorada entra en el mazo. El refugio cura 11 en vez de 15 y el bálsamo 12 en vez de 16.", "M9 7A9 9 0 1 0 24 22Q5 29 9 7ZM23 4V14M18 9H28"], "A": ["Augurio", "Decisión", "Un nombre en el registro del diezmo. Decide entre cordura, oro o una carta.", "M3 6Q9 4 16 9Q23 4 29 6V25Q22 23 16 28Q10 23 3 25ZM16 9V27"], "T": ["Botica", "Mercado", "Bálsamo e incienso por 24 de oro. Olvida una carta por 40 de oro si quedan más de seis.", "M11 4H21M13 4V13L5 25Q5 29 9 29H23Q27 29 27 25L19 13V4M10 19H22"], "X": ["La brecha del diezmo", "Umbral oculto", "Gana 30 de oro. Pierde 8 de cordura. Dejas atrás el pacto y el augurio.", "M16 2L29 16L16 30L3 16Z M9 16Q16 6 23 16Q16 26 9 16Z", "Clea abre una costura en el trigo. Al otro lado, los segadores han dejado el salario de quienes nunca regresaron."], "Y": ["El pozo de los nombres", "Umbral oculto", "Recupera 14 de vida. Tu cordura cae a cero.", "M16 2L29 16L16 30L3 16Z M9 16Q16 6 23 16Q16 26 9 16Z", "De la piedra sube una voz que recuerda cómo la llamaban cuando era niña. Para cerrar sus heridas, Clea debe dejar ese nombre en el fondo."], "Z": ["La casa del juramento", "Umbral oculto", "Entrega 24 de oro. Recupera 30 de cordura y 8 de vida.", "M16 2L29 16L16 30L3 16Z M9 16Q16 6 23 16Q16 26 9 16Z", "Tras la puerta, un hilo une el pulso de Clea al de una desconocida. Cada moneda hace que el otro corazón lata más despacio."]}
+const SHORT={"K":"Capitán","W":"Testigo","C":"Caballero","F":"Segador","D":"Bailarín","X":"Vael","Y":"Neth","Z":"Orva"}
+const TYPE=MapNodeData.NodeType
+static var icons:Dictionary={}
+
+static func generate(key:int)->MapData:
+	var map:=MapData.new()
+	map.encounter_distribution_version=162
+	var previous:=[]
+	for i in 15:
+		var row:=[]
+		for lane in 4:
+			if i in [0,14] and lane!=1: continue
+			if lane==3 and not DOORS.has(i): continue
+			var mirror:=((key >> (i*2)) ^ i)&1
+			var z:String=DOORS[i] if lane==3 else ROWS[i][2-lane if mirror else lane]
+			var n:=MapNodeData.new()
+			n.column=i
+			n.row=lane
+			n.position=Vector2([195,832,1469,1900][lane] if i not in [0,14] else 832,104+(14-i)*162)
+			n.visual_symbol=z
+			if lane==3: n.sanity_requirement_max=49 if z=="X" else 24
+			n.type=TYPE.EVENT
+			if z=="R": n.type=TYPE.REST
+			if FOES.has(z):
+				n.type=TYPE.BOSS if z=="D" else (TYPE.COMBAT if z in ["J","C"] else TYPE.ELITE)
+				n.target_enemy="res://resources/umbral/"+FOES[z]+".tres"
+			for parent in previous:
+				if lane==3 or parent.row==3 or absi(parent.row-lane)<=1:
+					parent.connections.append(map.nodes.size())
+			map.nodes.append(n)
+			row.append(n)
+		previous=row
+	return map
+
+static func green()->bool:
+	return RunState.letania and RunState.current_map!=null and RunState.current_map.encounter_distribution_version==162
+
+static func gold()->int:
+	return RunState.run_metrics.get("gold",0)
+
+static func route(n:MapNodeData)->String:
+	if not n or n.column<4 or n.column>12 or n.row not in [0,2]: return ""
+	if n.visual_symbol in ["J","C"]: return "Sello"
+	return "Eco" if n.visual_symbol in ["H","I","K","W"] else ""
+
+static func icon(z:String)->Texture2D:
+	if not icons.has(z):
+		var img:=Image.new()
+		img.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 32 32"><path fill="none" stroke="white" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" d="'+ROOMS[z][3]+'"/></svg>')
+		icons[z]=ImageTexture.create_from_image(img)
+	return icons[z]
+
+static func choices(z:String)->Array:
+	var heal:=11 if RunState.pacto_grano else 15
+	var balm:=12 if RunState.pacto_grano else 16
+	match z:
+		"P": return [["Sellar la deuda · Ofrenda Dorada · Refugio +11 · Bálsamo +12",0,0,0,"pact"],["Devolver el oro · +8 cordura",0,8,0,"return"]]
+		"A": return [["Cerrar el libro · +14 cordura",0,14,0,"close"],["Vender la página · +26 oro · −8 cordura",0,-8,26,"sell"],["Copiar un nombre · Cera de los Pálidos · −8 cordura",0,-8,0,"wax"]]
+		"R": return [["Descansar · +%d vida"%heal,heal,0,0,"heal"],["Rezar · +24 cordura",0,24,0,"sanity"],["Provisiones · 20 oro · +%d vida · +12 cordura"%heal,heal,12,-20,"supplies"]]
+		"T":
+			var opts:=[["Bálsamo · 24 oro · +%d vida"%balm,balm,0,-24,"balm"],["Incienso · 24 oro · +25 cordura",0,25,-24,"incense"],["Conservar el oro",0,0,0,"skip"]]
+			if RunState.current_deck.size()>6:
+				var seen:=[]
+				for card in RunState.current_deck:
+					if card.id=="bv_ofrenda" or card.id in seen: continue
+					seen.append(card.id)
+					opts.append(["Olvidar · 40 oro · "+card.card_name,0,0,-40,"remove",card])
+			return opts
+		"X": return [["Cruzar la brecha · +30 oro · −8 cordura",0,-8,30,"breach"]]
+		"Y": return [["Entregar el nombre · +14 vida · Cordura a cero",14,-RunState.player_current_sanity,0,"well"]]
+		"Z": return [["Jurar · 24 oro · +30 cordura · +8 vida",8,30,-24,"oath"]]
+	return []
+
+static func apply(opt:Array)->bool:
+	if gold()+opt[3]<0 or (opt[4]=="pact" and RunState.pacto_grano): return false
+	if opt[4]=="remove":
+		if RunState.current_deck.size()<=6 or opt[5].id=="bv_ofrenda" or not RunState.current_deck.has(opt[5]): return false
+		RunState.current_deck.erase(opt[5])
+	if opt[4]=="wax": RunState.current_deck.append(preload("res://resources/letania/cera.tres"))
+	if opt[4]=="pact": RunState.aceptar_deuda_fc()
+	if opt[4]=="sanity": RunState.record_metric("rest_action",{"action":"sanity"})
+	RunState.run_metrics.gold=gold()+opt[3]
+	RunState.player_current_health=mini(RunState.player_max_health,RunState.player_current_health+opt[1])
+	RunState.player_current_sanity=clampi(RunState.player_current_sanity+opt[2],0,RunState.player_max_sanity)
+	RunState.record_metric("green_choice",{"choice":opt[4],"gold":gold()})
+	return true
+

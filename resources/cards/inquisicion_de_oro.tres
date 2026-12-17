@@ -30,3 +30,5 @@ duration = 0
 upkeep_cost = 0
 block_per_sacred_card = 0
 sanity_regen_per_turn = 0
+
+bonus_damage_vulnerable = 7

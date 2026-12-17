@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/testigo/capilla.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+enemy_name = "Testigo de la Obra"
+combat_role = "Posesión"
+tactical_hint = "Ataca el ojo abisal para liberar al Testigo. Un ataque al cuello rompe la posesión durante ese turno."
+max_health = 58
+art_texture = ExtResource("1_art")
+intentions = [
+{"name":"Delación","type":"ATTACK","value":6,"description":"La carta marcada cuesta 6 de cordura."},
+{"name":"Memoria","type":"ATTACK","value":13,"description":"Repetir una familia otorga 6 de bloqueo al ojo."},
+{"name":"Veredicto","type":"ATTACK","value":24,"description":"Cortar el vínculo reduce el daño a 9."}
+]

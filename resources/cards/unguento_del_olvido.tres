@@ -35,3 +35,5 @@ sanity_regen_per_turn = 0
 strength_on_sanity_loss = 0
 draw_per_turn = 0
 video_path = ""
+
+exhaust_random_sanity = true

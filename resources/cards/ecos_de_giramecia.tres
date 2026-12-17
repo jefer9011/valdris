@@ -18,7 +18,7 @@ tags = Array[String]([])
 art_texture = ExtResource("1_art")
 damage = 0
 bonus_damage_first_card = 0
-block = 10 # Se usará como valor base por carta
+block = 0
 bonus_block_high_sanity = 0
 bonus_block_low_sanity = 0
 sanity_restore = 0
@@ -35,3 +35,5 @@ sanity_regen_per_turn = 0
 strength_on_sanity_loss = 0
 draw_per_turn = 0
 video_path = ""
+
+block_per_sacrifice = 10

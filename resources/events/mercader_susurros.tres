@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="1_opt"]
 [ext_resource type="Script" path="res://scripts/data/event_data.gd" id="2_event"]
 
+[ext_resource type="Texture2D" path="res://art/events/mercader_susurros.png" id="variety_art"]
+
 [sub_resource type="Resource" id="Resource_opt1"]
 script = ExtResource("1_opt")
 option_text = "Vender un sueño (Perder Sanidad Máxima)"
@@ -28,7 +30,7 @@ requirements = {}
 [sub_resource type="Resource" id="Resource_opt3"]
 script = ExtResource("1_opt")
 option_text = "[LOCURA] Robar al mercader"
-consequence_text = "Ganas una Reliquia. -30 Cordura."
+consequence_text = "Obtienes Candelabro de Hastur. -30 Cordura."
 hidden_twist = "Apuñalas la túnica vacía. Dentro solo hay arena y el eco de una risa. Pero entre los restos, algo brilla."
 effects = {
 "add_relic": "res://resources/relics/candelabro_de_hastur.tres",
@@ -40,6 +42,7 @@ requirements = {
 
 [resource]
 script = ExtResource("2_event")
+illustration = ExtResource("variety_art")
 id = "mercader_susurros"
 title = "El Mercader de Susurros"
 description = "Un nómada cuyos camellos cargan cofres que emiten lamentos. No quiere oro; quiere tus pensamientos más brillantes."

@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/enemies/penitente_del_bronce.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+art_texture = ExtResource("2")
+enemy_name = "Penitente del Bronce"
+combat_role = "Penitente"
+max_health = 30
+tactical_hint = "Inmune a todo daño directo. Cada impacto recibido le da +1 de Fuerza. Solo pierde vida por la cantidad de su ataque absorbida por tu Escudo. Ignorar Escudo no evita su inmunidad."
+second_wind = 0
+shield_penitent = true
+intentions = [
+  {
+    "name": "Primera penitencia",
+    "type": "ATTACK",
+    "value": 6,
+    "description": "Hace 6 de daño. El daño absorbido por tu Escudo se le devuelve."
+  },
+  {
+    "name": "Azote del bronce",
+    "type": "ATTACK",
+    "value": 10,
+    "description": "Hace 10 de daño. El daño absorbido por tu Escudo se le devuelve."
+  },
+  {
+    "name": "Peso de la culpa",
+    "type": "ATTACK",
+    "value": 8,
+    "description": "Hace 8 de daño. El daño absorbido por tu Escudo se le devuelve."
+  }
+]
