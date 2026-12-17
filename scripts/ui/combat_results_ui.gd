@@ -38,16 +38,19 @@ func show_victory(rewards: Array[CardData], _sanity: int, _threshold: int, _stre
 	continue_btn.text = "AÑADIR Y VOLVER AL MAPA"
 	reward_status.text = "Puedes añadir una carta a tu mazo o continuar sin recompensa."
 	if Green.green():
-		Journal.frame(results_panel,20)
-		color=Color("090609bb")
+		results_panel.add_theme_stylebox_override("panel",RitualDesign.reading_panel(RitualDesign.GOLD,24))
+		message_label.add_theme_font_override("font",ThemeDB.fallback_font)
+		message_label.add_theme_color_override("font_color",Color("e9dcca"))
+		color=Color("08051183")
 		title_label.text="Elige una carta"
 		title_label.add_theme_font_size_override("font_size",48)
 		title_label.add_theme_color_override("font_color",Color("ffe3af"))
 		$ResultsContainer/Panel/Margin/VBox/Kicker.text="✧     A N I L L O   V E R D E     ·     V I C T O R I A     ✧"
 		rewards_vbox.get_node("RewardHeading").hide()
-		cards_container.add_theme_constant_override("separation",24)
+		cards_container.add_theme_constant_override("separation",38)
 		skip_btn.text="Continuar sin carta"
 		Journal.link(skip_btn)
+		skip_btn.add_theme_stylebox_override("hover",RitualDesign.reading_panel(RitualDesign.GOLD,4))
 		reward_status.text=""
 		reward_status.hide()
 	for data in rewards:

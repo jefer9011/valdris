@@ -57,8 +57,8 @@ func _ready() -> void:
 	trim.compact = true
 	if RunState.letania:
 		trim.free()
-		preload("res://scripts/ui/ritual/journal.gd").frame(frame,15)
-		_background.color=Color("090609cb")
+		frame.add_theme_stylebox_override("panel",RitualDesign.reading_panel(RitualDesign.GOLD,15))
+		_background.color=Color("08051196")
 	else:frame.add_child(trim)
 	
 	# Header

@@ -41,19 +41,30 @@ func setup(type: String, icon: String, value: int, color: Color) -> void:
 	value_label.offset_left = -23
 	value_label.offset_right = -3
 	value_label.add_theme_font_size_override("font_size",15)
-	var rim:=RitualDesign.box(Color("140f10ef"),color.darkened(.25),1,0)
-	rim.set_corner_radius_all(12)
+	var rim:=RitualDesign.reading_panel(color,0)
+	rim.set_corner_radius_all(14)
+	rim.shadow_size=6
+	rim.bg_color=Color("0c0a13a9")
+	rim.border_width_top=1
 	bg.add_theme_stylebox_override("panel",rim)
-	value_label.add_theme_font_override("font",RitualDesign.heading_font())
+	value_label.add_theme_font_override("font",ThemeDB.fallback_font)
 	value_label.add_theme_font_size_override("font_size",18)
 	value_label.text = str(value)
 	icon_label.add_theme_color_override("font_color", color)
 	value_label.add_theme_color_override("font_color",color)
 
+func _highlight(on:bool):
+	var edge:=bg.get_theme_stylebox("panel") as StyleBoxFlat
+	if edge:
+		edge.shadow_color=Color(value_label.get_theme_color("font_color"),.38) if on else Color("08051189")
+		edge.bg_color=Color("241c29ed" if on else "0c0a13a9")
+
 func _on_mouse_entered() -> void:
+	_highlight(true)
 	# Calculamos la posición para el tooltip (arriba del icono)
 	var pos = global_position + Vector2(size.x / 2, -10)
 	tooltip_requested.emit(status_type, current_value, pos)
 
 func _on_mouse_exited() -> void:
+	_highlight(false)
 	tooltip_dismissed.emit()

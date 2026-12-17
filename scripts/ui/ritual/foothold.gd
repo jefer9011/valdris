@@ -81,6 +81,9 @@ func _foot(i:int)->Vector2:
 	return Vector2(1490,652)
 
 var trailing:={}
+var bezel:=RitualDesign.reading_panel(Color("dbb274"),0)
+var guard_panel:=RitualDesign.reading_panel(CombatPalette.BLOCK,0)
+
 func _meter(id:int,p:Vector2,title:String,hp:int,limit:int,shield:int):
 	var font:=RitualDesign.heading_font()
 	var gold:=Color("c5995e")
@@ -89,24 +92,25 @@ func _meter(id:int,p:Vector2,title:String,hp:int,limit:int,shield:int):
 	draw_string_outline(font,p+Vector2(0,20),title,HORIZONTAL_ALIGNMENT_CENTER,236,20,5,Color("100b0b"))
 	draw_string(font,p+Vector2(0,20),title,HORIZONTAL_ALIGNMENT_CENTER,236,20,Color("ffe6b9"))
 	var rect:=Rect2(p+Vector2(6,27),Vector2(224,29))
-	draw_rect(rect,Color("1b0e12f5"))
+	draw_style_box(bezel,rect)
 	var part:=rect.grow(-3)
 	part.size.x*=trailing[id]
-	draw_rect(part,Color("b78652"))
+	draw_rect(part,Color("f4b96f91"))
 	part.size.x=218*ratio
-	draw_rect(part,Color("87212b"))
-	part.size.y=10
-	draw_rect(part,Color("b83d35"))
-	draw_rect(rect,gold,false,1.6,true)
+	draw_rect(part,Color("8e2233db"))
+	part.size.y=6
+	draw_rect(part,Color("e05845a9"))
+	draw_line(rect.position+Vector2(7,0),rect.end-Vector2(7,29),Color(gold,.75),1.,true)
 	for dx in [6,230]:
 		var a:=p+Vector2(dx,41)
-		draw_colored_polygon([a+Vector2.UP*10,a+Vector2.RIGHT*6,a+Vector2.DOWN*10,a+Vector2.LEFT*6],gold)
+		draw_colored_polygon([a+Vector2.UP*6,a+Vector2.RIGHT*6,a+Vector2.DOWN*6,a+Vector2.LEFT*6],gold)
+	font=ThemeDB.fallback_font
 	var label:="%d / %d"%[hp,limit]
-	draw_string_outline(font,p+Vector2(0,49),label,HORIZONTAL_ALIGNMENT_CENTER,236,20,4,Color("190b0c"))
+	draw_string_outline(font,p+Vector2(0,49),label,HORIZONTAL_ALIGNMENT_CENTER,236,20,2,Color("190b0c"))
 	draw_string(font,p+Vector2(0,49),label,HORIZONTAL_ALIGNMENT_CENTER,236,20,Color("fff2d7"))
 	if shield>0:
 		var a:=p+Vector2(19,41)
-		draw_rect(Rect2(a-Vector2(11,13),Vector2(51,26)),Color("102335"))
+		draw_style_box(guard_panel,Rect2(a-Vector2(14,15),Vector2(57,30)))
 		preload("res://scripts/ui/ritual/insignia.gd").symbol(self,a,"guard",CombatPalette.BLOCK,.68)
 		draw_string(font,a+Vector2(12,7),str(shield),0,-1,18,CombatPalette.BLOCK)
 

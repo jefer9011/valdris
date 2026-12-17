@@ -231,7 +231,12 @@ func _folio() -> void:
 	heading.text="✧  Anillo I"
 	heading.add_theme_font_size_override("font_size",23)
 	heading.add_theme_color_override("font_color",ivory)
-	hud.get_node("RitualHeader").add_theme_stylebox_override("panel",RitualDesign.box(Color("100e11f2"),Color("715639"),1,0))
+	var band:=RitualDesign.reading_panel(Metal.GOLD,0)
+	band.bg_color=Color("0e0b15ae")
+	band.set_border_width_all(0)
+	band.border_width_bottom=1
+	band.set_corner_radius_all(0)
+	hud.get_node("RitualHeader").add_theme_stylebox_override("panel",band)
 	var mind:=combat.player_visual.sanity_bar_ui as SanityBarUI
 	mind.reparent(hud,false)
 	mind.custom_minimum_size=Vector2(232,43)
@@ -249,7 +254,11 @@ func _folio() -> void:
 	pause_button.tooltip_text="Pausa · Esc"
 	for btn in [ui.turn_button,faith,pause_button,ui.deck_viewer_button,ui.codex_button,ui.toggle_log_btn]:
 		Metal.button(btn,btn==ui.turn_button)
-		if btn!=ui.turn_button and btn!=faith:preload("res://scripts/ui/ritual/journal.gd").link(btn)
+		if btn!=ui.turn_button and btn!=faith:
+			preload("res://scripts/ui/ritual/journal.gd").link(btn)
+			btn.add_theme_font_override("font",ThemeDB.fallback_font)
+			btn.add_theme_font_size_override("font_size",19)
+			btn.add_theme_stylebox_override("hover",RitualDesign.reading_panel(Metal.GOLD,0))
 	shade=ColorRect.new()
 	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	shade.material=ShaderMaterial.new()
@@ -358,7 +367,7 @@ func _arrange(view:Vector2) -> void:
 	turn_label.add_theme_font_override("font",RitualDesign.heading_font())
 	turn_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var buttons := [ui.toggle_log_btn,ui.deck_viewer_button,ui.codex_button,pause_button]
-	turn_label.add_theme_stylebox_override("normal",RitualDesign.box(Color("36241bc9"),Metal.LINE,1,0))
+	turn_label.add_theme_stylebox_override("normal",RitualDesign.reading_panel(Metal.GOLD,0))
 	for i in buttons.size():
 		var btn:Button=buttons[i]
 		btn.icon=[preload("res://art/ui/map/legend.svg"),preload("res://art/ui/map/deck.svg"),preload("res://art/ui/map/codex.svg"),preload("res://art/ui/map/menu.svg")][i]

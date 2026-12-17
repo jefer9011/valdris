@@ -69,7 +69,7 @@ func show_reward(cards: Array[CardData], title: String = "ELIGE UNA RECOMPENSA")
 
 func _build_ui() -> void:
 	# Full-screen dim overlay
-	color = Color(0.025, 0.035, 0.03, 0.96)
+	color = Color("0906108c")
 	anchor_right = 1.0
 	anchor_bottom = 1.0
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -81,17 +81,7 @@ func _build_ui() -> void:
 	# ── Outer panel ────────────────────────────────────────────────────────────
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(900, 480)
-	var ps := RitualDesign.panel_style()
-	ps.bg_color = RitualDesign.INK
-	ps.border_color = RitualDesign.BRONZE
-	ps.border_width_left = 1
-	ps.border_width_right = 1
-	ps.border_width_top = 1
-	ps.border_width_bottom = 1
-	ps.corner_radius_top_left = 4
-	ps.corner_radius_top_right = 4
-	ps.corner_radius_bottom_left = 4
-	ps.corner_radius_bottom_right = 4
+	var ps := RitualDesign.reading_panel(RitualDesign.GOLD,18)
 	panel.add_theme_stylebox_override("panel", ps)
 	center.add_child(panel)
 
@@ -168,6 +158,8 @@ func _populate_cards() -> void:
 func _build_card_panel(card: CardData) -> Control:
 	var btn := Button.new()
 	btn.theme_type_variation = "RitualChoice"
+	btn.add_theme_stylebox_override("normal",RitualDesign.reading_panel(RitualDesign.GOLD,0))
+	btn.add_theme_stylebox_override("hover",RitualDesign.reading_panel(RitualDesign.IVORY,0))
 	btn.custom_minimum_size = Vector2(236, 400)
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.tooltip_text = card.card_name + "\n" + card.description

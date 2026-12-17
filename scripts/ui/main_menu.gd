@@ -86,6 +86,12 @@ func _ready() -> void:
 				delete_btn.modulate.a = 0.0
 				delete_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	var cover=preload("res://scripts/ui/ritual/portada.gd").new()
+	cover.name="Portada"
+	add_child(cover)
+	move_child(cover,1)
+	cover.setup(self)
+
 func _on_enter_pressed() -> void:
 	# Show slots
 	var tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
@@ -110,19 +116,34 @@ func _update_slot_labels() -> void:
 			var has_progression = FileAccess.file_exists(SaveManager.get_progression_path(i))
 			
 			var exists = has_run or has_progression
+			delete_btn.disabled = not exists
+			var prefix = "  "+["I","II","III"][i]+"      ·      "
 
 			if exists:
-				select_btn.text = ("CONTINUAR EXPEDICIÓN %d" if has_run else "NUEVA EXPEDICIÓN %d · CON PROGRESO") % (i + 1)
+				select_btn.text = prefix + ("Continuar expedición" if has_run else "Nueva expedición con progreso")
 				select_btn.modulate = Color.WHITE
 				delete_btn.modulate.a = 1.0
 				delete_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 			else:
-				select_btn.text = "NUEVA EXPEDICIÓN %d" % (i + 1)
-				select_btn.modulate = Color(0.5, 0.5, 0.5)
+				select_btn.text = prefix + "Comenzar una expedición"
+				select_btn.modulate = Color.WHITE
 				delete_btn.modulate.a = 0.0
 				delete_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _on_delete_slot_pressed(slot_idx: int) -> void:
+	var prompt:=ConfirmationDialog.new()
+	prompt.title="Borrar expedición %d" % (slot_idx+1)
+	prompt.dialog_text="Se borrarán la partida y todo el progreso de esta ranura."
+	prompt.ok_button_text="Borrar"
+	prompt.cancel_button_text="Conservar"
+	add_child(prompt)
+	prompt.confirmed.connect(_erase_slot.bind(slot_idx),CONNECT_ONE_SHOT)
+	prompt.visibility_changed.connect(func():
+		if not prompt.visible:prompt.queue_free())
+	prompt.popup_centered()
+	prompt.get_cancel_button().grab_focus()
+
+func _erase_slot(slot_idx:int) -> void:
 	SaveManager.delete_run(slot_idx)
 	# Also delete progression if we want a full wipe for that slot
 	var prog_path = SaveManager.get_progression_path(slot_idx)
