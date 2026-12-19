@@ -8,6 +8,14 @@ El desarrollador es principiante en Godot. Explica siempre qué hace el código 
 
 ---
 
+## Correcciones de estabilidad — 17 de noviembre de 2026
+
+Ver `docs/estabilidad-y-pruebas.md` para el contrato actualizado de combate,
+guardado v2, migraciones, acceso a cartas y métricas. Las transformaciones
+conservan nombre y arte base, pero ahora aplican el coste y los efectos de la
+versión correspondiente al umbral. Las listas históricas de abajo deben
+contrastarse con los recursos y el catálogo ACHIEVEMENT_CARDS.
+
 ## Estado actual del desarrollo
 
 **Fase activa: Post Fase 3 — Reliquias, eventos y audio integrados**
@@ -20,7 +28,7 @@ Lo que ya está implementado y funcionando:
 - Mapa procedural con 15 niveles (Convergent Paths / Walker) conectado a combate/eventos/descanso vía RunState
 - Nodos ELITE y nodos gated por cordura en el mapa
 - 11 enemigos con intenciones cíclicas: 6 normales, 2 élites exclusivos (ELITE_POOL) y boss con invocación de minions
-- 78 recursos de cartas en `resources/cards/` (69 bloqueadas por logros)
+- 95 recursos de cartas en `resources/cards/` (55 recursos bloqueados por logros)
 - Sistema de reliquias: 4 reliquias, hooks en combate (eventos y consultas de daño), UI de selección y recompensa
 - Sala de Augurios: 20 eventos `.tres` con minijuegos (dados, parejas, ruleta, puertas)
 - Audio dinámico: AudioManager con música por contexto, SFX y sonidos procedurales (latido, susurros)
@@ -30,9 +38,9 @@ Lo que ya está implementado y funcionando:
 - UI: deck viewer, codex, debug menu, combat results, damage popups, reward modal, columna de reliquias (RelicBar, VBox vertical en esquina superior izquierda), event UI
 
 Deudas conocidas del contenido actual:
-- 10 cartas tienen cadenas completas de transformación (mazo inicial + maldiciones iniciales + Doctrina Pálida); las ~68 restantes del pool siguen sin versiones
+- 10 cartas tienen cadenas completas de transformación (mazo inicial + maldiciones iniciales + Doctrina Pálida); otras 53 cartas base del pool siguen sin versiones
 - Los diseños de transformación de la biblia v3 (Juicio Sagrado, Cruzada, etc.) apuntan a cartas que NO existen como .tres — el pool actual usa otros nombres; no confundir al portar
-- `upkeep_cost` declarado en CardData pero sin uso (ningún poder consume mantenimiento)
+- `upkeep_cost` reservado, sin uso. Los poderes actuales no cobran mantenimiento; sus recursos usan 0 para coincidir con el texto.
 - Sin economía ni nodo SHOP (no hay oro en RunState; existe evento "mercader_susurros")
 
 No implementar nada fuera de lo acordado sin confirmación explícita del desarrollador.
@@ -74,7 +82,7 @@ valdris/
 │                         # sanity_effects.gdshader, background_eye.gdshader
 │                         # dashed_line.gdshader, ui_blur.gdshader
 ├── resources/
-│   ├── cards/           # 78 CardData .tres — pool completo
+│   ├── cards/           # 95 CardData .tres — pool completo
 │   ├── enemies/         # 11 EnemyData .tres (ver "Enemigos implementados")
 │   ├── relics/          # 4 RelicData .tres: candelabro_de_hastur, moneda_de_ur, sigilo_maldito, idolo_sangrante
 │   └── events/          # 20 EventData .tres — Sala de Augurios
