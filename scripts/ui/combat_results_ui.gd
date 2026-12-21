@@ -21,8 +21,7 @@ const CARD_SCENE = preload("res://scenes/cards/card_visual.tscn")
 const Epilogue=preload("res://scripts/ui/ritual/epilogo.gd")
 const Journal=preload("res://scripts/ui/ritual/journal.gd")
 const Green=preload("res://scripts/map/verde.gd")
-signal memory_choice(index:int)
-var deciding:=false
+const SELECTION_PAUSE := 0.9
 var selected_card: CardData
 var _navigation_started: bool = false
 
@@ -122,89 +121,32 @@ func _on_card_focus(visual: CardVisual, active: bool) -> void:
 	if is_instance_valid(visual.glow_node): visual.glow_node.modulate.a = 1.0 if active else 0.0
 
 func _select_card(visual: CardVisual) -> void:
-	if selected_card or _navigation_started or deciding: return
+	if selected_card or _navigation_started: return
+	var price := 0
+	var combat = null
 	if Green.green():
-		var combat=get_parent()
-		while combat and not combat.has_method("save_combat_state"): combat=combat.get_parent()
+		combat = get_parent()
+		while combat and not combat.has_method("save_combat_state"): combat = combat.get_parent()
 		if not combat: return
-		var price:=8 if visual.get_index()==3 else 0
-		if price>combat.sanity_manager.current_sanity:
+		price = 8 if visual.get_index() == 3 else 0
+		if price > combat.sanity_manager.current_sanity:
 			reward_status.show()
-			reward_status.text="Eco · Necesitas 8 de cordura para elegir la cuarta carta."
+			reward_status.text = "Eco · Necesitas 8 de cordura para elegir la cuarta carta."
 			return
-		deciding=true
-		AudioManager.cue_162("elegir")
-		var index:int=await _choose_memory(visual.base_card_data,price)
-		deciding=false
-		if index==-2: return
-		if price: combat.sanity_manager.change_sanity(-price)
-		if index>=0: RunState.current_deck.remove_at(index)
+	if price: combat.sanity_manager.change_sanity(-price)
 	selected_card = visual.base_card_data
 	AudioManager.cue_162("robo")
 	reward_selected.emit(selected_card)
 	for other in cards_container.get_children():
 		other.modulate.a = 1.0 if other == visual else 0.4
+	if is_instance_valid(visual.glow_node): visual.glow_node.modulate.a = 1.0
 	reward_status.show()
-	reward_status.text = "Añadida al mazo: " + selected_card.card_name
-	continue_btn.show()
+	reward_status.text = "Elegida: " + selected_card.card_name
+	continue_btn.hide()
 	skip_btn.hide()
-	continue_btn.grab_focus()
-
-func _choose_memory(card:CardData,price:int)->int:
-	var overlay:=CanvasLayer.new()
-	overlay.name="MemoryChoice"
-	overlay.layer=140
-	add_child(overlay)
-	var shade:=ColorRect.new()
-	overlay.add_child(shade)
-	shade.color=Color("#080609ee")
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center:=CenterContainer.new()
-	shade.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var panel:=PanelContainer.new()
-	center.add_child(panel)
-	Journal.frame(panel,46)
-	var box:=VBoxContainer.new()
-	panel.add_child(box)
-	box.theme=RitualDesign.get_theme()
-	box.custom_minimum_size.x=650
-	box.add_child(RitualDesign.label("ANILLO VERDE    ·    RECOMPENSA",16,RitualDesign.MUTED))
-	box.grow_horizontal=Control.GROW_DIRECTION_BOTH
-	box.grow_vertical=Control.GROW_DIRECTION_BOTH
-	box.add_theme_constant_override("separation",14)
-	box.add_child(RitualDesign.label(card.card_name+("   ·   Eco −8 cordura" if price else ""),38,RitualDesign.GOLD,true))
-	var options:=OptionButton.new()
-	options.add_item("Añadir sin sustituir")
-	options.custom_minimum_size.y=54
-	preload("res://scripts/ui/ritual/metal.gd").button(options)
-	var indices:=[-1]
-	var seen:=[]
-	for i in RunState.current_deck.size():
-		var old:=RunState.current_deck[i]
-		if old.id=="bv_ofrenda" or old.id in seen: continue
-		seen.append(old.id)
-		options.add_item("Sustituir "+old.card_name)
-		indices.append(i)
-	options.get_popup().add_theme_font_size_override("font_size",21)
-	options.custom_minimum_size.y=58
-	options.add_theme_font_size_override("font_size",22)
-	box.add_child(options)
-	var row:=HBoxContainer.new()
-	row.add_theme_constant_override("separation",18)
-	box.add_child(row)
-	for text in ["Confirmar","Volver"]:
-		var b:=Button.new()
-		b.text=text
-		preload("res://scripts/ui/ritual/metal.gd").button(b,text=="Confirmar")
-		b.custom_minimum_size.y=52
-		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		row.add_child(b)
-		b.pressed.connect(func(): memory_choice.emit(indices[options.selected] if b.text=="Confirmar" else -2))
-	options.grab_focus()
-	var pick:int=await memory_choice
-	overlay.queue_free()
-	return pick
+	# La elección es definitiva: se deja ver un instante la carta marcada y se continúa.
+	await get_tree().create_timer(SELECTION_PAUSE).timeout
+	if is_inside_tree(): _on_continue_button_pressed()
 
 func _show() -> void:
 	show()
@@ -220,7 +162,7 @@ func _show() -> void:
 		else:choices[0].grab_focus()
 
 func _begin_navigation() -> bool:
-	if deciding or _navigation_started: return false
+	if _navigation_started: return false
 	_navigation_started = true
 	for button in [continue_btn, skip_btn, restart_btn]: button.disabled = true
 	return true

@@ -5,6 +5,8 @@ func check(ok,msg):
 	if not ok:
 		errors+=1
 		push_error(msg)
+func frames(n:int):
+	for i in n: await get_tree().process_frame
 func _ready():
 	if not OS.get_user_data_dir().contains("ValdrisValidation"): get_tree().quit(2);return
 	run.call_deferred()
@@ -51,7 +53,37 @@ func run():
 		check(G.apply(G.choices(z)[2 if z=="A" else 0]),z)
 	check(G.gold()==6 and RunState.pacto_grano and RunState.current_deck.size()==15,"pacto")
 	RunState.run_metrics.gold=40
-	check(G.apply(G.choices("T")[3]) and G.gold()==0,"olvidar")
+	var forget:Array=G.choices("T").filter(func(o):return o[4]=="remove")
+	check(forget.size()==1 and forget[0].size()==5,"una sola opción de olvidar, sin listar cartas")
+	check(not G.apply(forget[0]) and G.gold()==40,"olvidar exige elegir carta")
+	var target:CardData=G.removable_cards()[0]
+	var menu:=CanvasLayer.new()
+	ui.add_child(menu)
+	var picked:=[]
+	ui.green_picked.connect(func(o):picked.append(o),CONNECT_ONE_SHOT)
+	ui._pick_removal(forget[0],menu)
+	await frames(3)
+	var picker:DeckViewer=ui.removal_picker
+	check(picker.current_mode=="selection","el selector del mazo se abre al elegir olvidar")
+	picker.card_selected.emit(target)
+	picker.close()
+	await picker.closed
+	await frames(3)
+	ui.removal_answer.emit(0)
+	await frames(3)
+	check(picked.is_empty() and ui.removal_picker!=picker and is_instance_valid(ui.removal_picker),"elegir otra vuelve al selector")
+	picker=ui.removal_picker
+	picker.card_selected.emit(target)
+	picker.close()
+	await picker.closed
+	await frames(3)
+	ui.removal_answer.emit(1)
+	await frames(2)
+	check(picked.size()==1 and picked[0][5]==target and RunState.current_deck.has(target),"confirmar entrega la carta sin aplicarla aún")
+	menu.queue_free()
+	var before:int=RunState.current_deck.size()
+	check(G.apply(forget[0]+[target]) and G.gold()==0 and RunState.current_deck.size()==before-1,"olvidar")
+	check(not G.choices("R").any(func(o):return o[4]=="supplies") and G.choices("R").size()==2,"hoguera sin provisiones")
 	check(RunState.save_run_to_slot(91)==OK and RunState.load_run_from_slot(91) and G.green() and RunState.current_map.nodes.size()==49,"recarga")
 	ui.queue_free()
 	AudioManager.stop_all()

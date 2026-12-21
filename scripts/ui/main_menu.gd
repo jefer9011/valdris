@@ -19,7 +19,7 @@ func _ready() -> void:
 	preload("res://scripts/ui/mando.gd").attach(self,"title")
 	profile.text = "Nuevas expediciones · Letanía (V162)"
 	profile.button_pressed = true
-	profile.tooltip_text = "Convicción manual con F · 82 de cordura · 13 cartas. Las expediciones guardadas conservan sus reglas."
+	profile.tooltip_text = "Convicción manual con F · 100 de cordura · 13 cartas. Las expediciones guardadas conservan sus reglas."
 	slot_container.add_child(profile)
 	slot_container.move_child(profile, 0)
 	debt_trial.text = "Ensayar pacto del grano · Ofrenda y cura reducida"

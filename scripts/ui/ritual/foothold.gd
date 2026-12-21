@@ -69,7 +69,43 @@ func _process(dt:float):
 	plate.position=dest if plate.position==Vector2.ZERO else plate.position.lerp(dest,1-exp(-dt*23))
 	for event in hits: event[0]+=dt
 	while hits.size() and hits[0][0]>.51:hits.pop_front()
+	_enemy_statuses()
 	queue_redraw()
+
+const STATUS_ICON=preload("res://scenes/ui/components/status_icon.tscn")
+var status_rows:={}
+## Iconos de estado de cada enemigo bajo su barra, como los de Clea.
+func _enemy_statuses():
+	for i in status_rows.keys():
+		if not marks.has(i):
+			status_rows[i].queue_free()
+			status_rows.erase(i)
+	for i in marks:
+		var model=combat.ring.members[i] if combat.ring else combat.enemy
+		var alive:bool=is_instance_valid(model) and model.current_health>0
+		if not status_rows.has(i):
+			var row:=HBoxContainer.new()
+			row.add_theme_constant_override("separation",4)
+			row.alignment=BoxContainer.ALIGNMENT_CENTER
+			row.size=Vector2(236,52)
+			add_child(row)
+			status_rows[i]=row
+		var row:HBoxContainer=status_rows[i]
+		row.visible=alive
+		if not alive:continue
+		row.position=marks[i]-Vector2(118,-62)
+		var states:=[["strength",model.strength],["vulnerable",model.vulnerable_turns],["weak",model.weak_turns],["stun",model.stun_turns]]
+		var key:=str(states)
+		if row.get_meta("key","")==key:continue
+		row.set_meta("key",key)
+		for child in row.get_children():child.queue_free()
+		for entry in states:
+			if entry[1]<=0:continue
+			var icon=STATUS_ICON.instantiate()
+			row.add_child(icon)
+			icon.setup(entry[0],"",entry[1],Color.WHITE)
+			icon.tooltip_requested.connect(func(t,v,p):combat._on_status_tooltip_requested(t,v,p,icon))
+			icon.tooltip_dismissed.connect(func():combat._on_tooltip_dismissed(icon))
 
 func _mark(i:int,point:Vector2,dt:float):
 	point.x=clampf(point.x,610,1780)

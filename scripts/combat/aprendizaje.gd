@@ -204,7 +204,7 @@ func _process(dt):
 			how=own
 		Step.FAITH:
 			title="La promesa de Clea   ·   5 / 9"
-			line="De sus 11 de daño, 5 atraviesan el escudo. Prepara Convicción para ahorrar 1 de energía en tu próxima carta con coste."
+			line="Tu bloqueo detiene %d de los %d de la Estocada. Prepara Convicción para ahorrar 1 de energía en tu próxima carta con coste."%[mini(battle.player_block,dmg),dmg]
 			how="Pulsa "+pad.names[3]+" para preparar Convicción." if joy else "Pulsa Convicción bajo la energía o usa F."
 		Step.ASH:
 			title="Lo que arde   ·   6 / 9"
@@ -212,15 +212,15 @@ func _process(dt):
 			how=own
 		Step.SECOND:
 			title="El desafío del Caballero   ·   7 / 9"
-			line="Atacar otra vez subirá la Estocada de 11 a 20. Tus 18 de bloqueo ya cubren los 15 que puedes detener."
+			line="Atacar otra vez subirá la Estocada a %d. Tienes %d de bloqueo: observa cuánto llega a tu vida."%[dmg+9,battle.player_block]
 			how="Usa el otro Golpe Consagrado y observa su intención."
 		Step.PASS:
 			title="Las cenizas hablan   ·   8 / 9"
-			line="Estocada de %d. Perderás 5 de vida. Ahora tienes %d de cordura y Escudo de la Fe solo dará 6 de bloqueo."%[dmg,battle.sanity_manager.current_sanity]
+			line="Estocada de %d. Perderás %d de vida. Ahora tienes %d de cordura y Escudo de la Fe solo dará 6 de bloqueo."%[dmg,maxi(0,dmg-battle.player_block),battle.sanity_manager.current_sanity]
 			how="Termina el turno con "+pad.names[6]+"." if joy else "Pulsa Terminar turno para recibir la estocada."
 		Step.TRIAL:
 			title="Ahora, sin mi voz   ·   9 / 9"
-			line="El bloqueo se disipó. El Tajo inflige %d y 5 son inevitables. Pierde solo esos 5. Elige tú las cartas."%dmg
+			line="El bloqueo se disipó. El Tajo rompe escudo: inflige %d y 5 atraviesan cualquier bloqueo. Pierde solo esos 5. Elige tú las cartas."%dmg
 			how="Bloqueo %d / %d   ·   Termina el turno%s."%[battle.player_block,needed,(" con "+pad.names[6]) if joy else ""]
 		Step.DONE:
 			title="Juramento cumplido" if lost==5 else "Una cicatriz que recordar"

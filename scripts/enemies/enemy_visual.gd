@@ -368,7 +368,7 @@ func get_intent_description(intent: Dictionary) -> String:
 			var blocked := 0
 			var lost := 0
 			for i in hits:
-				var result := DamageRules.incoming(value,remaining_block,remaining_health,ignores)
+				var result := DamageRules.incoming(value,remaining_block,remaining_health,ignores,DamageRules.intent_pierce(intent))
 				remaining_block = result.block
 				remaining_health = result.health
 				blocked += result.blocked
@@ -376,6 +376,7 @@ func get_intent_description(intent: Dictionary) -> String:
 			text += "%d golpes de %d (%d total). %d absorbidos por bloqueo; %d de vida." % [hits,value,hits*value,blocked,lost] if hits > 1 else "%d de daño. %d absorbidos por bloqueo; %d de vida." % [value,blocked,lost]
 			if intent.type == "ATTACK_DRAIN": text += " Recupera hasta %d de vida, solo por daño que atraviese el escudo." % mini(int(intent.get("heal",value)),value)
 			if ignores: text += " IGNORA BLOQUEO."
+			elif DamageRules.intent_pierce(intent) > 0: text += " ROMPE ESCUDO: tu bloqueo no cubre %d de cada golpe." % DamageRules.intent_pierce(intent)
 			if enemy_data.shield_penitent: text += " El escudo que absorba este golpe le devuelve esa misma cantidad de daño."
 
 		"SANITY_DAMAGE", "SANITY_ATTACK":
@@ -462,6 +463,7 @@ func _update_intention_ui() -> void:
 	var intent := active_intention()
 	if intent.is_empty(): return
 	match intent.type:
+		"ATTACK", "ATTACK_DEBUFF" when DamageRules.intent_pierce(intent) > 0: intent_icon.text = "↯"
 		"ATTACK", "ATTACK_DEBUFF": intent_icon.text = "ATAQUE"
 		"ATTACK_IGNORE_BLOCK": intent_icon.text = "↯"
 		"ATTACK_MULTI": intent_icon.text = "RÁFAGA"

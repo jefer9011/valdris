@@ -9,6 +9,7 @@
 [resource]
 script = ExtResource("5_script")
 id = "doctrina_palida"
+folio_face = true
 is_initially_locked = true
 card_name = "Doctrina Pálida"
 

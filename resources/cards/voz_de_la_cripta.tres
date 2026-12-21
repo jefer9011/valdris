@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("2_script")
 id = "voz_de_la_cripta"
+folio_face = true
 is_initially_locked = true
 rarity = 1
 card_name = "Voz de la Cripta"

@@ -78,7 +78,7 @@ func _render() -> void:
 		var detail: CardVisual = CARD.instantiate()
 		row.add_child(detail)
 		source.copy_for_inspection(detail)
-		if source.base_card_data and source.base_card_data.id.begins_with("bv_"):
+		if source.base_card_data and source.base_card_data.uses_folio():
 			preload("res://scripts/ui/ritual/astro41.gd").mount(detail,"detail").z_index=20
 		var reading := CardReadingPanel.new()
 		reading.custom_minimum_size = Vector2(480, 700)

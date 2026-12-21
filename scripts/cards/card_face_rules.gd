@@ -39,7 +39,7 @@ static func compact(card: CardVisual) -> String:
 	# Las reglas no reconocidas se conservan completas: nunca se pierde un efecto especial.
 	rest = rest.replace("Exhaust.","Se agota.").replace("Exhaust", "Se agota")
 	if data.id=="bv_rito" and card.view_mode!=CardVisual.ViewMode.DETAIL:
-		rest="Agota la carta restante más a la derecha. −6 cordura y roba 2. Prepara Égida y, con Fe, Ascua."
+		rest="Agota la carta de más a la derecha. −6 cordura, roba 2, activa Herejía. Con Fe en el mazo, prepara Ascua."
 	if data.id=="bv_escudo" and live:rest="Con 76+ de cordura, 9."
 	if data.id=="bv_plegaria" and card.view_mode!=CardVisual.ViewMode.DETAIL:
 		rest="Roba 1 · +1 Luz. Con 50+ prepara Convicción (−1)."

@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("2_script")
 id = "mantra_del_sol"
+folio_face = true
 is_initially_locked = true
 card_name = "Mantra del Sol"
 card_type = 3

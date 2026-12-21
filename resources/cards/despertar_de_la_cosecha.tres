@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("2_script")
 id = "despertar_de_la_cosecha"
+folio_face = true
 is_initially_locked = true
 rarity = 2
 card_name = "El Despertar de la Cosecha"

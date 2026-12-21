@@ -7,7 +7,7 @@ signal stats_updated(stat_name: String, new_value: int)
 
 const ACHIEVEMENT_CARDS: Dictionary = {
 	"AC_MARTIR": ["martirio_de_bronce", "ofrenda_sangre_dorada", "cuneiforme_de_sangre", "cenizas_de_giramecia", "cera_de_los_palidos", "despertar_de_la_cosecha"],
-	"AC_BASTION": ["egida_del_rey", "muro_de_negacion", "guardia_de_zigurats", "pilares_de_la_cordura"],
+	"AC_BASTION": ["egida_del_rey", "muro_de_negacion_maldito", "guardia_de_zigurats", "pilares_de_la_cordura"],
 	"AC_VERDUGO": ["cosecha_de_giramecia", "cosecha_roja", "cosecha_del_atardecer", "voz_de_la_cripta"],
 	"AC_DESCENSO": ["signo_amarillo", "fragmento_de_carcosa", "trascendencia_amarilla", "susurros_de_casilda", "tablilla_del_destino_ciego"],
 	"AC_DEVOTO": ["doctrina_palida", "mantra_del_sol", "viento_sagrado", "ofrenda_del_luciente", "caliz_de_los_palidos"],

@@ -91,7 +91,7 @@ func iniciar_letania() -> void:
 	run_metrics["gold"] = 0
 	run_metrics["listener_roll"] = RandomNumberGenerator.new().randi_range(1,6)
 	run_metrics["listener_uid"] = Crypto.new().generate_random_bytes(12).hex_encode()
-	player_current_sanity = 82
+	player_current_sanity = player_max_sanity
 	current_deck.clear()
 	for key in ["avanzar","escudo","escudo","golpe","golpe","golpe","plegaria","cenizas","cenizas","voto","juicio","rito","pira"]:
 		current_deck.append(load("res://resources/letania/"+key+".tres"))

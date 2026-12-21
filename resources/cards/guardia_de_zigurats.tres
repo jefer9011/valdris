@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("2_script")
 id = "guardia_de_zigurats"
+folio_face = true
 is_initially_locked = true
 card_name = "Guardia de Zigurats"
 card_type = 1

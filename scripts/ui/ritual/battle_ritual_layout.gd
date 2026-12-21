@@ -461,7 +461,7 @@ func _bind_encounter(mind:Control):
 	reading.setup(combat)
 	var cisterna=combat.coro52 and RunState.run_metrics.get("cisterna57","")!=""
 	reading.explain(omen,"La cisterna del teatro" if cisterna else "Último augurio",_omen)
-	reading.explain(mind,"Cordura",func():return mind.sanity_label.text+"\nLas runas de las cartas cambian al cruzar 75, 50 y 25. Con poca cordura Clea comprende algunas señales del Umbral.\n\nPor debajo de 25, el Ojo puede jugar una carta al renovar la mano. Consume su coste de energía.")
+	reading.explain(mind,"Cordura",func():return "Cordura  %d / %d\n"%[combat.sanity_manager.current_sanity,combat.sanity_manager.max_sanity]+Glosario.sanity_text(combat.sanity_manager.current_sanity))
 	faith.tooltip_text=""
 	reading.explain(faith,"Convicción",func():return conviction_help)
 	reading.explain(counters,"Luz y heridas",func():return "✦   Luz  %d/3   ·   Juicio la consume.\n◆   Heridas  %d/6   ·   Diezmo las consume.\n%s"%[combat.bv.luz,combat.bv.dolor,chain_help])

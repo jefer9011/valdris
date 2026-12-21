@@ -27,6 +27,8 @@ enum Rarity {
 # --- Identificación y presentación ---
 @export var id: String = ""
 @export var is_initially_locked: bool = false
+## Dibuja la carta con el folio del Anillo Verde aunque no sea una carta bv_.
+@export var folio_face: bool = false
 @export var card_name: String = ""
 @export var card_type: CardType = CardType.ATTACK
 @export var rarity: Rarity = Rarity.COMMON
@@ -125,6 +127,10 @@ func get_version_for_sanity(threshold_index: int) -> CardData:
 			return version_locura if version_locura else (version_rabia if version_rabia else (version_murmullos if version_murmullos else self))
 		_: # DORADO (75-100%)
 			return self
+
+# Devuelve true si la carta usa el diseño de folio (cartas bv_ y rescatadas por logros)
+func uses_folio() -> bool:
+	return folio_face or id.begins_with("bv_")
 
 # Devuelve true si la carta tiene el tag indicado
 func has_tag(tag: String) -> bool:

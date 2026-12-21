@@ -195,7 +195,7 @@ func _process(delta:float) -> void:
 		label.position = panel(i).position+Vector2(0,6)
 		label.size = Vector2(panel(i).size.x,99)
 		if not pack:
-			detail.text = ["Tu segundo ataque suma 9 a Estocada.\nAtaques jugados   %d / 2" % mini(2,battle.bv.ataques),"Tu primer ataque contra Tajo suma 2 de daño.","El rayo de Sentencia atraviesa hasta 5 de bloqueo."][model.current_intention_index%3]
+			detail.text = "Ataques jugados   %d / 2" % mini(2,battle.bv.ataques) if model.current_intention_index%3 == 0 else ""
 			detail.position = panel(i).position+Vector2(-830,78)
 			detail.size = Vector2(599,112)
 	detail.visible = false

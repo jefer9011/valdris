@@ -567,7 +567,8 @@ func _green_choice(z:String)->Array:
 		btn.disabled=Green.gold()+option[3]<0 or (option[4]=="pact" and RunState.pacto_grano)
 		preload("res://scripts/ui/ritual/journal.gd").choice(btn,parts[0],parts[1] if parts.size()>1 else "")
 		btn.text=""
-		btn.pressed.connect(green_picked.emit.bind(option))
+		if option[4]=="remove":btn.pressed.connect(_pick_removal.bind(option,layer))
+		else:btn.pressed.connect(green_picked.emit.bind(option))
 		list.add_child(btn)
 		if not first and not btn.disabled: first=btn
 	var back:=Button.new()
@@ -583,6 +584,91 @@ func _green_choice(z:String)->Array:
 	AudioManager.cue_162("papel")
 	layer.queue_free()
 	return picked
+
+## Elige y confirma la carta que se olvida. Cancelar devuelve al menú de la botica.
+var _removal_open:=false
+func _pick_removal(option:Array,menu:CanvasLayer) -> void:
+	if _removal_open:return
+	_removal_open=true
+	while is_instance_valid(menu):
+		var card:CardData=await _choose_deck_card(Green.removable_cards())
+		if card==null or not is_instance_valid(menu):break
+		var answer:int=await _confirm_removal(card,menu)
+		if answer==1:
+			_removal_open=false
+			green_picked.emit(option+[card])
+			return
+		if answer==-1:break
+	_removal_open=false
+
+var removal_picker:DeckViewer
+func _choose_deck_card(cards:Array[CardData]) -> CardData:
+	var picker:DeckViewer=preload("res://scenes/ui/deck_viewer.tscn").instantiate()
+	picker.name="BoticaRemovalPicker"
+	removal_picker=picker
+	add_child(picker)
+	var selection:Array[CardData]=[]
+	picker.card_selected.connect(func(card:CardData):selection.append(card))
+	var sanity:=RunState.player_current_sanity
+	var threshold:=0 if sanity>=75 else (1 if sanity>=50 else (2 if sanity>=25 else 3))
+	picker.open(cards,sanity,threshold,0,"Elige la carta que olvidarás","selection")
+	await picker.closed
+	picker.queue_free()
+	return selection[0] if not selection.is_empty() else null
+
+signal removal_answer(value:int)
+## 1 confirma, 0 vuelve a elegir, -1 cancela.
+func _confirm_removal(card:CardData,menu:CanvasLayer) -> int:
+	var overlay:=CanvasLayer.new()
+	overlay.layer=menu.layer+20
+	add_child(overlay)
+	var shade:=ColorRect.new()
+	shade.color=Color("#08060aee")
+	overlay.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center:=CenterContainer.new()
+	shade.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel:=PanelContainer.new()
+	center.add_child(panel)
+	preload("res://scripts/ui/ritual/journal.gd").frame(panel,42)
+	var box:=VBoxContainer.new()
+	box.theme=RitualDesign.get_theme()
+	box.alignment=BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation",18)
+	panel.add_child(box)
+	box.add_child(RitualDesign.label("LA BOTICA DEL CAMINO   ·   40 ORO",16,RitualDesign.MUTED))
+	box.add_child(RitualDesign.label("Olvidar «%s»"%card.card_name,36,RitualDesign.GOLD,true))
+	var preview:CardVisual=preload("res://scenes/cards/card_visual.tscn").instantiate()
+	var holder:=CenterContainer.new()
+	box.add_child(holder)
+	holder.add_child(preview)
+	preview.card_data=card
+	preview.view_mode=CardVisual.ViewMode.REWARD
+	preview.update_sanity_values(RunState.player_current_sanity,0)
+	preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var note:=RitualDesign.label("Se retira una copia de tu mazo. No podrás recuperarla en esta expedición.",20)
+	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size.x=520
+	note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(note)
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",18)
+	box.add_child(row)
+	var buttons:=[]
+	for entry in [["Confirmar",1,"RitualDanger"],["Elegir otra",0,"RitualSecondary"],["Cancelar",-1,"RitualSecondary"]]:
+		var b:=Button.new()
+		b.text=entry[0]
+		b.theme_type_variation=entry[2]
+		b.custom_minimum_size=Vector2(180,52)
+		b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		b.pressed.connect(removal_answer.emit.bind(entry[1]))
+		row.add_child(b)
+		buttons.append(b)
+	buttons[0].grab_focus()
+	var answer:int=await removal_answer
+	overlay.queue_free()
+	return answer
 
 func _on_regen_button_pressed() -> void:
 	if Green.green(): return

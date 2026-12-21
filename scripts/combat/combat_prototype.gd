@@ -191,28 +191,6 @@ var _eye_banner: VBoxContainer
 var _eye_banner_title: Label
 var _eye_banner_detail: Label
 
-var status_descriptions: Dictionary = {
-	"strength": {
-		"title": "FUERZA",
-		"desc": "Aumenta el daño de los ataques en %d.",
-		"style": Tooltip.Style.MECHANIC
-	},
-	"vulnerable": {
-		"title": "VULNERABLE",
-		"desc": "Recibe un 50%% más de daño de los ataques durante %d turnos.",
-		"style": Tooltip.Style.STATE
-	},
-	"weak": {
-		"title": "DÉBIL",
-		"desc": "Hace un 25%% menos de daño con ataques durante %d turnos.",
-		"style": Tooltip.Style.STATE
-	},
-	"block": {
-		"title": "BLOQUEO",
-		"desc": "Absorbe %d de daño. Se pierde al inicio del turno.",
-		"style": Tooltip.Style.BLOCK
-	}
-}
 
 
 var sanity_material: ShaderMaterial
@@ -646,6 +624,9 @@ func _on_victory_continue() -> void:
 	if _results_navigation_started: return
 	_results_navigation_started = true
 	if _final_boss_victory or RunState.completed:
+		# Igual que en la derrota: mostrar las cartas rescatadas antes de limpiar la sesión.
+		if not ProgressionManager.session_achievements.is_empty():
+			await _show_rescue_summary()
 		RunState.reset_run_state()
 		get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
 		return
@@ -757,7 +738,7 @@ func _add_card_to_hand(card_data: CardData, index: int = 0, is_restoring: bool =
 		combat_ui.hand_container.add_child(card_inst)
 
 	# Inyectar datos después de entrar al árbol: aquí los @onready del CardVisual ya existen.
-	card_inst.preparar_frente=Green.green() and not is_restoring and RunState.letania and card_data.id.begins_with("bv_")
+	card_inst.preparar_frente=Green.green() and not is_restoring and RunState.letania and card_data.uses_folio()
 	card_inst.card_data = card_data
 	if witness and is_player_turn: witness.badges()
 	card_inst.update_sanity_values(sanity_manager.current_sanity, sanity_manager.get_threshold())
@@ -857,13 +838,13 @@ func _on_enemy_intent_tooltip(text: String, actor: EnemyVisual = null) -> void:
 func _on_status_tooltip_requested(type: String, value: int, pos: Vector2, owner_node: Control = null) -> void:
 	if not _help_available(): return
 	_clear_tooltips()
-	if not status_descriptions.has(type): return
+	var data: Dictionary = Glosario.entry(type)
+	if data.is_empty(): return
 	_tooltip_owner = owner_node
-	var data: Dictionary = status_descriptions[type]
 	var tt: Tooltip = tooltip_scene.instantiate()
 	combat_ui.tooltip_layer.add_child(tt)
 	active_tooltips.append(tt)
-	tt.display(data.title, data.desc % value, pos, data.style, false)
+	tt.display(data.title, Glosario.text(type, value), pos, data.style, false)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if not is_instance_valid(tt) or not active_tooltips.has(tt): return
@@ -1223,7 +1204,7 @@ func _refresh_enemy_previews() -> void:
 		if intent.get("type") in ["ATTACK", "ATTACK_DEBUFF", "ATTACK_IGNORE_BLOCK", "ATTACK_MULTI", "ATTACK_DRAIN"]:
 			var hits := clampi(int(intent.get("hits", 1)), 1, 4) if intent.type == "ATTACK_MULTI" else 1
 			for hit_index in hits:
-				var result := DamageRules.hit(node.get_intent_value(intent), forecast_block, forecast_health) if ring and ring.pack else DamageRules.incoming(node.get_intent_value(intent), forecast_block, forecast_health, intent.type == "ATTACK_IGNORE_BLOCK")
+				var result := DamageRules.hit(node.get_intent_value(intent), forecast_block, forecast_health) if ring and ring.pack else DamageRules.incoming(node.get_intent_value(intent), forecast_block, forecast_health, intent.type == "ATTACK_IGNORE_BLOCK", DamageRules.intent_pierce(intent))
 				forecast_block = result.block
 				forecast_health = result.health
 		if intent.get("vulnerable", 0) > 0 or (intent.get("type") == "DEBUFF" and intent.get("value", 0) > 0):
@@ -1448,7 +1429,7 @@ func _execute_enemy_action(source: EnemyVisual, intent: Dictionary, mult: float 
 				await get_tree().create_timer(0.15).timeout
 				var incoming_damage := source.get_intent_value(intent)
 				var ignores: bool = intent.type == "ATTACK_IGNORE_BLOCK"
-				var result := DamageRules.hit(incoming_damage, player_block, player_current_health) if ring and ring.pack else DamageRules.incoming(incoming_damage, player_block, player_current_health, ignores)
+				var result := DamageRules.hit(incoming_damage, player_block, player_current_health) if ring and ring.pack else DamageRules.incoming(incoming_damage, player_block, player_current_health, ignores, DamageRules.intent_pierce(intent))
 				player_block = result.block
 				player_current_health = result.health
 				player_visual.update_health(player_current_health)
@@ -1732,7 +1713,8 @@ func _on_victory_logic() -> void:
 			RunState.player_current_sanity = sanity_manager.current_sanity
 			RunState.complete_run()
 		var unlocks := 0
-		for achievement in ProgressionManager.session_achievements: unlocks += achievement.unlocked_cards.size()
+		for achievement in ProgressionManager.session_achievements:
+			unlocks += achievement.unlocked_cards.filter(func(id): return CardPoolManager.get_card(id) != null).size()
 		results_ui.show_run_victory({"message": _victory_explanation(), "stats": _result_stats(),
 			"unlocks": "%d cartas desbloqueadas para futuras expediciones. Tu progreso se conserva." % unlocks if unlocks > 0 else "Tu progreso se conserva. La próxima expedición comenzará desde el inicio."})
 		return
@@ -1747,7 +1729,9 @@ func _on_victory_logic() -> void:
 		match Green.route(RunState.current_map.nodes[RunState.last_visited_node_idx]):
 			"Sello": count=2
 			"Eco": count=4
-	var rewards := preload("res://scripts/combat/votos.gd").offer(RunState.current_deck,count,int(RunState.run_metrics.get("green_seed",0))*64+RunState.last_visited_node_idx+1) if Green.green() else CardPoolManager.get_reward_cards(count, level)
+	var reward_seed := int(RunState.run_metrics.get("green_seed",0))*64+RunState.last_visited_node_idx+1
+	var rewards := preload("res://scripts/combat/votos.gd").offer(RunState.current_deck,count,reward_seed) if Green.green() else CardPoolManager.get_reward_cards(count, level)
+	if Green.green(): _add_achievement_reward(rewards, reward_seed)
 	var offered: Array[String] = []
 	for card in rewards: offered.append(card.id)
 	RunState.record_metric("combat_won", {"turns": turn_count, "sanity": sanity_manager.current_sanity, "offered": offered})
@@ -1757,6 +1741,14 @@ func _on_victory_logic() -> void:
 	results_ui.set_summary(_result_stats())
 	for visual in results_ui.cards_container.get_children():
 		visual.inspection_requested.connect(_show_card_detail)
+
+## Sustituye una opción por una carta de logro desbloqueada, si existe.
+## Nunca toca la primera (la del voto activo) ni la cuarta, que cuesta cordura.
+func _add_achievement_reward(rewards: Array[CardData], reward_seed: int) -> void:
+	if rewards.size() < 2: return
+	var card := CardPoolManager.pick_achievement_reward(reward_seed)
+	if card == null or rewards.has(card): return
+	rewards[mini(rewards.size(), 3) - 1] = card
 
 func _on_defeat_logic() -> void:
 	if coro52: coro52.cerrar(false)

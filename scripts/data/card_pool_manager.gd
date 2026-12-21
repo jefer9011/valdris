@@ -76,6 +76,27 @@ func _get_max_rarity_for_level(level: int) -> CardData.Rarity:
 	else:
 		return CardData.Rarity.LEGENDARY    # Tramo Abismo — todo disponible
 
+## Cartas de logro ya desbloqueadas que pueden ofrecerse como recompensa.
+## Excluye ids sin recurso, maldiciones y versiones de transformación.
+func get_unlocked_achievement_cards() -> Array[CardData]:
+	var result: Array[CardData] = []
+	for ids in ProgressionManager.ACHIEVEMENT_CARDS.values():
+		for id in ids:
+			var card: CardData = all_cards.get(id)
+			# Martirio de Bronce y Cera de los Pálidos ya existen como bv_bronce y bv_cera.
+			if id in ["martirio_de_bronce", "cera_de_los_palidos"]: continue
+			if card and ProgressionManager.is_card_unlocked(id) and card.sanity_tier == 0 and not card.has_tag("maldicion"):
+				result.append(card)
+	return result
+
+## Elige una carta de logro desbloqueada con una semilla fija, o null si no hay ninguna.
+func pick_achievement_reward(seed_key: int) -> CardData:
+	var pool := get_unlocked_achievement_cards()
+	if pool.is_empty(): return null
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_key
+	return pool[rng.randi_range(0, pool.size() - 1)]
+
 ## Helper to get a card by ID.
 func get_card(id: String) -> CardData:
 	return all_cards.get(id)

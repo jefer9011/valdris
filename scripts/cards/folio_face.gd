@@ -110,7 +110,7 @@ func _draw():
 	if offer:
 		var vows=preload("res://scripts/combat/votos.gd")
 		var k:int=vows.family(card.base_card_data)
-		var school:String=vows.NAMES[k] if k>=0 else "Común"
+		var school:String=vows.NAMES[k] if k>=0 else ("Rescatada" if card.base_card_data.folio_face else "Común")
 		var tag:=Rect2(52,14,size.x-104,31)
 		draw_rect(tag,Color("120d10ef"))
 		_letter(school,tag,20,PAPER)

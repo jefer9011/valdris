@@ -106,11 +106,14 @@ func _entry(i:int)->Dictionary:
 		if m.weak_turns:details+="\nDébil  "+str(m.weak_turns)
 		if m.vulnerable_turns:details+="\nVulnerable  "+str(m.vulnerable_turns)
 	var icon:="sword"
-	if c.witness or key.type=="SANITY_ATTACK":icon="eye"
+	if key.type=="ATTACK_IGNORE_BLOCK" or DamageRules.intent_pierce(key)>0:icon="pierce"
+	elif c.witness or key.type=="SANITY_ATTACK":icon="eye"
 	elif key.type in ["BLOCK","GUARD_ALL","SUMMON_AND_BLOCK"]:icon="guard"
 	elif key.type=="BUFF":icon="star"
 	elif m.stun_turns or not str(key.type).begins_with("ATTACK"):icon="curse"
 	if not hidden and not m.stun_turns:
+		if key.type=="ATTACK_IGNORE_BLOCK":details+="\nROMPE ESCUDO · ignora todo tu bloqueo."
+		elif DamageRules.intent_pierce(key)>0:details+="\nROMPE ESCUDO · tu bloqueo no cubre %d de este golpe."%DamageRules.intent_pierce(key)
 		var rule:=str(key.get("description","")).strip_edges()
 		if rule and not details.contains(rule):details=rule+"\n"+details
 	if is_pack:details=details.replace("     /     "," · ").replace("     ·     "," · ")

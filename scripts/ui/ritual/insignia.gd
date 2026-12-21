@@ -16,6 +16,9 @@ static func symbol(canvas:CanvasItem,p:Vector2,key:String,col:Color,unit:=1.):
 			lines=[[0,-16,4,-4,14,0,4,4,0,16,-4,4,-14,0,-4,-4,0,-16]]
 		"curse":
 			lines=[[-12,-11,0,1,12,-11],[-12,0,0,12,12,0],[0,-16,0,-7]]
+		"pierce":
+			# Escudo partido por una espada en diagonal: ataque que rompe el bloqueo.
+			lines=[[0,-16,13,-11,12,-3],[-12,-3,-13,-11,0,-16],[-9,6,-7,11,0,16,7,11,10,6],[16,-17,-9,8],[-13,4,-5,12],[-9,8,-15,15]]
 		_:
 			lines=[[-8,4,7,-12,15,-15,12,-6,-4,9],[-13,0,0,13],[-7,7,-14,14],[-16,12,-12,16],[-4,5,10,-10]]
 	for line in lines:

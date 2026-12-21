@@ -46,7 +46,7 @@ func run() -> void:
 	check(menu.profile.button_pressed and not RunState.pacto_grano,"selector inicial")
 	menu.queue_free()
 	await frames(4)
-	check(RunState.current_deck.size()==13 and RunState.player_current_sanity==82,"inicio BV")
+	check(RunState.current_deck.size()==13 and RunState.player_current_sanity==RunState.player_max_sanity,"inicio BV con cordura completa")
 	RunState.current_enemy_path = "res://resources/enemies/el_cosechador.tres"
 	await launch()
 	check(c.energy==3 and c.bv.carga and c._get_live_hand_count()==5,"mano y carga")
@@ -99,7 +99,8 @@ func run() -> void:
 	hp = c.player_current_health
 	await c._on_end_turn_pressed()
 	await ready_turn()
-	check(c.sanity_manager.current_sanity==48 and c.player_strength==1 and hp-c.player_current_health==5,"penetración, drenaje y Rabia")
+	# Sin penetración el bloqueo cubre el golpe: sin herida, la ronda cuesta 3 de cordura, no 7.
+	check(c.sanity_manager.current_sanity==52 and c.player_strength==0 and hp-c.player_current_health==0,"bloqueo completo sin penetración ni Rabia")
 	c.sanity_manager.current_sanity = 18
 	await c.discard_hand()
 	var forced := card("escudo")
@@ -121,9 +122,42 @@ func run() -> void:
 	check(c.bv.bonus(load("res://resources/letania/golpe.tres"),0,1,0,false)==3,"primer ataque a 1")
 	check(c.bv.bonus(load("res://resources/letania/golpe.tres"),0,1,0,true)==1,"primer ataque automático")
 	check(c.bv.bonus(load("res://resources/letania/golpe.tres"),0,0,0,false)==0,"sin bono a cero")
-	check(DamageRules.incoming(2,10,50,false).block==10,"ataque menor que el mínimo")
-	check(DamageRules.incoming(24,30,50,false).block==11,"resto de bloqueo")
+	check(DamageRules.incoming(2,10,50,false,5).block==10,"golpe menor que su penetración")
+	check(DamageRules.incoming(24,30,50,false,5).block==11,"resto de bloqueo con penetración")
+	check(DamageRules.incoming(24,30,50,false).block==6 and DamageRules.incoming(24,30,50,false).lost==0,"golpe normal, el bloqueo lo cubre")
+	var tajo:Dictionary=load("res://resources/umbral/palido.tres").intentions[1]
+	check(DamageRules.intent_pierce(tajo)==5 and DamageRules.intent_pierce(load("res://resources/umbral/palido.tres").intentions[0])==0,"solo el Tajo rompe escudo")
 	check(not CardPoolManager.get_reward_cards(100,14).any(func(d): return d.has_tag("maldicion")),"sin maldiciones ordinarias")
+	var offer:Array[CardData]=preload("res://scripts/combat/votos.gd").offer(RunState.current_deck,3,77)
+	var plain:=offer.duplicate()
+	c._add_achievement_reward(offer,77)
+	check(offer==plain,"sin logros no cambia la oferta")
+	ProgressionManager.unlocked_cards.append("guardia_de_zigurats")
+	c._add_achievement_reward(offer,77)
+	check(offer[0]==plain[0] and offer[2].id=="guardia_de_zigurats","logro desbloqueado entra en la recompensa")
+	var eco:Array[CardData]=preload("res://scripts/combat/votos.gd").offer(RunState.current_deck,4,77)
+	c._add_achievement_reward(eco,77)
+	check(eco[2].id=="guardia_de_zigurats" and eco[3].id.begins_with("bv_"),"la cuarta carta con precio no se sustituye")
+	ProgressionManager.unlocked_cards.erase("guardia_de_zigurats")
+	ProgressionManager.unlocked_cards.append_array(["muro_de_negacion","signo_amarillo","cera_de_los_palidos"])
+	check(CardPoolManager.get_unlocked_achievement_cards().is_empty(),"sin transformaciones, maldiciones ni duplicados de bv_")
+	for id in ["muro_de_negacion","signo_amarillo","cera_de_los_palidos"]: ProgressionManager.unlocked_cards.erase(id)
+	c.energy = 3
+	var guard_before: int = c.player_block
+	var classic: CardVisual = c._add_card_to_hand(load("res://resources/cards/guardia_de_zigurats.tres"),0,true)
+	await frames(2)
+	await c.play_card(classic,c.player_visual)
+	check(c.player_block==guard_before+14 and c.energy==1,"carta de logro jugable en el Anillo Verde")
+	check(classic.folio and classic.folio.visible and not classic.content_layer.visible,"carta de logro con diseño de folio")
+	ProgressionManager.unlocked_cards.append("muro_de_negacion_maldito")
+	check(CardPoolManager.get_unlocked_achievement_cards().any(func(d): return d.id=="muro_de_negacion_maldito"),"Muro de Negación se ofrece como logro")
+	ProgressionManager.unlocked_cards.erase("muro_de_negacion_maldito")
+	var wall_block: int = c.player_block
+	var wall_mind: int = c.sanity_manager.current_sanity
+	var wall: CardVisual = c._add_card_to_hand(load("res://resources/cards/muro_de_negacion_maldito.tres"),0,true)
+	await frames(2)
+	await c.play_card(wall,c.player_visual)
+	check(c.player_block==wall_block+(18 if wall_mind<50 else 12) and c.sanity_manager.current_sanity==maxi(0,wall_mind-6),"Muro de Negación bloquea y cobra cordura")
 	c.queue_free()
 	await frames(8)
 	AudioManager.stop_all()

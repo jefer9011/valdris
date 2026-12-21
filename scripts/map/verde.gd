@@ -108,25 +108,33 @@ static func choices(z:String)->Array:
 		"Q": return [["Recoger la bolsa · +24 oro",0,0,24,"treasure"]]
 		"P": return [["Sellar la deuda · Ofrenda Dorada · Refugio +11 · Bálsamo +12",0,0,0,"pact"],["Devolver el oro · +8 cordura",0,8,0,"return"]]
 		"A": return [["Cerrar el libro · +14 cordura",0,14,0,"close"],["Vender la página · +26 oro · −8 cordura",0,-8,26,"sell"],["Copiar un nombre · Cera de los Pálidos · −8 cordura",0,-8,0,"wax"]]
-		"R": return [["Descansar · +%d vida"%heal,heal,0,0,"heal"],["Rezar · +24 cordura",0,24,0,"sanity"],["Provisiones · 20 oro · +%d vida · +12 cordura"%heal,heal,12,-20,"supplies"]]
+		"R": return [["Descansar · +%d vida"%heal,heal,0,0,"heal"],["Rezar · +24 cordura",0,24,0,"sanity"]]
 		"T":
 			var opts:=[["Bálsamo · 24 oro · +%d vida"%balm,balm,0,-24,"balm"],["Incienso · 24 oro · +25 cordura",0,25,-24,"incense"],["Conservar el oro",0,0,0,"skip"]]
-			if RunState.current_deck.size()>6:
-				var seen:=[]
-				for card in RunState.current_deck:
-					if card.id=="bv_ofrenda" or card.id in seen: continue
-					seen.append(card.id)
-					opts.append(["Olvidar · 40 oro · "+card.card_name,0,0,-40,"remove",card])
+			# La carta concreta se elige después, en el selector del mazo (map_ui._pick_removal).
+			if not removable_cards().is_empty():
+				opts.append(["Olvidar una carta · 40 oro · Elige qué carta abandona tu mazo",0,0,-40,"remove"])
 			return opts
 		"X": return [["Cruzar la brecha · +30 oro · −8 cordura",0,-8,30,"breach"]]
 		"Y": return [["Entregar el nombre · +14 vida · Cordura a cero",14,-RunState.player_current_sanity,0,"well"]]
 		"Z": return [["Jurar · 24 oro · +30 cordura · +8 vida",8,30,-24,"oath"]]
 	return []
 
+## Una copia por carta que puede olvidarse en la botica. Vacío si el mazo tiene 6 o menos.
+static func removable_cards()->Array[CardData]:
+	var result:Array[CardData]=[]
+	if RunState.current_deck.size()<=6: return result
+	var seen:=[]
+	for card in RunState.current_deck:
+		if card.id=="bv_ofrenda" or card.id in seen: continue
+		seen.append(card.id)
+		result.append(card)
+	return result
+
 static func apply(opt:Array)->bool:
 	if gold()+opt[3]<0 or (opt[4]=="pact" and RunState.pacto_grano): return false
 	if opt[4]=="remove":
-		if RunState.current_deck.size()<=6 or opt[5].id=="bv_ofrenda" or not RunState.current_deck.has(opt[5]): return false
+		if opt.size()<6 or RunState.current_deck.size()<=6 or opt[5].id=="bv_ofrenda" or not RunState.current_deck.has(opt[5]): return false
 		RunState.current_deck.erase(opt[5])
 	if opt[4]=="wax": RunState.current_deck.append(preload("res://resources/letania/cera.tres"))
 	if opt[4]=="pact": RunState.aceptar_deuda_fc()

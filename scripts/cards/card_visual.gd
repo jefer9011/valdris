@@ -226,7 +226,7 @@ func set_combat_preview(context: Dictionary) -> void:
 	combat_preview = context.duplicate()
 	if not is_node_ready():return
 	# Al apuntar cambia el cálculo, pero se mantienen ilustración, runas y estilo.
-	if folio and folio.visible and view_mode==ViewMode.HAND and base_card_data and base_card_data.id.begins_with("bv_"):
+	if folio and folio.visible and view_mode==ViewMode.HAND and base_card_data and base_card_data.uses_folio():
 		var texto=CardFaceRules.compact(self)
 		if description_label.text!=texto:
 			description_label.text=texto
@@ -302,7 +302,7 @@ func _apply_view_mode() -> void:
 				back_layer.get_node("Title").add_theme_font_size_override("font_size", int(14 * SCALE_FACTOR))
 
 		ViewMode.REWARD:
-			custom_minimum_size = Vector2(316,438) if base_card_data and base_card_data.id.begins_with("bv_") else Vector2(220, 308) * SCALE_FACTOR
+			custom_minimum_size = Vector2(316,438) if base_card_data and base_card_data.uses_folio() else Vector2(220, 308) * SCALE_FACTOR
 			size = custom_minimum_size
 			name_label.add_theme_font_size_override("font_size", int(14 * SCALE_FACTOR))
 			description_label.visible = true
@@ -750,7 +750,7 @@ func _update_visuals() -> void:
 	# FolioFace escribe el nombre del original. Evitar que la etiqueta
 	# oculta cargue fuentes de sustitución para runas y kanji aleatorios.
 	# Se conservan las llamadas aleatorias de _corrupt_text.
-	if view_mode!=ViewMode.HAND or not identity.id.begins_with("bv_"):
+	if view_mode!=ViewMode.HAND or not identity.uses_folio():
 		name_label.text = corrupted_name
 		name_label.add_theme_color_override("font_color", CLEA_GOLD)
 	
@@ -813,7 +813,7 @@ func _update_visuals() -> void:
 
 	# FolioFace pinta directamente el arte, las runas y el coste. Se mantienen
 	# el contorno y el resplandor, sin maquetar el panel clásico oculto.
-	if view_mode==ViewMode.HAND and identity.id.begins_with("bv_") and identity.video_path.is_empty() and not is_madness_blocked:
+	if view_mode==ViewMode.HAND and identity.uses_folio() and identity.video_path.is_empty() and not is_madness_blocked:
 		description_label.text=CardFaceRules.compact(self)
 		_apply_ritual_face()
 		_apply_conviction_discount_visuals()
@@ -888,7 +888,7 @@ func preparar_folio():
 	folio.visible=false
 
 func _apply_ritual_face() -> void:
-	var use_folio:=base_card_data.id.begins_with("bv_")
+	var use_folio:=base_card_data.uses_folio()
 	if use_folio or folio:
 		preparar_folio()
 		visual_root.clip_children=CanvasItem.CLIP_CHILDREN_DISABLED if use_folio and view_mode==ViewMode.HAND else CanvasItem.CLIP_CHILDREN_AND_DRAW
@@ -942,7 +942,7 @@ func _apply_ritual_face() -> void:
 	for side in ["left","right"]: content_layer.add_theme_constant_override("margin_"+side,16 if view_mode != ViewMode.GRID else 12)
 	content_layer.add_theme_constant_override("margin_top",14)
 	content_layer.add_theme_constant_override("margin_bottom",20)
-	var folio:=view_mode==ViewMode.HAND and RunState.letania and card_data.id.begins_with("bv_")
+	var folio:=view_mode==ViewMode.HAND and RunState.letania and card_data.uses_folio()
 	var column:=header.get_parent()
 	column.move_child(header,2 if folio else 0)
 	if folio:
@@ -979,7 +979,7 @@ func _update_transformation_runes(scale_factor: float) -> void:
 	_rune_label = null
 
 	# Sin runa en Dorado (threshold 0)
-	if base_card_data.id.begins_with("bv_") or current_threshold <= 0:
+	if base_card_data.uses_folio() or current_threshold <= 0:
 		return
 
 	# Una runa (ᛟ) por umbral cruzado

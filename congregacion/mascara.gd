@@ -26,6 +26,8 @@ var sima
 var orbital:=0.
 var velocidad:=0.
 var orientacion:=0.
+const GIRO:=7.
+const COLA:=48.
 var anterior:=-1
 var penumbra:GradientTexture2D
 var mota:GradientTexture2D
@@ -146,8 +148,9 @@ func actualizar(reloj:float,etapa:float,cara:int,accion:float,golpe:float):
 	for i in 7:centros[i]=calcular_lugar(i)
 	rostro=lugar(cara)
 	var theta=wrapf((rostro-origen).angle()+PI*.5,-PI,PI)
-	if anterior!=cara or gesto<.02:orientacion=theta
-	else:orientacion+=angle_difference(orientacion,theta)
+	# Manecilla: el brazo gira sobre el centro del hueco hasta la máscara elegida.
+	if anterior<0:orientacion=theta
+	else:orientacion+=angle_difference(orientacion,theta)*(1.-exp(-dt*GIRO))
 	anterior=cara
 	queue_redraw()
 
@@ -178,10 +181,10 @@ func chispa(p:Vector2,r:float,c:Color):
 	draw_texture_rect(mota,Rect2(p-Vector2.ONE*r,Vector2.ONE*(2.*r)),false,c)
 func _draw():
 	var dir:=(rostro-origen).normalized()
-	var giro:=orientacion*smoothstep(.04,.74,gesto)
+	var giro:=orientacion
 	var aim:=Vector2.UP.rotated(giro)
 	var escala:=.243+fase*.026
-	var base:=origen+Vector2(0,16+fase*45).lerp(Vector2.ZERO,gesto)
+	var base:=origen
 	var distancia:=base.distance_to(rostro)
 	var largo:=(1.-gesto)*(.46*320*escala)+gesto*minf(distancia-55.-320*escala,72.+fase*65)
 	var wrist:=base+aim*largo
@@ -227,9 +230,9 @@ func _draw():
 				prev=b
 			brillo(start,9,c,(gesto-.6)*2.)
 	# La muñeca comparte un solo brazalete. El antebrazo sale del fondo del hueco.
-	var rot:=giro*.64
-	var len:=minf(368.*escala+22*fase,largo+90.)
-	draw_set_transform(wrist,rot)
+	# El antebrazo nace en el eje y deja una cola corta al otro lado, como una aguja.
+	var len:=largo+COLA*escala
+	draw_set_transform(wrist,giro)
 	draw_texture_rect_region(ARM,Rect2(-66*escala,-14*escala,132*escala,len+14*escala),Rect2(205,307,132,415))
 	draw_set_transform(wrist,giro)
 	var frame:=clampi(roundi(gesto*3.),0,3)

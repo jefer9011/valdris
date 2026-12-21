@@ -480,10 +480,9 @@ func update_rig():
 	if pointing_at<0:pointing_at=face
 	var pose=0. if cmd.type=="SILENCIO" else (.81+.19*gesture)
 	var step=get_process_delta_time()*4.3
-	if face!=pointing_at:
-		pointing=move_toward(pointing,0.,step)
-		if pointing<=0.:pointing_at=face
-	else:pointing=move_toward(pointing,pose,step)
+	# La máscara gira el brazo hacia la nueva cara sin replegarlo.
+	pointing_at=face
+	pointing=move_toward(pointing,pose,step)
 	masks.cast=smoothstep(0.,.42,elapsed)*(1.-smoothstep(.48,.8,elapsed))
 	masks.slam=smoothstep(.55,.75,elapsed)*(1.-smoothstep(.76,1.27,elapsed))
 	portal.material.set_shader_parameter("t",t)

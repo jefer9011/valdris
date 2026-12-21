@@ -10,12 +10,15 @@ static func attack(base: int, strength: int = 0, weak: bool = false, multiplier:
 	if vulnerable: damage = int(damage * 1.5)
 	return damage
 
-static func incoming(damage: int, block: int, health: int, ignore_block: bool) -> Dictionary:
-	# Los enemigos del catálogo clásico mantienen su protección normal.
-	if not RunState.letania or ignore_block: return hit(damage,block,health,ignore_block)
-	var result := hit(damage,mini(block,maxi(0,damage-5)),health)
+## `pierce` es la parte del golpe que el bloqueo nunca cubre. Solo algunas intenciones la tienen.
+static func incoming(damage: int, block: int, health: int, ignore_block: bool, pierce: int = 0) -> Dictionary:
+	if ignore_block or pierce <= 0: return hit(damage,block,health,ignore_block)
+	var result := hit(damage,mini(block,maxi(0,damage-pierce)),health)
 	result.block = maxi(0,block-result.blocked)
 	return result
+
+static func intent_pierce(intent: Dictionary) -> int:
+	return maxi(0,int(intent.get("pierce",0)))
 
 static func hit(damage: int, block: int, health: int, ignore_block: bool = false) -> Dictionary:
 	var blocked: int = 0 if ignore_block else min(max(0, block), max(0, damage))

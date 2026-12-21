@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("2_script")
 id = "caliz_de_los_palidos"
+folio_face = true
 is_initially_locked = true
 card_name = "Cáliz de los Pálidos"
 card_type = 3
