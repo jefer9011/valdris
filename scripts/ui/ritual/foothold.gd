@@ -73,6 +73,28 @@ func _process(dt:float):
 	queue_redraw()
 
 const STATUS_ICON=preload("res://scenes/ui/components/status_icon.tscn")
+const BOSS_TINTS:={"coda":Color("ff8874"),"fury":Color("ff6a4d"),"mirror":Color("efcf86"),"charged":Color("f7d46b"),
+	"taunt":Color("9fd9a0"),"late_reap":Color("ec9b35"),"desperate":Color("ff6a4d"),"phase_two":Color("c9a2ff"),
+	"voices":Color("e4d3ff"),"core":Color("99dedb")}
+## Estados propios de cada jefe. Un valor de -1 dibuja el icono sin número.
+func _boss_states(model)->Array:
+	var states:=[]
+	if combat.dancer and combat.dancer.coda:states.append(["coda",-1])
+	if combat.captain:
+		var k=combat.captain
+		if k.anger:states.append(["fury",-1])
+		if k.mirror():states.append(["mirror",-1])
+		if k.charged:states.append(["charged",-1])
+		if k.streak>0:states.append(["taunt",k.streak])
+	if combat.harvest and not combat.harvest.pack:
+		if model.current_intention_index>=4:states.append(["late_reap",-1])
+		if model.enemy_data.max_health==74 and model.current_health<=37:states.append(["desperate",-1])
+	if combat.coro52:
+		var coro=combat.coro52
+		if coro.dark:states.append(["phase_two",-1])
+		states.append(["voices",7-coro.captures])
+		if coro.porcentaje56()!=100:states.append(["core",coro.porcentaje56()])
+	return states
 var status_rows:={}
 ## Iconos de estado de cada enemigo bajo su barra, como los de Clea.
 func _enemy_statuses():
@@ -94,16 +116,23 @@ func _enemy_statuses():
 		row.visible=alive
 		if not alive:continue
 		row.position=marks[i]-Vector2(118,-62)
-		var states:=[["strength",model.strength],["vulnerable",model.vulnerable_turns],["weak",model.weak_turns],["stun",model.stun_turns]]
+		# Si la fila invadiría la mano (la Congregación pisa más abajo), va a la derecha de la barra.
+		if row.position.y+row.size.y>get_viewport_rect().size.y*.7:
+			row.alignment=BoxContainer.ALIGNMENT_BEGIN
+			row.position=Vector2(minf(marks[i].x+122,get_viewport_rect().size.x-row.size.x),marks[i].y+16)
+		else:row.alignment=BoxContainer.ALIGNMENT_CENTER
+		var states:=[]
+		for entry in [["strength",model.strength],["vulnerable",model.vulnerable_turns],["weak",model.weak_turns],["stun",model.stun_turns]]:
+			if entry[1]>0:states.append(entry)
+		if i==0:states.append_array(_boss_states(model))
 		var key:=str(states)
 		if row.get_meta("key","")==key:continue
 		row.set_meta("key",key)
 		for child in row.get_children():child.queue_free()
 		for entry in states:
-			if entry[1]<=0:continue
 			var icon=STATUS_ICON.instantiate()
 			row.add_child(icon)
-			icon.setup(entry[0],"",entry[1],Color.WHITE)
+			icon.setup(entry[0],"",entry[1],BOSS_TINTS.get(entry[0],Color.WHITE))
 			icon.tooltip_requested.connect(func(t,v,p):combat._on_status_tooltip_requested(t,v,p,icon))
 			icon.tooltip_dismissed.connect(func():combat._on_tooltip_dismissed(icon))
 

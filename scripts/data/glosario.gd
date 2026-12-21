@@ -17,6 +17,26 @@ const ENTRIES := {
 		"text": "No puede actuar durante %d turnos. Su intención queda anulada."},
 	"bound": {"title": "ATADURA", "style": Tooltip.Style.STATE,
 		"text": "El Cosechador te ha atado. Su próximo Cosechar hace más daño, y aún más si no tenías 9 de bloqueo al ser atada. Absolución la rompe. Quedan %d turnos."},
+	"coda": {"title": "CODA", "style": Tooltip.Style.STATE,
+		"text": "Con 39 de vida o menos, el Bailarín entra en su Coda: todos sus ataques hacen 3 más."},
+	"fury": {"title": "FURIA", "style": Tooltip.Style.STATE,
+		"text": "Con 27 de vida o menos, el Capitán pierde la compostura: su Guardia devuelve 2 de daño en lugar de 1."},
+	"charged": {"title": "CARGA", "style": Tooltip.Style.STATE,
+		"text": "El Espejo no se rompió. Su próxima Aguja hace 8 más."},
+	"mirror": {"title": "ESPEJO ÁUREO", "style": Tooltip.Style.STATE,
+		"text": "Devuelve el daño de tu siguiente ataque y se rompe. Si sigue intacto al actuar, el Capitán gana Carga."},
+	"taunt": {"title": "BURLA", "style": Tooltip.Style.MECHANIC,
+		"text": "Llevas %d de 3 defensas seguidas. A la tercera, el Capitán se burla y pierde 1 de vida."},
+	"late_reap": {"title": "SIEGA TARDÍA", "style": Tooltip.Style.STATE,
+		"text": "Desde su quinto turno, Segar hace 3 más."},
+	"desperate": {"title": "COSECHA DESESPERADA", "style": Tooltip.Style.STATE,
+		"text": "Con 37 de vida o menos, sus ataques hacen 5 más."},
+	"phase_two": {"title": "SEGUNDA HOJA", "style": Tooltip.Style.STATE,
+		"text": "La Congregación ha abierto el telón. Sus voces golpean con el multiplicador de la segunda fase."},
+	"voices": {"title": "VOCES", "style": Tooltip.Style.MECHANIC,
+		"text": "Quedan %d máscaras con voz. Cada máscara rota cede su memoria a la siguiente de la rueda."},
+	"core": {"title": "NÚCLEO", "style": Tooltip.Style.STATE,
+		"text": "Tus ataques al núcleo de la Congregación hacen el %d %% de su daño."},
 	"light": {"title": "LUZ", "style": Tooltip.Style.MECHANIC,
 		"text": "Sube 1 al jugar una carta de plegaria (máximo 3). Juicio la consume: hace 5 de daño por cada Luz."},
 	"wounds": {"title": "HERIDAS", "style": Tooltip.Style.STATE,
@@ -54,6 +74,7 @@ static func entry(id: String) -> Dictionary:
 
 ## Texto de la entrada. `value` sustituye al %d de los estados.
 static func text(id: String, value: int = 0) -> String:
+	if id == "sanity": return sanity_text(value)
 	var data := entry(id)
 	if data.is_empty():
 		push_error("Glosario: no existe la entrada '%s'" % id)
@@ -61,6 +82,12 @@ static func text(id: String, value: int = 0) -> String:
 	var raw: String = data.text
 	return raw % value if raw.contains("%d") else raw
 
+
+## Nombre del tramo de cordura que corresponde a `current`.
+static func sanity_level(current: int) -> String:
+	for level in SANITY_LEVELS:
+		if current >= level.min: return level.name
+	return SANITY_LEVELS[-1].name
 
 ## Una línea por nivel de cordura, resaltando el actual.
 static func sanity_text(current: int) -> String:

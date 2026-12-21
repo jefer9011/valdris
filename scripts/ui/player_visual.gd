@@ -18,6 +18,7 @@ signal tooltip_dismissed
 @onready var passive_hover_area: Control = %PassiveHoverArea
 
 const STATUS_ICON_SCENE = preload("res://scenes/ui/components/status_icon.tscn")
+const SANITY_TINTS := {"SERENA": Color("e9c46a"), "FIRME": Color("99dedb"), "RABIA": Color("ff916f"), "EL OJO": Color("c9a2ff")}
 const POPUP_SCENE = preload("res://scenes/ui/components/damage_popup.tscn")
 
 var _passive_is_hovered: bool = false
@@ -164,12 +165,15 @@ func update_sanity_color(_color: Color) -> void:
 	# La cordura cambia su medidor, sin teñir ni dificultar la lectura del retrato.
 	panel.self_modulate = Color.WHITE
 
-func update_statuses(strength: int, vulnerable: int, weak: int = 0, bound: int = 0) -> void:
+func update_statuses(strength: int, vulnerable: int, weak: int = 0, bound: int = 0, sanity: int = -1) -> void:
 	if not status_container: return
 
 	# Limpiar iconos actuales
 	for child in status_container.get_children():
 		child.queue_free()
+
+	if sanity >= 0:
+		_add_status_icon("sanity", "", sanity, SANITY_TINTS.get(Glosario.sanity_level(sanity), Color.WHITE))
 
 	if strength > 0:
 		_add_status_icon("strength", "💪", strength, Color(1.0, 0.4, 0.4))

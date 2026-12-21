@@ -21,7 +21,8 @@ func _ready() -> void:
 
 ## Configura el icono, el valor y el tipo de estado.
 func setup(type: String, icon: String, value: int, color: Color) -> void:
-	color = CombatPalette.state(type,color)
+	# La cordura usa el color de su tramo; el resto, la paleta común de estados.
+	if type != "sanity": color = CombatPalette.state(type,color)
 	status_type = type
 	current_value = value
 	icon_label.text = {"strength":"FUE", "weak":"DÉB", "vulnerable":"VUL", "block":"ESC", "stun":"ATU"}.get(type,icon)
@@ -84,6 +85,8 @@ func _setup_medallion(type: String, value: int, color: Color) -> void:
 	value_label.add_theme_font_size_override("font_size", 14)
 	value_label.add_theme_color_override("font_color", Color("fff2d7"))
 	value_label.text = str(value)
+	value_label.size.x = BADGE + 8 * maxi(0, value_label.text.length() - 2)
+	value_label.visible = value >= 0
 	move_child(value_label, -1)
 
 func _highlight(on:bool):
