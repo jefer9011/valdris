@@ -941,7 +941,7 @@ func _update_turn_ui() -> void:
 
 func _update_player_status_ui() -> void:
 	if player_visual.has_method("update_statuses"):
-		player_visual.update_statuses(player_strength, player_vulnerable_turns, player_weak_turns)
+		player_visual.update_statuses(player_strength, player_vulnerable_turns, player_weak_turns, harvest.bound if harvest else 0)
 
 	_refresh_enemy_previews()
 	# Actualizar todas las cartas en mano con los nuevos valores

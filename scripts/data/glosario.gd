@@ -15,6 +15,8 @@ const ENTRIES := {
 		"text": "Absorbe %d de daño. Se pierde al inicio del turno de quien lo tiene. Los ataques que rompen escudo atraviesan parte del bloqueo."},
 	"stun": {"title": "ATURDIDO", "style": Tooltip.Style.STATE,
 		"text": "No puede actuar durante %d turnos. Su intención queda anulada."},
+	"bound": {"title": "ATADURA", "style": Tooltip.Style.STATE,
+		"text": "El Cosechador te ha atado. Su próximo Cosechar hace más daño, y aún más si no tenías 9 de bloqueo al ser atada. Absolución la rompe. Quedan %d turnos."},
 	"light": {"title": "LUZ", "style": Tooltip.Style.MECHANIC,
 		"text": "Sube 1 al jugar una carta de plegaria (máximo 3). Juicio la consume: hace 5 de daño por cada Luz."},
 	"wounds": {"title": "HERIDAS", "style": Tooltip.Style.STATE,

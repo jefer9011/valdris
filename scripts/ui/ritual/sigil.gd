@@ -17,6 +17,17 @@ func _draw():
 		"strength":points=[Vector2(0,-11),Vector2(11,1),Vector2(5,0),Vector2(5,10),Vector2(-5,10),Vector2(-5,0),Vector2(-11,1)]
 		# Débil: flecha hacia abajo, lo contrario de Fuerza.
 		"weak":points=[Vector2(0,11),Vector2(11,-1),Vector2(5,0),Vector2(5,-10),Vector2(-5,-10),Vector2(-5,0),Vector2(-11,-1)]
+		"bound":
+			# Dos lazadas de cuerda cruzadas.
+			for side in [-1.,1.]:
+				var loop:=PackedVector2Array()
+				for j in 25:
+					var a:=TAU*j/24.
+					loop.append(c+(Vector2(side*4,0)+Vector2(cos(a)*6,sin(a)*10).rotated(side*.55))*u)
+				draw_colored_polygon(loop,Color(tint,.22))
+				draw_polyline(loop,tint.lightened(.43),1.8*u,true)
+			draw_line(c+Vector2(-11,9)*u,c+Vector2(11,-9)*u,tint.lightened(.6),1.6*u,true)
+			return
 		_:points=[Vector2(-10,0),Vector2(-3,-3),Vector2(0,-12),Vector2(3,-3),Vector2(10,0),Vector2(3,3),Vector2(0,12),Vector2(-3,3)]
 	for i in points.size():points[i]=c+points[i]*u
 	draw_colored_polygon(points,Color(tint,.32))

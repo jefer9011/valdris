@@ -164,7 +164,7 @@ func update_sanity_color(_color: Color) -> void:
 	# La cordura cambia su medidor, sin teñir ni dificultar la lectura del retrato.
 	panel.self_modulate = Color.WHITE
 
-func update_statuses(strength: int, vulnerable: int, weak: int = 0) -> void:
+func update_statuses(strength: int, vulnerable: int, weak: int = 0, bound: int = 0) -> void:
 	if not status_container: return
 
 	# Limpiar iconos actuales
@@ -179,6 +179,9 @@ func update_statuses(strength: int, vulnerable: int, weak: int = 0) -> void:
 
 	if weak > 0:
 		_add_status_icon("weak", "📉", weak, Color(0.6, 0.6, 0.6))
+
+	if bound > 0:
+		_add_status_icon("bound", "⛓", bound, Color("d39a55"))
 
 func _add_status_icon(type: String, icon: String, value: int, color: Color) -> void:
 	var status_inst = STATUS_ICON_SCENE.instantiate()

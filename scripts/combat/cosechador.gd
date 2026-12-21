@@ -21,6 +21,8 @@ func setup(combat,restored:bool) -> void:
 		var state:Dictionary = RunState.combat_state.get("cosecha",{})
 		bound = state.get("bound",0)
 		exposed = state.get("exposed",false)
+		# La partida restaurada pintó los estados antes de conocer la atadura.
+		battle._update_player_status_ui()
 	var bg := TextureRect.new()
 	battle.combat_ui.ritual_layout.backdrop.add_child(bg)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -139,6 +141,7 @@ func act(model:EnemyVisual, move:Dictionary, mult:float) -> void:
 		bound = 2
 		HitFeedback.verse(battle.player_visual,"Atadura · 2",CombatPalette.VULNERABLE)
 		exposed = battle.player_block<9
+		battle._update_player_status_ui()
 		battle.log_event("Atar · Vulnerable 2"+((" · Cosechar +3" if model.enemy_data.max_health==74 else " · Cosechar +7") if exposed else ""),"ENEMY")
 	else:
 		battle.log_event("Preparar el Campo · Segar infligirá %d."%[(19 if model.current_health<=37 else 14) if model.enemy_data.max_health==74 else 18],"ENEMY")
