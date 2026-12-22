@@ -810,7 +810,7 @@ func _on_card_tooltip_requested(_text: String, _source: String, _width: float, c
 			if data.is_sacred():tags.append("Sagrada · activa Fe.")
 			if data.has_tag("exhaust"):tags.append("Se agota durante este combate.")
 		if tags.is_empty():tags.append("Clic derecho para ampliar.")
-		_add_tooltip("", CombatPalette.words(" ".join(tags)), Tooltip.Style.MECHANIC, card_node)
+		_add_tooltip("", Glosario.rich(" ".join(tags)), Tooltip.Style.MECHANIC, card_node)
 		return
 	if card_node.is_madness_blocked:
 		_add_tooltip("SELLADA", "El Ojo impide jugarla hasta recuperar 25 de cordura.", Tooltip.Style.STATE, card_node)
@@ -844,10 +844,14 @@ func _on_status_tooltip_requested(type: String, value: int, pos: Vector2, owner_
 	var tt: Tooltip = tooltip_scene.instantiate()
 	combat_ui.tooltip_layer.add_child(tt)
 	active_tooltips.append(tt)
-	tt.display(data.title, Glosario.text(type, value), pos, data.style, false)
+	var title: String = data.title
+	if type == "sanity": title += "  ·  %d / %d" % [value, sanity_manager.max_sanity]
+	var skip := [data.title, Glosario.sanity_level(value)] if type == "sanity" else [data.title]
+	tt.display(title, Glosario.rich(Glosario.text(type, value), skip), pos, data.style, false)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if not is_instance_valid(tt) or not active_tooltips.has(tt): return
+	tt.fit()
 	var view := get_viewport_rect().size
 	var y := pos.y - tt.size.y
 	if y < 12: y = pos.y + 52
@@ -875,6 +879,7 @@ func _arrange_tooltip_group(anchor: Control, generation: int) -> void:
 	var height := -10.0
 	var width := 0.0
 	for item in active_tooltips:
+		item.fit()
 		height += item.size.y + 10
 		width = maxf(width, item.size.x)
 	var view := get_viewport_rect().size
@@ -1814,7 +1819,7 @@ func _on_passive_tooltip_requested(title: String, desc: String, _pos: Vector2) -
 	if not _help_available(): return
 	_clear_tooltips()
 	_tooltip_owner = player_visual
-	_add_tooltip(title,desc,Tooltip.Style.MECHANIC,player_visual.passive_hover_area)
+	_add_tooltip(title,Glosario.rich(desc,[title]),Tooltip.Style.MECHANIC,player_visual.passive_hover_area)
 
 func _play_random_card_free() -> void:
 	if madness_impulse_resolved or _eye_action_pending: return

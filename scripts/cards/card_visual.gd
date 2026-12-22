@@ -746,7 +746,7 @@ func _update_visuals() -> void:
 	# transformación se comunica con runas + cambio de efectos, nunca
 	# mostrando el nombre de una carta que el jugador no posee.
 	var identity: CardData = base_card_data if base_card_data else card_data
-	var corrupted_name = _corrupt_text(identity.card_name, current_threshold)
+	var corrupted_name = identity.card_name if RunState.letania else _corrupt_text(identity.card_name, current_threshold)
 	# FolioFace escribe el nombre del original. Evitar que la etiqueta
 	# oculta cargue fuentes de sustitución para runas y kanji aleatorios.
 	# Se conservan las llamadas aleatorias de _corrupt_text.
@@ -1082,7 +1082,7 @@ func _highlight_metric_value(text: String, value: int, color_hex: String, thresh
 		return text
 	var raw_value = str(value)
 	var display_value = raw_value
-	if threshold >= 2:
+	if threshold >= 2 and not RunState.letania:
 		display_value = _corrupt_text(display_value, threshold, true)
 	return text.replace(raw_value, _wrap_metric(display_value, color_hex))
 

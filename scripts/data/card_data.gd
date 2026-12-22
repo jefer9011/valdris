@@ -118,6 +118,8 @@ enum Rarity {
 
 # Devuelve la versión adecuada de la carta según el umbral de cordura
 func get_version_for_sanity(threshold_index: int) -> CardData:
+	# En el Anillo Verde las cartas no cambian de versión: cambian sus condiciones.
+	if RunState.letania: return self
 	match threshold_index:
 		1: # MURMULLOS (50-74%)
 			return version_murmullos if version_murmullos else self
@@ -130,7 +132,7 @@ func get_version_for_sanity(threshold_index: int) -> CardData:
 
 # Devuelve true si la carta usa el diseño de folio (cartas bv_ y rescatadas por logros)
 func uses_folio() -> bool:
-	return folio_face or id.begins_with("bv_")
+	return folio_face or id.begins_with("bv_") or RunState.letania
 
 # Devuelve true si la carta tiene el tag indicado
 func has_tag(tag: String) -> bool:

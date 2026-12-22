@@ -63,7 +63,13 @@ func _apply_style(style: Style, _is_anchored_left: bool) -> void:
 	title_label.label_settings.font_color = accent.lightened(.25)
 	title_label.label_settings.font_size = 20
 	RitualDesign.reading_text(content_label)
-	content_label.add_theme_font_size_override("normal_font_size",18)
+	content_label.add_theme_font_size_override("normal_font_size",16)
+	content_label.add_theme_font_size_override("italics_font_size",16)
+
+## El texto con ajuste de línea calcula su alto tarde: recolocar con el tamaño final.
+func fit() -> void:
+	size = Vector2.ZERO
+	reset_size()
 
 func settle_position(point: Vector2) -> void:
 	if _display_tween and _display_tween.is_valid(): _display_tween.kill()

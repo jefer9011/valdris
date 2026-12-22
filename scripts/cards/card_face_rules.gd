@@ -45,7 +45,7 @@ static func compact(card: CardVisual) -> String:
 		rest="Roba 1 · +1 Luz. Con 50+ prepara Convicción (−1)."
 	if not live:
 		match data.id:
-			"bv_voz": rest="8 de 25 a 49. De 1 a 24 haz 10 y sella el impulso."
+			"bv_voz": rest="8 de 25 a 49. De 1 a 24 haz 10 y contiene el próximo impulso."
 			"bv_diezmo": rest="Consume heridas para sumar hasta 6."
 			"bv_egida": rest="Consume bloqueo y suma hasta 12. Herejía +5."
 			"bv_mandamiento": rest="Durante Atar o Tajo haz 20."
@@ -68,7 +68,7 @@ static func compact(card: CardVisual) -> String:
 			"bv_hilo":
 				main="%d BLOQUEO"%(7 if mind<25 else 5)
 				rest="+8 de cordura." if mind<25 else "−16 de cordura."
-			"bv_voz": rest="Sella el próximo impulso." if mind>0 and mind<25 else "Sella el impulso entre 1 y 24 de cordura."
+			"bv_voz": rest="Contiene el próximo impulso." if mind>0 and mind<25 else "Contiene el impulso entre 1 y 24 de cordura."
 			"bv_represalia": rest="Incluye +%d por bloqueo anterior."%mini(9,ctx.kept)
 			"bv_egida": rest="Consume %d de bloqueo."%ctx.vow_guard
 			"bv_bronce":

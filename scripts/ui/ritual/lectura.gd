@@ -115,7 +115,8 @@ func _entry(i:int)->Dictionary:
 		if key.type=="ATTACK_IGNORE_BLOCK":details+="\nROMPE ESCUDO · ignora todo tu bloqueo."
 		elif DamageRules.intent_pierce(key)>0:details+="\nROMPE ESCUDO · tu bloqueo no cubre %d de este golpe."%DamageRules.intent_pierce(key)
 		var rule:=str(key.get("description","")).strip_edges()
-		if rule and not details.contains(rule):details=rule+"\n"+details
+		# El Cosechador ya explica su regla en el detalle; no repetirla.
+		if rule and not details.contains(rule) and not c.harvest:details=rule+"\n"+details
 	if is_pack:details=details.replace("     /     "," · ").replace("     ·     "," · ")
 	if key.type=="BIND":col=CombatPalette.VULNERABLE
 	if c.captain and c.captain.phase == 3 and not m.stun_turns:
@@ -232,7 +233,8 @@ func _process(dt:float):
 	if title!=head.text or last_content!=content:
 		head.text=title
 		last_content=content
-		body.text=CombatPalette.words(content)
+		# Los paneles del HUD explican términos al pie; las intenciones se quedan compactas.
+		body.text=Glosario.rich(content,[title.trim_prefix("✦   ")]) if active in subjects else CombatPalette.words(content)
 		tip.reset_size()
 	var bounds:=active.get_global_rect()
 	var x:=bounds.position.x-tip.size.x-17.0 if bounds.get_center().x>size.x*.5 else bounds.end.x+17

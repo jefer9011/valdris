@@ -56,16 +56,44 @@ const ENTRIES := {
 	"energy": {"title": "ENERGÍA", "style": Tooltip.Style.MECHANIC,
 		"text": "Cada arco encendido es 1 de energía. Jugar una carta gasta su coste. Se recupera al empezar tu turno."},
 	"sanity": {"title": "CORDURA", "style": Tooltip.Style.STATE,
-		"text": "La mente de Clea. Cada turno enemigo cuesta 3, o 7 si te hirió. Las cartas no cambian: cambian sus condiciones.\n\n%s"},
+		"text": "Cada turno enemigo cuesta 3 de cordura, o 7 si te hiere."},
 }
 
 ## Reglas reales por tramo: letania.gd, combat_prototype.gd (Rabia y Ojo) y card_face_rules.gd.
+## Cada tramo describe todo lo que está activo en él, no solo lo que cambia.
 const SANITY_LEVELS := [
-	{"min": 75, "name": "SERENA", "text": "75 o más. Escudo de la Fe bloquea 9 (con 76+). Juicio con 2 de Luz da 3 de bloqueo."},
-	{"min": 50, "name": "FIRME", "text": "50 a 74. Plegaria Menor prepara Convicción. Tu segundo ataque del turno da 6 de bloqueo."},
-	{"min": 25, "name": "RABIA", "text": "25 a 49. +1 Fuerza tras cada turno enemigo. El segundo ataque solo da 1 de bloqueo."},
-	{"min": 0, "name": "EL OJO", "text": "0 a 24. Tu primer ataque hace 3 más, pero el Ojo sella cartas y juega una por ti al empezar el turno."},
+	{"min": 75, "name": "SERENA", "range": "75 o más",
+		"text": "Escudo de la Fe bloquea 9. Plegaria Menor prepara Convicción. Tu segundo ataque da 6 de bloqueo."},
+	{"min": 50, "name": "FIRME", "range": "50 a 74",
+		"text": "Plegaria Menor prepara Convicción. Tu segundo ataque da 6 de bloqueo."},
+	{"min": 25, "name": "RABIA", "range": "25 a 49",
+		"text": "Ganas 1 de Fuerza tras cada turno enemigo. Tu segundo ataque solo da 1 de bloqueo."},
+	{"min": 0, "name": "EL OJO", "range": "0 a 24",
+		"text": "Ganas Fuerza y tu primer ataque hace 3 más, pero el Ojo te impone un impulso al empezar el turno."},
 ]
+
+## Términos que se escriben en cursiva y se explican al pie del tooltip.
+## Cada entrada: patrón (sin mayúsculas), nombre, color y definición de una línea.
+const TERMS := [
+	["impulsos?", "Impulso", "db91c5", "El Ojo juega una carta de tu mano al azar y gastas su energía."],
+	["el ojo", "El Ojo", "db91c5", "Con menos de 25 de cordura te impone un impulso al empezar cada turno."],
+	["conten(?:er|ido|ida)|contiene", "Contener", "99dedb", "Cancela el próximo impulso del Ojo."],
+	["convicci[oó]n", "Convicción", "d6b66e", "Tu próxima carta con coste cuesta 1 de energía menos. Se prepara con Plegaria Menor o con F."],
+	["luz", "Luz", "f7e3a1", "Sube 1 con cada plegaria, hasta 3. Juicio la consume."],
+	["heridas?", "Heridas", "db91c5", "Suma 1 por cada punto de vida que pierdes, hasta 6. Diezmo las consume."],
+	["herej[ií]a", "Herejía", "ff916f", "Se activa con Cenizas de Ur o Rito de ceniza. Égida hace 5 más."],
+	["ascua", "Ascua", "ffb36b", "Tu próxima carta que dé Luz concede además 3 de bloqueo."],
+	["fuerza", "Fuerza", "d6b66e", "Cada punto suma 1 de daño a tus ataques."],
+	["vulnerable", "Vulnerable", "f0b36f", "Recibe un 50 % más de daño de los ataques."],
+	["d[eé]bil", "Débil", "b6c69a", "Sus ataques hacen un 25 % menos de daño."],
+	["aturdid[oa]", "Aturdido", "e4d3ff", "No puede actuar ese turno."],
+	["bloqueo", "Bloqueo", "8ec9ea", "Absorbe daño hasta el inicio de tu próximo turno."],
+	["agota(?:da|das|r)?", "Agota", "c8c0b0", "La carta sale del combate tras jugarla."],
+	["energ[ií]a", "Energía", "8ee0e0", "Se gasta al jugar cartas y se recarga cada turno."],
+	["cordura", "Cordura", "bda6ef", "La mente de Clea. Su tramo cambia las condiciones de tus cartas."],
+]
+const LETTERS := "[\\wáéíóúüñÁÉÍÓÚÜÑ]"
+static var _term_regex: RegEx
 
 
 static func entry(id: String) -> Dictionary:
@@ -73,8 +101,9 @@ static func entry(id: String) -> Dictionary:
 
 
 ## Texto de la entrada. `value` sustituye al %d de los estados.
+## En la cordura, `value` es la cordura actual y solo se describe el tramo actual.
 static func text(id: String, value: int = 0) -> String:
-	if id == "sanity": return sanity_text(value)
+	if id == "sanity": return sanity_current(value)
 	var data := entry(id)
 	if data.is_empty():
 		push_error("Glosario: no existe la entrada '%s'" % id)
@@ -83,16 +112,58 @@ static func text(id: String, value: int = 0) -> String:
 	return raw % value if raw.contains("%d") else raw
 
 
+static func _level(current: int) -> Dictionary:
+	for level in SANITY_LEVELS:
+		if current >= level.min: return level
+	return SANITY_LEVELS[-1]
+
 ## Nombre del tramo de cordura que corresponde a `current`.
 static func sanity_level(current: int) -> String:
-	for level in SANITY_LEVELS:
-		if current >= level.min: return level.name
-	return SANITY_LEVELS[-1].name
+	return _level(current).name
 
-## Una línea por nivel de cordura, resaltando el actual.
+## Solo el tramo actual: lo que ve Clea bajo su retrato.
+static func sanity_current(current: int) -> String:
+	var level := _level(current)
+	return "%s · %s.\n%s" % [level.name, level.range, level.text]
+
+## Tabla completa de tramos, resaltando el actual. La usa la barra de cordura del HUD.
 static func sanity_text(current: int) -> String:
 	var lines := PackedStringArray()
+	var marked := false
 	for level in SANITY_LEVELS:
-		var mark := "▸ " if current >= level.min and (lines.is_empty() or not lines[-1].begins_with("▸")) else "   "
-		lines.append("%s%s · %s" % [mark, level.name, level.text])
-	return ENTRIES.sanity.text % "\n".join(lines)
+		var is_current: bool = not marked and current >= level.min
+		marked = marked or is_current
+		lines.append("%s%s · %s. %s" % ["▸ " if is_current else "   ", level.name, level.range, level.text])
+	return ENTRIES.sanity.text + "\n\n" + "\n".join(lines)
+
+
+## Pone en cursiva y color los términos de reglas y añade su definición al pie.
+## `skip` lista nombres de términos que no se explican (el propio tema del tooltip).
+static func rich(plain: String, skip: Array = []) -> String:
+	if not _term_regex:
+		var options := PackedStringArray()
+		for term in TERMS: options.append("(" + term[0] + ")")
+		_term_regex = RegEx.create_from_string("(?i)(?<!" + LETTERS + ")(?:" + "|".join(options) + ")(?!" + LETTERS + ")")
+	var result := plain
+	var found: Array[int] = []
+	var matches := _term_regex.search_all(plain)
+	for k in range(matches.size() - 1, -1, -1):
+		var m: RegExMatch = matches[k]
+		var index := _group(m)
+		if not found.has(index): found.append(index)
+		var term: Array = TERMS[index]
+		var word := plain.substr(m.get_start(), m.get_end() - m.get_start())
+		result = result.substr(0, m.get_start()) + "[i][color=#%s]%s[/color][/i]" % [term[2], word] + result.substr(m.get_end())
+	var notes := PackedStringArray()
+	found.sort()
+	for index in found:
+		var term: Array = TERMS[index]
+		if skip.any(func(name): return str(name).to_lower() == term[1].to_lower()): continue
+		notes.append("[i][color=#%s]%s[/color][/i]: %s" % [term[2], term[1], term[3]])
+	if notes.is_empty(): return result
+	return result + "\n[font_size=13][color=#b8ab98]" + "\n".join(notes) + "[/color][/font_size]"
+
+static func _group(m: RegExMatch) -> int:
+	for i in TERMS.size():
+		if m.get_string(i + 1) != "": return i
+	return 0

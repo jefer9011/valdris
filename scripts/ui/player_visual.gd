@@ -42,16 +42,12 @@ func _ready() -> void:
 	$VBox/StatusRow.move_child(_passive_name,1)
 	play_idle()
 	passive_hover_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	passive_hover_area.offset_right = 108
+	# Solo la corona: los estados de al lado tienen su propio tooltip.
+	passive_hover_area.offset_right = 0
 	passive_hover_area.focus_mode = Control.FOCUS_ALL
 	passive_hover_area.mouse_default_cursor_shape = Control.CURSOR_HELP
 	passive_hover_area.focus_entered.connect(_on_passive_hovered)
 	passive_hover_area.focus_exited.connect(_on_passive_unhovered)
-	var focus_style := RitualDesign.get_theme().get_stylebox("focus","RitualChoice")
-	passive_hover_area.draw.connect(func():
-		if _passive_is_hovered or passive_hover_area.has_focus():
-			passive_hover_area.draw_style_box(focus_style,Rect2(Vector2.ZERO,passive_hover_area.size))
-	)
 	passive_hover_area.mouse_entered.connect(_on_passive_hovered)
 	passive_hover_area.mouse_exited.connect(_on_passive_unhovered)
 
@@ -59,7 +55,7 @@ func update_passive_icon(threshold: int) -> void:
 	if RunState.letania:
 		passive_label.text = "◇"
 		current_passive_title = "LETANÍA"
-		current_passive_desc = "Plegaria Menor prepara Convicción al terminar con 50+ de cordura. F también prepara o cancela el descuento de 1. Al finalizar la respuesta enemiga pierdes 3 de cordura, o 7 si pierdes vida. Por debajo de 50 ganas fuerza. Por debajo de 25 el Ojo juega una carta pagando su coste."
+		current_passive_desc = "Cada turno enemigo cuesta 3 de cordura, o 7 si te hiere. Con 50 o más, Plegaria Menor prepara Convicción."
 		if _passive_name: _passive_name.text = current_passive_title
 		return
 	match threshold:
