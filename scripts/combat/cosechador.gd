@@ -15,7 +15,7 @@ func setup(combat,restored:bool) -> void:
 	battle.enemy.hide()
 	battle.enemy.detection_area.collision_layer = 0
 	battle.targeting_line.zones = pick
-	battle.madness_eye.modulate.a = 0
+	battle.madness_eye.stage_socket = Vector3(.36,.239,.28)
 	battle.combat_ui.ritual_layout.reflow()
 	if restored:
 		var state:Dictionary = RunState.combat_state.get("cosecha",{})
@@ -163,7 +163,7 @@ func _process(delta:float) -> void:
 		travel = smoothstep(0.16,0.77,t)-smoothstep(1.2,1.75,t)
 	gaze = gaze.lerp(Vector2(-29+clea.reach*travel*0.1,16+clea.height*travel*0.13),1-exp(-delta*12))
 	field.set_shader_parameter("pulse",Vector3(clock,dark,smoothstep(0.8,5.6,seen)))
-	field.set_shader_parameter("gaze",gaze)
+	battle.madness_eye.field_gaze = gaze / 32.
 	detail.visible = false
 	if living(0):
 		var model:EnemyVisual = members[0]

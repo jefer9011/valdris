@@ -19,7 +19,7 @@ intentions = [
 		"name": "Aplastar",
 		"type": "ATTACK",
 		"value": 14,
-		"description": "Hace 14 de daño",
+		"description": "Inflige 14 de daño",
 		"murmur": "...tanta gente... demasiado peso..."
 	},
 	{
@@ -41,7 +41,7 @@ intentions = [
 		"name": "Sepultar",
 		"type": "ATTACK_IGNORE_BLOCK",
 		"value": 18,
-		"description": "Hace 18 de daño (ignora bloqueo)",
+		"description": "Inflige 18 de daño (ignora bloqueo)",
 		"murmur": "...la tierra os tragará..."
 	}
 ]
@@ -50,9 +50,9 @@ phase_two_health_ratio = 0.5
 phase_two_multiplier = 1.5
 
 phase_two_intentions = [
- {"name":"El Coro Desatado","type":"SUMMON_AND_BLOCK","value":16,"description":"Invoca esbirros si no quedan y gana 16 de escudo.","murmur":"...el primer acto era una plegaria..."},
+ {"name":"El Coro Desatado","type":"SUMMON_AND_BLOCK","value":16,"description":"Invoca esbirros si no quedan y gana 16 de Bloqueo.","murmur":"...el primer acto era una plegaria..."},
  {"name":"Aplastar","type":"ATTACK","value":14,"description":"Golpe reforzado por la segunda fase.","murmur":"...ahora el público responde..."},
  {"name":"Manos del Coro","type":"ATTACK_MULTI","value":7,"hits":2,"description":"Dos golpes, amplificados por la segunda fase.","murmur":"...ninguna mano está sola..."},
  {"name":"El Último Cántico","type":"SANITY_ATTACK","value":14,"weak":2,"description":"Ataque de cordura reforzado y 2 turnos de Débil.","murmur":"...la canción te recuerda..."},
- {"name":"Sepultar","type":"ATTACK_IGNORE_BLOCK","value":18,"description":"Ataque reforzado que ignora escudo.","murmur":"...el telón cae hacia dentro..."}
+ {"name":"Sepultar","type":"ATTACK_IGNORE_BLOCK","value":18,"description":"Ataque reforzado que ignora Bloqueo.","murmur":"...el telón cae hacia dentro..."}
 ]

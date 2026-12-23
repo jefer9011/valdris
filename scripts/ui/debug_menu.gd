@@ -99,6 +99,7 @@ func instalar_duelos(iniciar: Callable) -> void:
 	var nombres := {
 		"capitan":"Capitán del Velo", "bailarin":"Bailarín del Velo",
 		"coro":"La Congregación · 7 máscaras", "testigo":"Testigo de la Obra",
+		"pesador":"Juez de Lutos",
 		"cosechador":"Cosechador", "interprete":"Intérprete del Umbral",
 		"segador":"Segador", "jauria":"Jauría", "palido":"Caballero Pálido"
 	}

@@ -6,95 +6,73 @@ extends RefCounted
 
 const ENTRIES := {
 	"strength": {"title": "FUERZA", "style": Tooltip.Style.MECHANIC,
-		"text": "Cada ataque hace %d más de daño. No caduca durante el combate."},
+		"text": "Cada ataque inflige +%d de daño."},
 	"vulnerable": {"title": "VULNERABLE", "style": Tooltip.Style.STATE,
 		"text": "Recibe un 50 %% más de daño de los ataques. Quedan %d turnos."},
 	"weak": {"title": "DÉBIL", "style": Tooltip.Style.STATE,
 		"text": "Sus ataques hacen un 25 %% menos de daño. Quedan %d turnos."},
 	"block": {"title": "BLOQUEO", "style": Tooltip.Style.BLOCK,
-		"text": "Absorbe %d de daño. Se pierde al inicio del turno de quien lo tiene. Los ataques que rompen escudo atraviesan parte del bloqueo."},
+		"text": "Absorbe %d de daño hasta el próximo turno de quien lo tiene."},
 	"stun": {"title": "ATURDIDO", "style": Tooltip.Style.STATE,
 		"text": "No puede actuar durante %d turnos. Su intención queda anulada."},
 	"bound": {"title": "ATADURA", "style": Tooltip.Style.STATE,
-		"text": "El Cosechador te ha atado. Su próximo Cosechar hace más daño, y aún más si no tenías 9 de bloqueo al ser atada. Absolución la rompe. Quedan %d turnos."},
+		"text": "La Atadura potencia Cosechar. Con menos de 9 de Bloqueo al recibir Atar, el daño aumenta aún más. Absolución elimina la Atadura. Quedan %d turnos."},
 	"coda": {"title": "CODA", "style": Tooltip.Style.STATE,
-		"text": "Con 39 de vida o menos, el Bailarín entra en su Coda: todos sus ataques hacen 3 más."},
+		"text": "Con 39 de vida o menos, el Bailarín entra en su Coda: sus ataques infligen +3 de daño."},
 	"fury": {"title": "FURIA", "style": Tooltip.Style.STATE,
 		"text": "Con 27 de vida o menos, el Capitán pierde la compostura: su Guardia devuelve 2 de daño en lugar de 1."},
 	"charged": {"title": "CARGA", "style": Tooltip.Style.STATE,
-		"text": "El Espejo no se rompió. Su próxima Aguja hace 8 más."},
+		"text": "La próxima Aguja del Capitán inflige +8 de daño."},
+	"mirror_broken": {"title": "ESPEJO ROTO", "style": Tooltip.Style.STATE,
+		"text": "El Capitán pierde la postura. Aguja queda sin carga y la Guardia sigue activa."},
 	"mirror": {"title": "ESPEJO ÁUREO", "style": Tooltip.Style.STATE,
-		"text": "Devuelve el daño de tu siguiente ataque y se rompe. Si sigue intacto al actuar, el Capitán gana Carga."},
+		"text": "Refleja el primer ataque recibido y se rompe. Si el Espejo sigue intacto al actuar, el Capitán carga Aguja."},
 	"taunt": {"title": "BURLA", "style": Tooltip.Style.MECHANIC,
-		"text": "Llevas %d de 3 defensas seguidas. A la tercera, el Capitán se burla y pierde 1 de vida."},
+		"text": "Defensas consecutivas · %d/3. A la tercera, el Capitán pierde 1 de vida."},
 	"late_reap": {"title": "SIEGA TARDÍA", "style": Tooltip.Style.STATE,
-		"text": "Desde su quinto turno, Segar hace 3 más."},
+		"text": "Desde su quinto turno, Segar inflige +3 de daño."},
 	"desperate": {"title": "COSECHA DESESPERADA", "style": Tooltip.Style.STATE,
-		"text": "Con 37 de vida o menos, sus ataques hacen 5 más."},
+		"text": "Con 37 de vida o menos, sus ataques infligen +5 de daño."},
 	"phase_two": {"title": "SEGUNDA HOJA", "style": Tooltip.Style.STATE,
 		"text": "La Congregación ha abierto el telón. Sus voces golpean con el multiplicador de la segunda fase."},
 	"voices": {"title": "VOCES", "style": Tooltip.Style.MECHANIC,
 		"text": "Quedan %d máscaras con voz. Cada máscara rota cede su memoria a la siguiente de la rueda."},
 	"core": {"title": "NÚCLEO", "style": Tooltip.Style.STATE,
-		"text": "Tus ataques al núcleo de la Congregación hacen el %d %% de su daño."},
+		"text": "El núcleo de La Congregación recibe el %d %% del daño de los ataques."},
 	"light": {"title": "LUZ", "style": Tooltip.Style.MECHANIC,
-		"text": "Sube 1 al jugar una carta de plegaria (máximo 3). Juicio la consume: hace 5 de daño por cada Luz."},
+		"text": "Plegaria Menor, Voto del alba, Absolución y Cera de los Pálidos otorgan 1 de Luz (máximo 3). Juicio del sol consume toda la Luz y suma 5 de daño por punto."},
 	"wounds": {"title": "HERIDAS", "style": Tooltip.Style.STATE,
-		"text": "Cada punto de vida que pierdes en combate suma 1 Herida (máximo 6). Diezmo las consume y suma ese daño."},
+		"text": "Cada punto de vida perdido en combate suma 1 Herida (máximo 6). Diezmo las consume y suma ese daño."},
 	"conviction": {"title": "CONVICCIÓN", "style": Tooltip.Style.MECHANIC,
-		"text": "Si la preparas (tecla F), tu próxima carta de coste positivo este turno cuesta 1 de energía menos."},
+		"text": "Al preparar Convicción, la siguiente carta de coste positivo de este turno cuesta 1 de Energía menos."},
 	"exhaust": {"title": "AGOTA", "style": Tooltip.Style.MECHANIC,
-		"text": "Tras jugarla, la carta sale del combate. Vuelve a tu mazo en el próximo combate."},
+		"text": "Tras jugarla, la carta sale del combate. Vuelve al mazo en el próximo combate."},
 	"sacred": {"title": "SAGRADA", "style": Tooltip.Style.MECHANIC,
-		"text": "Activa las sinergias de Fe de Clea."},
+		"text": "Etiqueta de carta que activa efectos de poderes y reliquias."},
 	"heresy": {"title": "HEREJÍA", "style": Tooltip.Style.MECHANIC,
-		"text": "Se activa al jugar Cenizas de Ur o Rito de ceniza. Égida hace 5 más mientras dure."},
+		"text": "Cenizas de Ur, Ofrenda Dorada o un Rito de ceniza que agote una carta potencian la próxima Égida en 5 de daño."},
 	"ember": {"title": "ASCUA", "style": Tooltip.Style.MECHANIC,
-		"text": "Tu próxima carta que dé Luz concede además 3 de bloqueo."},
+		"text": "La siguiente carta que otorgue Luz concede también 3 de Bloqueo."},
 	"sealed": {"title": "SELLADA", "style": Tooltip.Style.STATE,
 		"text": "El Ojo impide jugarla hasta recuperar 25 de cordura."},
 	"energy": {"title": "ENERGÍA", "style": Tooltip.Style.MECHANIC,
-		"text": "Cada arco encendido es 1 de energía. Jugar una carta gasta su coste. Se recupera al empezar tu turno."},
+		"text": "Cada arco representa 1 de Energía. La Energía se recupera al inicio de cada turno propio."},
 	"sanity": {"title": "CORDURA", "style": Tooltip.Style.STATE,
-		"text": "Cada turno enemigo cuesta 3 de cordura, o 7 si te hiere."},
+		"text": "Cada turno enemigo cuesta 3 de Cordura o 7 si se pierde vida."},
 }
 
 ## Reglas reales por tramo: letania.gd, combat_prototype.gd (Rabia y Ojo) y card_face_rules.gd.
 ## Cada tramo describe todo lo que está activo en él, no solo lo que cambia.
 const SANITY_LEVELS := [
 	{"min": 75, "name": "SERENA", "range": "75 o más",
-		"text": "Escudo de la Fe bloquea 9. Plegaria Menor prepara Convicción. Tu segundo ataque da 6 de bloqueo."},
+		"text": "Con más de 75 de Cordura, Escudo de la Fe otorga 9 de Bloqueo. Plegaria Menor prepara Convicción. Abrir con dos ataques otorga 6 de Bloqueo, salvo si el segundo es Égida."},
 	{"min": 50, "name": "FIRME", "range": "50 a 74",
-		"text": "Plegaria Menor prepara Convicción. Tu segundo ataque da 6 de bloqueo."},
+		"text": "Plegaria Menor prepara Convicción. Abrir con dos ataques otorga 6 de Bloqueo, salvo si el segundo es Égida."},
 	{"min": 25, "name": "RABIA", "range": "25 a 49",
-		"text": "Ganas 1 de Fuerza tras cada turno enemigo. Tu segundo ataque solo da 1 de bloqueo."},
+		"text": "Cada turno enemigo otorga 1 de Fuerza al terminar. Abrir con dos ataques otorga 1 de Bloqueo, salvo si el segundo es Égida."},
 	{"min": 0, "name": "EL OJO", "range": "0 a 24",
-		"text": "Ganas Fuerza y tu primer ataque hace 3 más, pero el Ojo te impone un impulso al empezar el turno."},
+		"text": "Cada turno enemigo otorga 1 de Fuerza al terminar. El Ojo impone un Impulso. Con 1 a 24 de Cordura, el primer ataque suma 3 de daño o 1 si es automático."},
 ]
-
-## Términos que se escriben en cursiva y se explican al pie del tooltip.
-## Cada entrada: patrón (sin mayúsculas), nombre, color y definición de una línea.
-const TERMS := [
-	["impulsos?", "Impulso", "db91c5", "El Ojo juega una carta de tu mano al azar y gastas su energía."],
-	["el ojo", "El Ojo", "db91c5", "Con menos de 25 de cordura te impone un impulso al empezar cada turno."],
-	["conten(?:er|ido|ida)|contiene", "Contener", "99dedb", "Cancela el próximo impulso del Ojo."],
-	["convicci[oó]n", "Convicción", "d6b66e", "Tu próxima carta con coste cuesta 1 de energía menos. Se prepara con Plegaria Menor o con F."],
-	["luz", "Luz", "f7e3a1", "Sube 1 con cada plegaria, hasta 3. Juicio la consume."],
-	["heridas?", "Heridas", "db91c5", "Suma 1 por cada punto de vida que pierdes, hasta 6. Diezmo las consume."],
-	["herej[ií]a", "Herejía", "ff916f", "Se activa con Cenizas de Ur o Rito de ceniza. Égida hace 5 más."],
-	["ascua", "Ascua", "ffb36b", "Tu próxima carta que dé Luz concede además 3 de bloqueo."],
-	["fuerza", "Fuerza", "d6b66e", "Cada punto suma 1 de daño a tus ataques."],
-	["vulnerable", "Vulnerable", "f0b36f", "Recibe un 50 % más de daño de los ataques."],
-	["d[eé]bil", "Débil", "b6c69a", "Sus ataques hacen un 25 % menos de daño."],
-	["aturdid[oa]", "Aturdido", "e4d3ff", "No puede actuar ese turno."],
-	["bloqueo", "Bloqueo", "8ec9ea", "Absorbe daño hasta el inicio de tu próximo turno."],
-	["agota(?:da|das|r)?", "Agota", "c8c0b0", "La carta sale del combate tras jugarla."],
-	["energ[ií]a", "Energía", "8ee0e0", "Se gasta al jugar cartas y se recarga cada turno."],
-	["cordura", "Cordura", "bda6ef", "La mente de Clea. Su tramo cambia las condiciones de tus cartas."],
-]
-const LETTERS := "[\\wáéíóúüñÁÉÍÓÚÜÑ]"
-static var _term_regex: RegEx
-
 
 static func entry(id: String) -> Dictionary:
 	return ENTRIES.get(id, {})
@@ -109,7 +87,10 @@ static func text(id: String, value: int = 0) -> String:
 		push_error("Glosario: no existe la entrada '%s'" % id)
 		return ""
 	var raw: String = data.text
-	return raw % value if raw.contains("%d") else raw
+	var result := raw % value if raw.contains("%d") else raw
+	if value == 1:
+		result = result.replace("Quedan 1 turnos", "Queda 1 turno").replace("durante 1 turnos", "durante 1 turno").replace("Quedan 1 máscaras", "Queda 1 máscara")
+	return result
 
 
 static func _level(current: int) -> Dictionary:
@@ -124,9 +105,19 @@ static func sanity_level(current: int) -> String:
 ## Solo el tramo actual: lo que ve Clea bajo su retrato.
 static func sanity_current(current: int) -> String:
 	var level := _level(current)
-	return "%s · %s.\n%s" % [level.name, level.range, level.text]
+	var effects := PackedStringArray()
+	if current > 75: effects.append("Escudo de la Fe otorga 9 de Bloqueo.")
+	if current >= 50:
+		effects.append("Plegaria Menor puede preparar Convicción.")
+	else:
+		effects.append("+1 de Fuerza al finalizar el turno enemigo.")
+	if current < 25:
+		effects.append("El Ojo impone un Impulso.")
+		if current > 0: effects.append("Primer ataque +3 de daño (+1 si es automático).")
+	effects.append("Abrir con dos ataques da %d de Bloqueo, salvo si el segundo es Égida." % (6 if current >= 50 else 1))
+	return "%s · %s\n%s" % [level.name, level.range, "\n".join(effects)]
 
-## Tabla completa de tramos, resaltando el actual. La usa la barra de cordura del HUD.
+## Tabla completa de tramos, resaltando el actual. Referencia completa para consultas fuera del combate.
 static func sanity_text(current: int) -> String:
 	var lines := PackedStringArray()
 	var marked := false
@@ -137,33 +128,5 @@ static func sanity_text(current: int) -> String:
 	return ENTRIES.sanity.text + "\n\n" + "\n".join(lines)
 
 
-## Pone en cursiva y color los términos de reglas y añade su definición al pie.
-## `skip` lista nombres de términos que no se explican (el propio tema del tooltip).
-static func rich(plain: String, skip: Array = []) -> String:
-	if not _term_regex:
-		var options := PackedStringArray()
-		for term in TERMS: options.append("(" + term[0] + ")")
-		_term_regex = RegEx.create_from_string("(?i)(?<!" + LETTERS + ")(?:" + "|".join(options) + ")(?!" + LETTERS + ")")
-	var result := plain
-	var found: Array[int] = []
-	var matches := _term_regex.search_all(plain)
-	for k in range(matches.size() - 1, -1, -1):
-		var m: RegExMatch = matches[k]
-		var index := _group(m)
-		if not found.has(index): found.append(index)
-		var term: Array = TERMS[index]
-		var word := plain.substr(m.get_start(), m.get_end() - m.get_start())
-		result = result.substr(0, m.get_start()) + "[i][color=#%s]%s[/color][/i]" % [term[2], word] + result.substr(m.get_end())
-	var notes := PackedStringArray()
-	found.sort()
-	for index in found:
-		var term: Array = TERMS[index]
-		if skip.any(func(name): return str(name).to_lower() == term[1].to_lower()): continue
-		notes.append("[i][color=#%s]%s[/color][/i]: %s" % [term[2], term[1], term[3]])
-	if notes.is_empty(): return result
-	return result + "\n[font_size=13][color=#b8ab98]" + "\n".join(notes) + "[/color][/font_size]"
-
-static func _group(m: RegExMatch) -> int:
-	for i in TERMS.size():
-		if m.get_string(i + 1) != "": return i
-	return 0
+static func rich(plain:String, _skip:Array = []) -> String:
+	return KeywordRegistry.rich(plain)

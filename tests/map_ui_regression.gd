@@ -126,5 +126,49 @@ func run() -> void:
 	await capture("mapa-umbral-final")
 	map.queue_free();await frames()
 	AudioManager.stop_all();RelicManager.clear_relics()
+	for accept in [true, false]:
+		await check_green_relic(accept)
 	print("MAP_UI_RESULT "+JSON.stringify({"checks":checks,"failures":failures}))
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func check_green_relic(accept: bool) -> void:
+	# Perfil de validación únicamente. Cerrar en el mismo mapa que resolvió la oferta.
+	RunState.current_slot = 98
+	RunState._clear_memory()
+	RunState.iniciar_letania()
+	RunState.run_metrics.green_seed = 8363
+	RunState.current_map = preload("res://scripts/map/verde.gd").generate(8363)
+	RunState.map_scroll_pos = 0
+	RunState.last_combat_was_elite = true
+	check(RunState.save_run_to_slot(98) == OK, "Save pending elite offer")
+	var expected: Array = SaveManager.load_run(98).current_relics.duplicate()
+	for reopen in [false, true]:
+		var map = load("res://scenes/map/map.tscn").instantiate()
+		add_child(map)
+		await frames(30)
+		var offer = map._relic_selection_ui
+		if not reopen:
+			check(is_instance_valid(offer) and offer.visible, "Open pending offer")
+			if not is_instance_valid(offer) or offer._relics_offered.is_empty():
+				check(false, "No relics available")
+				map.queue_free()
+				return
+			if accept:
+				expected.append(offer._relics_offered[0].id)
+				offer._relic_container.get_child(0)._select_btn.pressed.emit()
+			else:
+				offer._skip_btn.pressed.emit()
+			var disk = SaveManager.load_run(98)
+			check(not disk.last_combat_was_elite and not disk.last_combat_was_boss, "Save decision before fade")
+			check(disk.current_relics == expected, "Persist relics immediately")
+			await frames(30)
+		check(not is_instance_valid(offer) or not offer.visible, "No repeated relic offer")
+		var focused = get_viewport().gui_get_focus_owner()
+		check(map._node_visuals.any(func(v): return v.button == focused and v.node_data.is_available and not v.node_data.is_visited), "Focus available room")
+		check(focused != null and map.scroll_container.get_global_rect().has_point(focused.get_global_rect().get_center()), "Focused destination on screen")
+		map.queue_free()
+		await frames()
+		if not reopen:
+			RunState._clear_memory()
+			check(RunState.load_run_from_slot(98), "Reopen immediately after relic decision")
+			check(RelicManager.active_relics.map(func(r): return r.id) == expected, "Restore exactly the chosen relics")

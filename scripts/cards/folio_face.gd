@@ -20,7 +20,7 @@ func _ready():
 	caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	caption.add_theme_font_override("normal_font",serif)
-	caption.add_theme_color_override("default_color",Color("f7e8d1"))
+	caption.add_theme_color_override("default_color",UITokens.TEXT_PRIMARY)
 	caption.add_theme_constant_override("line_separation",1)
 	add_child(caption)
 	mouse_filter=MOUSE_FILTER_IGNORE
@@ -66,7 +66,7 @@ func _draw():
 	if card.dealing and card.preparar_frente:return
 	var offer:=card.view_mode==CardVisual.ViewMode.REWARD
 	var u:=size.x/211.
-	var box:=RitualDesign.box(Color("181411"),GOLD,roundi(2*u),0)
+	var box:=RitualDesign.box(Color("181411"),UITokens.BORDER_SUBTLE,1,0)
 	box.set_corner_radius_all(roundi(12*u))
 	box.shadow_size=roundi(8*u)
 	box.shadow_color=Color("070307aa")
@@ -89,7 +89,14 @@ func _draw():
 			arch.append(window.position+window.size*v)
 		arch.append(window.end)
 		arch.append(Vector2(window.position.x,window.end.y))
-		for pt in arch:uv.append(((pt-window.position)/window.size*crop+(source-crop)*Vector2(.5,.42))/source)
+		# Conservar la pista narrativa en la ventana baja de la mano.
+		var focal:=.42
+		match card.base_card_data.id:
+			"bv_medida","bv_replica": focal=.82
+			"bv_segunda": focal=.29
+			"bv_ceder": focal=.60
+			"bv_quiebre","bv_retorno": focal=.52
+		for pt in arch:uv.append(((pt-window.position)/window.size*crop+(source-crop)*Vector2(.5,focal))/source)
 		draw_polygon(arch,PackedColorArray([Color.WHITE]),uv,art)
 		var shade:=Color("100d13")
 		draw_polygon([Vector2(w*.035,h*.36),Vector2(w*.965,h*.36),Vector2(w*.965,h*.60),Vector2(w*.035,h*.60)],[Color(shade,0),Color(shade,0),shade,shade])
@@ -123,7 +130,7 @@ func _draw():
 	var first:=desc.get_slice("\n",0)
 	var guard:=first.ends_with(" BLOQUEO")
 	if (guard or first.ends_with(" DAÑO")) and first.get_slice(" ",0).is_valid_int() and first.count(" ")==1:
-		var ink:=CombatPalette.BLOCK if guard else Color("ff9781")
+		var ink:=CombatPalette.BLOCK if guard else UITokens.CAT_DAMAGE
 		var line_h:=minf(h*.096,body.size.y*.42)
 		Icon.symbol(self,Vector2(w*.19,body.position.y+line_h*.5),"guard" if guard else "attack",ink,.66*u)
 		_letter(first,Rect2(w*.255,body.position.y,w*.62,line_h),roundi(20*u),ink)

@@ -19,9 +19,12 @@ var variations := {}
 var labels := []
 var detail: Label
 
+const Reposo=preload("res://scripts/combat/vigilia.gd")
+var vigilia:Reposo
 var reserva_clips
 const Banco=preload("res://scripts/map/encounter_cache.gd")
 func setup(combat, restored: bool) -> void:
+	if not pack and RunState.current_enemy_path.ends_with("/palido.tres"): vigilia=Reposo.new(true)
 	battle = combat
 	battle.combat_ui.ritual_layout.reflow()
 	battle.targeting_line.zones = pick
@@ -123,6 +126,8 @@ func start(i:int,key:String,seconds:float) -> void:
 			pages.append(load("res://art/anillo/%s_%d.png" % [key,page]))
 
 func rest() -> void:
+	if vigilia and not clip.begins_with("estocada") and clip!="ceniza0":
+		vigilia.soltar(.62 if clip.begins_with("sentencia") or clip=="fuerte0" else .36)
 	if material is ShaderMaterial:material.set_shader_parameter("solid",false)
 	active = -1
 	clip = ""
@@ -178,6 +183,7 @@ func act(model: EnemyVisual, move:Dictionary, mult:float) -> void:
 
 func _process(delta:float) -> void:
 	clock += delta
+	if vigilia: vigilia.avanzar(delta)
 	age += delta
 	var incoming := 0
 	for i in labels.size():
@@ -200,8 +206,8 @@ func _process(delta:float) -> void:
 			detail.size = Vector2(599,112)
 	detail.visible = false
 	if pack:
-		var hint := "Tres vivos   ·   +3 por mordida" if pressure() else "Manada dispersa"
-		if living(1): hint += "     /     Vínculo   +4 al II" if living(0) else "     /     Vínculo roto"
+		var hint := "Jauría completa · +3 de daño por ataque" if pressure() else "Jauría dispersa"
+		if living(1): hint += "     /     Vínculo del segundo sabueso activo" if living(0) else "     /     Vínculo roto"
 		detail.text = hint+"\nAtaque total   %d     ·     Daño previsto   %d" % [incoming,maxi(0,incoming-battle.player_block)]
 		if battle._enemy_turn_active: detail.text = hint
 		detail.position = Vector2(feet(1).x-460,310)
@@ -259,29 +265,236 @@ func dog(i:int) -> void:
 			var ash := Vector2(104*sin(j*34.8)+fade*j,-34-j%53-fade*(77+j*2))
 			draw_circle(pos+ash,1+j%3,Color(0.07,0.04,0.08,sin(fade*PI)))
 
+# Posición de la máscara respecto al centro de cada dibujo, en píxeles
+# originales. En Sentencia la referencia horizontal es el inicio de celda
+# porque el rayo ocupa casi toda la hoja al descargar.
+const Enlace=preload("res://scripts/combat/enlace.gd")
+const Pulso=preload("res://scripts/combat/pulso.gd")
+var marcha:=Pulso.new()
+var enlace:=Enlace.new()
+const ESTOCADA:=[
+	Vector2(-67,301),Vector2(-67,301),Vector2(-84,342),Vector2(-83,342),Vector2(-94,369),Vector2(-94,365),
+	Vector2(-94,355),Vector2(-95,361),Vector2(-95,341),Vector2(-91,341),Vector2(-92,341),Vector2(-80,301),
+	Vector2(-86,296),Vector2(-100,367),Vector2(-102,365),Vector2(-103,382),Vector2(-102,385),Vector2(-95,363),
+	Vector2(-98,363),Vector2(-94,342),Vector2(-99,369),Vector2(-101,364),Vector2(-111,380),Vector2(-109,382),
+	Vector2(-104,385),Vector2(-105,362),Vector2(-104,362),Vector2(-68,319),Vector2(-68,313),Vector2(-69,321),
+	Vector2(-80,326),Vector2(-81,325),Vector2(-79,324),Vector2(-81,322),Vector2(-83,390),Vector2(-79,392),
+	Vector2(-29,346),Vector2(-29,345),Vector2(4,317),Vector2(5,319),Vector2(6,306),Vector2(7,301),
+	Vector2(7,306),Vector2(12,293),Vector2(-46,329),Vector2(-47,331),Vector2(-48,330),Vector2(-54,344),
+	Vector2(-57,341),Vector2(7,304),Vector2(9,312),Vector2(11,311),Vector2(13,295),Vector2(12,293),
+	Vector2(-46,328),Vector2(-46,333),Vector2(-65,337),Vector2(-63,336),Vector2(-76,326),Vector2(-67,301)
+]
+const TAJO:=[
+	Vector2(-67,301),Vector2(-61,301),Vector2(-50,301),Vector2(-77,341),Vector2(-77,341),
+	Vector2(-92,376),Vector2(-93,376),Vector2(-94,376),Vector2(-98,376),Vector2(-91,376),
+	Vector2(-92,427),Vector2(-89,427),Vector2(-83,427),Vector2(-86,427),Vector2(-87,427),Vector2(-86,427),
+	Vector2(-90,365),Vector2(-94,353),Vector2(-94,373),Vector2(-89,373),Vector2(-89,370),Vector2(-91,370),
+	Vector2(-96,374),Vector2(-68,386),Vector2(-72,397),Vector2(-68,408),Vector2(-70,415),Vector2(-70,415),
+	Vector2(-87,426),Vector2(-89,416),Vector2(-78,337),Vector2(-74,320),Vector2(-64,332),Vector2(-65,328),
+	Vector2(-64,329),Vector2(-73,337),Vector2(-68,326),Vector2(-73,346),Vector2(-68,360),Vector2(-68,360),
+	Vector2(-97,369),Vector2(-98,369),Vector2(-77,341),Vector2(-67,301)
+]
+const SENTENCIA:=[
+	Vector2(1156,301),Vector2(1156,301),Vector2(1156,301),Vector2(1156,301),
+	Vector2(1110,363),Vector2(1110,363),Vector2(1110,363),
+	Vector2(1088,382),Vector2(1086,382),Vector2(1086,382),Vector2(1085,382),Vector2(1084,382),
+	Vector2(1075,364),Vector2(1073,364),Vector2(1071,364),
+	Vector2(1138,316),Vector2(1136,316),Vector2(1135,316),Vector2(1133,316),Vector2(1131,316),
+	Vector2(1131,327),Vector2(1130,327),Vector2(1130,327),Vector2(1130,327)
+]
+# Retira el brazo por la línea del ataque antes de retroceder.
+static func _pose_filo(f:int,estocada:bool)->int:
+	if not estocada:return f
+	if f<24:return 24
+	if f>=37:return 25
+	if f>=34:return [28,27,25][f-34]
+	return f
+
+static func _gesto(f:int,estocada:bool,rito:bool)->Vector2:
+	if rito:
+		if f>=57:f=0
+		elif f>=55:f=5
+		elif f>=52:f=9
+		elif f>=50:f=13
+		elif f>=46:f=17
+		return SENTENCIA[mini(f,23)]
+	return ESTOCADA[_pose_filo(f,true)] if estocada else TAJO[f]
+
+func _compensar(t:float,k:int,ultimo:int,estocada:bool,rito:bool)->Vector2:
+	var pista:=[]
+	var i:=floori(t)
+	for j in range(i-1,i+3):
+		pista.append(_gesto(clampi(j,0,ultimo),estocada,rito))
+	var d:=Enlace.ajuste(pista,1.+t-i,k-i+1)
+	# Al saltar, las piernas siguen el impulso del peto.
+	return d.clamp(Vector2(-32,-25),Vector2(32,25))
+
+# Interpolar sólo la traslación de la figura entre dibujos. La tinta
+# del arma conserva sus bordes incluso al cambiar de página del atlas.
+func _centro(f:int)->float:
+	return preload("res://scripts/combat/rastros.gd").center(pages[1+f/20],f)
+
+func _paso(cursor:float,ultimo:int)->float:
+	var i:=floori(cursor)
+	var a:=_centro(maxi(0,i-1))
+	var b:=_centro(i)
+	var c:=_centro(mini(ultimo,i+1))
+	var d:=_centro(mini(ultimo,i+2))
+	var t:=cursor-i
+	# B-spline cúbica. Velocidad continua en los cambios de página.
+	var q:=1.-t
+	return (q*q*q*a+(4.-6.*t*t+3.*t*t*t)*b+(4.-6.*q*q+3.*q*q*q)*c+t*t*t*d)/6.
+
+func _tiempo_filo(segundos:float,pre:float,total:float,ultimo:int,doble:bool)->float:
+	if doble:
+		# Tajo hiere dos veces. El pie se despega después del segundo corte.
+		if segundos<pre:return 26.*segundos/pre
+		if segundos<pre+.21:return 26.+3.*(segundos-pre)/.21
+		return lerpf(29.,ultimo,clampf((segundos-pre-.21)/(total-pre-.21),0.,1.))
+	return minf(ultimo,segundos/total*(ultimo+1))
+
+func _armar(cursor:float):
+	marcha.preparar(cursor)
+	var apoyo:=feet()
+	set_meta("track0",apoyo)
+	shadow(apoyo,1.)
+	last_drawn=pages[0]
+	if not vigilia:vigilia=Reposo.new(true)
+	vigilia.marcha=marcha
+	vigilia.pintar(self,last_drawn,apoyo-Vector2(233,434),2,0.,Pulso.ESCALA)
+	vigilia.marcha=null
+
+# La punta expulsa un frente de presión. La resolución del daño sigue en act().
+const VIAJE:=.40
+static func _instante(t:float,impacto:float)->float:
+	var salida:=impacto-VIAJE
+	if t<salida:return 30.*t/salida
+	if t<impacto:return 30.+2.*(t-salida)/VIAJE
+	return minf(59.,32.+27.*(t-impacto)/1.187)
+
+static func _frente(t:float,impacto:float)->float:
+	return clampf(1.+(t-impacto)/VIAJE,0.,1.)
+
+func _onda(impacto:float,clea_x:float):
+	var t:=age-impacto
+	if t< -VIAJE-.13 or t>.31:return
+	var inicio:=feet()+Vector2(-356,-242)
+	var fin:=Vector2(clea_x+(116. if guarded else 42.),feet().y-194.)
+	var u:=_frente(age,impacto)
+	var punto:=inicio.lerp(fin,u)
+	var fuerza:=smoothstep(-VIAJE-.13,-VIAJE,t)*(1.-smoothstep(.0,.19,t))
+	var radio:=16.+184.*pow(u,.76)+165.*maxf(0.,t)
+	var hueso:=Color("fff1cd")
+	var oro:=Color("d69b54")
+	var humo:=Color("51413c")
+	# Costillas de tinta tras la cresta. Cada punta pierde opacidad.
+	for banda in 5:
+		var linea:=PackedVector2Array()
+		var tonos:=PackedColorArray()
+		var ancho:float=[42.,19.,7.,3.,1.6][banda]
+		var tinte:Color=[humo,oro,hueso,hueso,oro][banda]
+		var a:float=[.32,.29,.55,1.,.84][banda]
+		for i in 53:
+			var s:=(i-26)/26.
+			var curva:=s*s*(.41+.08*s)
+			var veta:=sin(s*21.+u*8.)+sin(s*46.-u*5.)
+			var eco:float=[.11,.035,.012,0.,.24][banda]
+			var x:=radio*(curva+eco)+veta*(.8 if banda==3 else 2.5)
+			linea.append(punto+Vector2(x,s*radio))
+			tonos.append(Color(tinte,a*fuerza*(1.-smoothstep(.42,1.,absf(s)))))
+		draw_polyline_colors(linea,tonos,ancho,true)
+	# Esquirlas del filo y ceniza barrida a ras de suelo.
+	for i in 48:
+		var s:=sin(i*71.32)
+		var r:=fposmod(i*.618-u*1.65,1.)
+		var p:=punto+Vector2(s*s*radio*.42+r*154.,s*radio*.92)
+		var brillo:=fuerza*sin(PI*r)*(.4+.5*absf(s))
+		draw_line(p,p+Vector2(8.+26.*r,-s*13.),Color(oro.lerp(hueso,r),brillo),1.+i%3*.52,true)
+		var suelo:=Vector2(punto.x+224.*r,feet().y-4.-(i%9)*5.*sin(PI*r))
+		draw_line(suelo,suelo+Vector2(8.+r*34.,-r*5.),Color(oro,.55*brillo*u),1.7,true)
+	var chispa:=smoothstep(-.13,0.,t+VIAJE)*(1.-smoothstep(0.,.12,t+VIAJE))
+	for foco in [inicio,fin]:
+		var luz:=chispa if foco==inicio else smoothstep(-.03,.012,t)*(1.-smoothstep(.012,.29,t))
+		if luz<=.001:continue
+		for i in 8:
+			draw_circle(foco,6.+i*6.,Color(oro,.095*luz))
+		for i in 17:
+			var dir:=Vector2.RIGHT.rotated(i*2.4)
+			var largo:=(34.+i%5*14.)*luz
+			draw_line(foco+dir*3.,foco+dir*largo,Color(hueso,luz*.87),1.9,true)
+
 func knight() -> void:
 	if active < 0:
 		set_meta("track0",feet())
-		var f := int(clock*7)%8
 		shadow(feet(),1)
 		last_drawn=pages[0]
-		draw_texture_rect_region(last_drawn,Rect2(feet()-Vector2(233,434),Vector2(474,474)),Rect2(Vector2(f%4,f/4)*448,Vector2(448,448)))
+		if not vigilia:vigilia=Reposo.new(true)
+		vigilia.pisada(self,feet()+Vector2(88,0),vigilia.apoyo,vigilia.intensidad)
+		vigilia.pintar(self,last_drawn,feet()-Vector2(233,434),2,0.,474./448.)
 	else:
 		var track:Array = CLIPS[clip]
 		var f := mini(track[0]-1,int(age/duration*track[0]))
 		var tile := Vector2(track[3],384)
-		# La barra de Clea queda por debajo del escudo en este escenario.
-		var origin := feet()
-		if clip.begins_with("estocada") or clip.begins_with("tajo"):
-			var beat:float = track[1]*0.001
-			var arrival := smoothstep(beat*0.39,beat,age)*(1-smoothstep(beat+0.08,beat+track[2]*0.00082,age))
-			origin.y -= 6*arrival
-			origin.x -= (feet().x-1540)*arrival
-		var fraction:=preload("res://scripts/combat/rastros.gd").center(pages[1+f/20],f)
-		set_meta("track0",Vector2(origin.x-(1580-track[4])*1.04+tile.x*2.08*fraction,origin.y) if clip.begins_with("estocada") or clip.begins_with("tajo") else feet())
+		var origin:=feet()
+		# La máscara del primer dibujo queda 34 px a la derecha del reposo.
+		var empalme:=1.-smoothstep(0.,.18,minf(age,duration-age))
+		origin.x-=34.*empalme if clip!="ceniza0" else 34.*(1.-smoothstep(0.,.18,age))
+		var apoyo:=feet()
+		var estocada:=clip.begins_with("estocada")
+		var doble:=clip.begins_with("tajo")
+		var rito:=clip.begins_with("sentencia")
+		var cursor:=minf(track[0]-1,age/duration*track[0])
+		var k:=f
+		if estocada or doble:
+			var beat:float=track[1]*.001
+			cursor=_instante(age,beat) if estocada else _tiempo_filo(age,beat,duration,track[0]-1,true)
+			k=roundi(cursor)
+			f=_pose_filo(k,estocada)
+			var clea_x:float=to_local(battle.player_visual.clea.global_position).x
+			if estocada:
+				if cursor<Pulso.IDA or cursor>=Pulso.VUELTA:
+					_armar(cursor)
+					_onda(beat,clea_x)
+					return
+				origin.x=apoyo.x+1643.2-_centro(f)*tile.x*2.08
+			else:
+				var centro:=_paso(cursor,track[0]-1)
+				origin.x+=(centro-_centro(f))*tile.x*2.08
+				var llegada:=1.-smoothstep(.43,.81,centro)
+				origin.x+=(clea_x+1177.-feet().x)*llegada
+				origin.y-=3.*llegada
+				origin.x-=28.*smoothstep(beat+.08,beat+.18,age)*(1.-smoothstep(beat+.20,beat+.35,age))
+				apoyo.x=origin.x-1580.*1.04+tile.x*2.08*_centro(f)-18.*(1.-llegada)
+				# Frenar antes del apoyo y conservarlo durante la flexión.
+				var suelo:=smoothstep(35.,38.,cursor)
+				var fijar:=(feet().x-apoyo.x)*suelo
+				origin.x+=fijar
+				apoyo.x+=fijar
+				if vigilia:
+					vigilia.pisada(self,feet()+Vector2(70,0),age-.62,.72)
+					vigilia.pisada(self,feet()+Vector2(83,0),age-lerpf(beat+.21,duration,9./14.),1.)
+		set_meta("track0",apoyo)
 		shadow(get_meta("track0"),.83)
 		last_drawn=pages[1+f/20]
-		draw_texture_rect_region(last_drawn,Rect2(origin-Vector2(1580-track[4],718)*1.04,tile*2.08),Stage.source(last_drawn,Rect2(Vector2(f%4,(f%20)/4)*tile,tile)))
+		var pos:=origin-Vector2(1580-track[4],718)*1.04
+		var celda:=Stage.source(last_drawn,Rect2(Vector2(f%4,(f%20)/4)*tile,tile))
+		if estocada or doble or rito:
+			# Sentencia mantiene intactos los fotogramas de la descarga.
+			var muestreo:=maxf(0.,cursor-.5) if rito else cursor
+			var d:=_compensar(muestreo,k,track[0]-1,estocada,rito)
+			if doble:d+=Pulso.caer(cursor)
+			var aire:=doble and (k in range(17,25) or k in range(30,38))
+			var escala:=tile.x*2.08/celda.size.x
+			if aire:
+				pos+=d*escala
+				d=Vector2.ZERO
+			var cintura:=clampf(_gesto(k,estocada,rito).y+55.,406.,449.)
+			var filo:=_gesto(k,estocada,rito).x
+			if not rito:filo+=_centro(f)*celda.size.x
+			enlace.pintar(self,last_drawn,celda,pos,escala,d,cintura,533.,Vector2.ZERO,0.,null,filo)
+			if estocada:_onda(track[1]*.001,to_local(battle.player_visual.clea.global_position).x)
+		else:
+			draw_texture_rect_region(last_drawn,Rect2(pos,tile*2.08),celda)
 
 # Los comandos de CanvasItem usan el RID hasta el siguiente redibujado.
 var last_drawn:Texture2D

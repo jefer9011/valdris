@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/escenarios/jauria.png" id="2"]
+[resource]
+script = ExtResource("1")
+enemy_name = "El Descosido"
+combat_role = "Descosido"
+max_health = 60
+tactical_hint = "Cada botón guarda un nombre."
+art_texture = ExtResource("2")
+intentions = [{"name":"Hilván","type":"ATTACK","value":13,"description":""},{"name":"Pespunte","type":"ATTACK","value":10,"description":"El hilo vuelve por la misma herida."},{"name":"Aguja de luto","type":"ATTACK","value":15,"description":"La aguja atraviesa el sudario."}]

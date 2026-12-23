@@ -9,7 +9,7 @@ art_texture = ExtResource("2")
 enemy_name = "Custodio de las Urnas"
 combat_role = "Custodio"
 max_health = 30
-tactical_hint = "Otorga 6 de Escudo a todos los aliados en pie, incluido él. Su siguiente intención es un ataque de 9. El Escudo se pierde cuando cada objetivo empieza a actuar."
+tactical_hint = "Otorga 6 de Bloqueo a todos los aliados en pie, incluido él. Su siguiente intención es un ataque de 9. El Bloqueo se pierde cuando cada objetivo empieza a actuar."
 second_wind = 0
 shield_penitent = false
 intentions = [
@@ -17,12 +17,12 @@ intentions = [
     "name": "Círculo de urnas",
     "type": "GUARD_ALL",
     "value": 6,
-    "description": "Todos los aliados en pie ganan 6 de Escudo."
+    "description": "Todos los aliados en pie ganan 6 de Bloqueo."
   },
   {
     "name": "Golpe del guardián",
     "type": "ATTACK",
     "value": 9,
-    "description": "Hace 9 de daño."
+    "description": "Inflige 9 de daño."
   }
 ]

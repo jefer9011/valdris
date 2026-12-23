@@ -294,26 +294,26 @@ func _update_keywords(card_data: CardData) -> void:
 	
 	# Colores para estados/keywords
 	var keyword_colors = {
-		"VULNERABLE": Color(0.9, 0.3, 0.3), # Rojo
-		"SAGRADA": CLEA_GOLD,              # Oro
-		"BLOQUEO": Color(0.4, 0.6, 0.9),    # Azul
+		"VULNERABLE": UITokens.CAT_DEBUFF,
+		"SAGRADA": UITokens.CAT_FAITH,
+		"BLOQUEO": UITokens.CAT_BLOCK,
 		"AGOTAR": Color(0.7, 0.7, 0.7),     # Gris
-		"FUERZA": Color(1.0, 0.4, 0.4),     # Rojo brillante
+		"FUERZA": UITokens.CAT_BUFF,
 		"FRÁGIL": Color(1.0, 0.7, 0.3),     # Naranja
-		"CORDURA": Color(0.3, 0.8, 0.5),    # Verde
+		"CORDURA": UITokens.CAT_SANITY,
 	}
 	
 	# Detección de keywords
 	if card_data.description.contains("Vulnerable"):
-		keywords.append({"name": "VULNERABLE", "desc": "El objetivo recibe un 50% más de daño de ataques."})
+		keywords.append({"name": "VULNERABLE", "desc": KeywordRegistry.definition_bbcode("Vulnerable")})
 	if card_data.description.contains("Sagrada") or card_data.has_tag("sagrado"):
-		keywords.append({"name": "SAGRADA", "desc": "Cartas bendecidas por la fe que suelen restaurar Cordura."})
+		keywords.append({"name": "SAGRADA", "desc": KeywordRegistry.definition_bbcode("Sagrada")})
 	if card_data.description.contains("Bloqueo") or card_data.block > 0:
-		keywords.append({"name": "BLOQUEO", "desc": "Reduce el daño recibido el próximo turno. Se pierde al inicio de tu turno."})
+		keywords.append({"name": "BLOQUEO", "desc": KeywordRegistry.definition_bbcode("Bloqueo")})
 	if card_data.is_exhaust():
-		keywords.append({"name": "AGOTAR", "desc": "Esta carta se elimina del mazo por el resto del combate tras ser jugada."})
+		keywords.append({"name": "AGOTAR", "desc": KeywordRegistry.definition_bbcode("Agota")})
 	if card_data.sanity_restore > 0 or card_data.card_type == CardData.CardType.SANITY:
-		keywords.append({"name": "CORDURA", "desc": "Representa la estabilidad mental de Clea. Por debajo de 25, Clea cae en Locura y el ojo reclama su mano."})
+		keywords.append({"name": "CORDURA", "desc": "Representa la estabilidad mental. Por debajo de 25, el Ojo reclama la mano."})
 
 	if card_data.rarity == CardData.Rarity.LEGENDARY:
 		keywords.append({"name": "LEGENDARIA", "desc": "Carta de poder absoluto. Solo existe una copia en el universo."})
@@ -323,7 +323,7 @@ func _update_keywords(card_data: CardData) -> void:
 	if card_data.description.contains("Santidad"):
 		keywords.append({"name": "SANTIDAD", "desc": "Al jugar una carta sagrada, recuperas 2 de Cordura."})
 	if card_data.description.contains("Convicción"):
-		keywords.append({"name": "CONVICCIÓN", "desc": "Estado de fervor que aumenta el daño de las cartas de Ataque."})
+		keywords.append({"name": "CONVICCIÓN", "desc": KeywordRegistry.definition_bbcode("Convicción")})
 	
 	# Crear los elementos visuales
 	for kw in keywords:

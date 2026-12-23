@@ -65,11 +65,16 @@ func _ready() -> void:
 		layer.bus = &"SFX"
 		add_child(layer)
 
+# Bluetooth con micrófono puede bajar la mezcla a 24 kHz o menos.
+# Mantener margen respecto a Nyquist incluso durante una transición.
+func _safe_cutoff(hz:float) -> float:
+	return minf(hz, AudioServer.get_mix_rate() * 0.45)
+
 func shape(next:int) -> void:
 	var first := band < 0
 	band = next
 	if not first: return
-	low.cutoff_hz = HZ[band]
+	low.cutoff_hz = _safe_cutoff(HZ[band])
 	bass_db = BASS[band]
 	wet = WET[band]
 	gain = LEVEL[band]
@@ -96,11 +101,18 @@ func reset() -> void:
 	duck = 1.
 	impact_left = 0.
 	bell_left = 0.
+	# El menú comparte el bus de música. No hereda el filtro de Locura.
+	low.cutoff_hz = _safe_cutoff(HZ[0])
+	bass_db = BASS[0]
+	wet = WET[0]
+	gain = LEVEL[0]
+	depth = DEPTH[0]
+	_apply()
 
 func _process(delta:float) -> void:
 	# setTargetAtTime de Web Audio. Una transición nueva retoma los valores actuales.
 	var blend := 1.-exp(-delta/.5)
-	low.cutoff_hz = lerpf(low.cutoff_hz,HZ[band],1.-exp(-delta/.48))
+	low.cutoff_hz = lerpf(_safe_cutoff(low.cutoff_hz),_safe_cutoff(HZ[band]),1.-exp(-delta/.48))
 	bass_db = lerpf(bass_db,BASS[band],blend)
 	wet = lerpf(wet,WET[band],blend)
 	gain = lerpf(gain,LEVEL[band],1.-exp(-delta/.45))

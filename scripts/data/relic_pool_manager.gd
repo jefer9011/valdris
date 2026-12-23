@@ -13,7 +13,7 @@ const LEGACIES := [["rescoldo","sello"],["dedal","clavo"],["lengua","tizon"],["h
 
 func _load_all_relics() -> void:
 	# Catálogo restringido. Se registra por ID para poder reanudar las partidas.
-	for family in LEGACIES:
+	for family in LEGACIES+[["espuela","campana"]]:
 		for key in family:
 			var relic:RelicData = load("res://resources/relics/verde/"+key+".tres")
 			all_relics[relic.id] = relic
@@ -74,6 +74,10 @@ func green_legacy(deck:Array, expedition:int, room:int) -> RelicData:
 			choices.clear()
 			least = held
 		choices.append_array(free)
+	for key in ["espuela","campana"]:
+		var precision_item:RelicData=all_relics["verde_"+key]
+		if not RelicManager.has_relic(precision_item.id) and precision_item.effect.eligible(deck_ids):
+			choices.append(precision_item)
 	if choices.is_empty(): return null
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([expedition,room])

@@ -39,6 +39,12 @@ func sync_badges():
 	if RunState.letania:scene._refresh_letania()
 var pad:=-1
 var pointer_at_switch:=Vector2.ZERO
+# Conservar solo la preferencia de entrada. _clear cancela objetivos y ayudas.
+var resume_pad := -1
+var resume_guid := ""
+var focus_lost := false
+var waiting_pad := false
+const MOUSE_SWITCH_DISTANCE := 16.0
 var held:=[0,0]
 var trigger_down:=false
 var card:CardVisual
@@ -75,15 +81,46 @@ func _ready():
 	hint.add_theme_stylebox_override("normal",RitualDesign.reading_panel(RitualDesign.GOLD,7))
 	add_child(hint)
 	hint.hide()
+	if mode=="combat" and not RunState.bestiario.is_empty():
+		var anterior:int=RunState.bestiario.get("mando",-1)
+		if anterior in Input.get_connected_joypads():use_device(anterior)
 
 func _connection(device:int,connected:bool):
-	if not connected and pad==device:_reset()
+	if not connected:
+		if device == pad or device == resume_pad:
+			waiting_pad = true
+			if pad >= 0: _suspend_pad()
+			elif mode=="bestiario": scene.guia_mando(false,names)
+		return
+	if not waiting_pad or resume_pad < 0: return
+	if not resume_guid.is_empty():
+		if Input.get_joy_guid(device) != resume_guid: return
+	elif device != resume_pad: return
+	resume_pad = device
+	waiting_pad = false
+	_resume_input()
+
+func _suspend_pad():
+	resume_pad = pad
+	_reset()
+
+func _resume_input():
+	if focus_lost or waiting_pad or resume_pad < 0: return
+	use_device(resume_pad)
+	if pad in Input.get_connected_joypads():
+		trigger_down=Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_RIGHT)>.35
 
 func _notification(what):
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and pad>=0:_reset()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		focus_lost = true
+		if pad >= 0: _suspend_pad()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		focus_lost = false
+		_resume_input()
 
 func _reset():
 	pad=-1
+	if mode=="bestiario" and (not focus_lost or waiting_pad):scene.guia_mando(false,names)
 	held=[0,0]
 	trigger_down=false
 	hint.hide()
@@ -184,6 +221,9 @@ func _turn()->bool:
 	return scene.is_player_turn and not scene._action_in_progress and not scene._eye_action_pending
 
 func _process(_dt):
+	if mode=="combat" and is_instance_valid(scene._rescue_summary_node) and scene._rescue_summary_node.visible:
+		hint.hide()
+		return
 	sync_badges()
 	if mode=="map" and scene.is_node_ready() and is_instance_valid(scene.shell):
 		scene.shell.keyboard_hint.visible=pad<0
@@ -237,10 +277,20 @@ func _process(_dt):
 		hint.position=Vector2(x,y)
 
 func _input(e:InputEvent):
+	if focus_lost:
+		# Impedir que la navegación nativa mueva el foco a espaldas del mando.
+		if e is InputEventJoypadButton or e is InputEventJoypadMotion:
+			get_viewport().set_input_as_handled()
+		return
+	if mode=="combat" and is_instance_valid(scene._rescue_summary_node) and scene._rescue_summary_node.visible:
+		return
 	if e is InputEventMouseButton or e is InputEventMouseMotion or e is InputEventKey:
-		if pad>=0 and e is InputEventMouseMotion:
-			if e.relative.is_zero_approx() or e.position.distance_squared_to(pointer_at_switch)<36.:return
+		if e is InputEventMouseMotion:
+			if e.relative.is_zero_approx() or e.position.distance_to(pointer_at_switch) < MOUSE_SWITCH_DISTANCE: return
+		if e is InputEventMouseButton and not e.pressed: return
 		if e is InputEventKey and (not e.pressed or e.echo):return
+		resume_pad = -1
+		waiting_pad = false
 		if pad>=0:_reset()
 		return
 	if not scene.is_node_ready():return
@@ -253,7 +303,11 @@ func _input(e:InputEvent):
 			key=100
 		elif e.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
 			if absf(e.axis_value)<.32:held[e.axis]=0
-			if absf(e.axis_value)<.58 or held[e.axis]!=0:
+			# Al cruzar una diagonal, mantener la columna hasta soltar el primer eje.
+			var diagonal:bool=mode=="bestiario" and held[1-e.axis]!=0
+			if absf(e.axis_value)<.58 or held[e.axis]!=0 or diagonal:
+				if mode=="bestiario" or (mode=="title" and scene.main_container.visible) or _pausa_ensayo():
+					get_viewport().set_input_as_handled()
 				if mode=="combat" and pad>=0 and is_instance_valid(scene.targeting_line) and (_free() or not aim.is_empty()):get_viewport().set_input_as_handled()
 				return
 			held[e.axis]=1
@@ -263,6 +317,10 @@ func _input(e:InputEvent):
 	else:return
 	if pad!=e.device:use_device(e.device)
 	var focus:=get_viewport().gui_get_focus_owner()
+	if mode=="bestiario":
+		get_viewport().set_input_as_handled()
+		scene.accion_mando(key)
+		return
 	if mode=="map":
 		var dev = scene.get_node_or_null("DebugMenu")
 		if dev and dev.panel.visible:
@@ -292,6 +350,10 @@ func _input(e:InputEvent):
 		if scene.main_container.visible and key in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
 			var cover=scene.get_node("Portada")
 			cover.choose(posmod(cover.variant+(1 if key==JOY_BUTTON_RIGHT_SHOULDER else -1),3))
+		elif scene.main_container.visible and key in [JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
+			var inicio:Array=scene.main_container.get_children().filter(func(b):return b is Button and b.is_visible_in_tree() and not b.disabled)
+			var pos:int=inicio.find(focus)
+			if not inicio.is_empty():inicio[0 if pos<0 else posmod(pos+(1 if key==JOY_BUTTON_DPAD_DOWN else -1),inicio.size())].grab_focus()
 		elif scene.slot_container.visible and key==BACK:scene._on_back_pressed()
 		elif not focus or not focus.is_visible_in_tree():
 			(scene.main_container.get_node("EnterButton") if scene.main_container.visible else scene.slot_container.get_node("Slot0/SelectButton")).grab_focus()
@@ -299,6 +361,17 @@ func _input(e:InputEvent):
 		else:return
 	elif mode=="combat":
 		if not is_instance_valid(scene.targeting_line):return
+		if _pausa_ensayo():
+			get_viewport().set_input_as_handled()
+			var menu=scene._pause_menu
+			if menu.get_meta("action_taken",false):return
+			var resume=menu.find_child("Resume",true,false)
+			var salir=menu.find_child("QuitWithoutSaving",true,false)
+			if key in [BACK,JOY_BUTTON_START]:scene._hide_pause_menu()
+			elif key in [JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
+				(salir if focus==resume else resume).grab_focus()
+			elif key==ACCEPT and focus in [resume,salir]:focus.pressed.emit()
+			return
 		if scene.lesson and scene.lesson.welcome and scene.lesson.panel.visible:
 			if key==ACCEPT:
 				scene.lesson.begin()
@@ -310,7 +383,7 @@ func _input(e:InputEvent):
 				get_viewport().set_input_as_handled()
 			elif not focus:scene.lesson.leave.grab_focus()
 			return
-		if scene.results_ui.visible and not scene.results_ui.deciding and not scene.combat_ui.detail_overlay.visible and not scene.results_ui.selected_card:
+		if scene.results_ui.visible and not scene.combat_ui.detail_overlay.visible and not scene.results_ui.selected_card:
 			var result=scene.results_ui
 			var choices:Array=result.cards_container.get_children().filter(func(n):return n is CardVisual and n.is_visible_in_tree() and not n.is_queued_for_deletion())
 			if not choices.is_empty() and result.skip_btn.is_visible_in_tree():
@@ -335,7 +408,7 @@ func _input(e:InputEvent):
 			scene.deck_viewer._on_tab_pressed(tabs[posmod(tabs.find(scene.deck_viewer.current_tab)+offset,3)])
 		elif scene.combat_ui.log_panel.visible and key==BACK:scene._on_toggle_log_pressed()
 		elif not _free() and aim.is_empty():
-			if key==INSPECT and focus is CardVisual and (scene.deck_viewer.visible or (scene.results_ui.visible and not scene.results_ui.deciding)):
+			if key==INSPECT and focus is CardVisual and (scene.deck_viewer.visible or (scene.results_ui.visible)):
 				scene._show_card_detail(focus)
 			else:return
 		else:
@@ -365,6 +438,9 @@ func _input(e:InputEvent):
 	else:return
 	get_viewport().set_input_as_handled()
 
+func _pausa_ensayo()->bool:
+	return mode=="combat" and is_instance_valid(scene._pause_menu) and not RunState.bestiario.is_empty()
+
 func _map_free()->bool:
 	if not scene.is_node_ready() or scene._transitioning or not is_instance_valid(scene.shell):return false
 	if scene.shell.modal.visible or scene.deck_viewer.visible:return false
@@ -375,9 +451,13 @@ func _map_free()->bool:
 	return true
 
 func use_device(id:int):
+	resume_pad = -1
+	waiting_pad = false
+	resume_guid = Input.get_joy_guid(id) if id in Input.get_connected_joypads() else ""
 	if id!=pad:pointer_at_switch=get_viewport().get_mouse_position()
 	pad=id
 	var device:=Input.get_joy_name(pad).to_lower()
 	if "dualsense" in device or "ps5" in device or "playstation" in device:names=["×","○","□","△","L1","R1","R2"]
 	elif "nintendo" in device or "switch" in device or "nyxi" in device:names=["B","A","Y","X","L","R","ZR"]
 	else:names=["×/A","○/B","□/X","△/Y","L1","R1","R2"]
+	if mode=="bestiario":scene.guia_mando(true,names)

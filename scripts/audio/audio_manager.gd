@@ -66,25 +66,66 @@ func _ready() -> void:
 
 	_audio_rng.randomize()
 
+# La Congregación dirige sus propios canales, sin una segunda pista de fondo.
+func _ring_context(context: String) -> bool:
+	return context in SCORE_162 or context in ["vals", "verde_coro"]
+
 func in_ring() -> bool:
-	return current_context in SCORE_162 or current_context == "vals"
+	return _ring_context(current_context)
+
+# Dos variaciones precargadas por escuela. Alternar sin consumir azar de combate.
+const GUARD_BANK = [
+	[preload("res://audio/v162/perfecto00.wav"), preload("res://audio/v162/perfecto01.wav")],
+	[preload("res://audio/v162/perfecto10.wav"), preload("res://audio/v162/perfecto11.wav")],
+	[preload("res://audio/v162/perfecto20.wav"), preload("res://audio/v162/perfecto21.wav")],
+	[preload("res://audio/v162/perfecto30.wav"), preload("res://audio/v162/perfecto31.wav")]
+]
+var guard_next := [0,0,0,0]
+
+func perfect_guard(school:int) -> void:
+	var player:AudioStreamPlayer=_players[_player_index % POOL_SIZE]
+	for candidate in _players:
+		if not candidate.playing:
+			player=candidate
+			break
+	_player_index+=1
+	if player.playing: player.stop()
+	player.bus=mix162.route("bloqueo")
+	player.stream=GUARD_BANK[school][guard_next[school]]
+	guard_next[school]=1-guard_next[school]
+	player.pitch_scale=1.0
+	player.volume_db=-5.0
+	player.play()
 
 func cue_162(key:String) -> void:
 	play("v162/"+key)
 
+const TOMAS_58 = ["mano","elegir","papel","robo","pesado","ataque","impacto","herida","escudo","bloqueo","grave","luz","eco0","eco1","eco2","eco3","piano0","piano1","piano2","piano3","piano4"]
+
+func _rutas_tomas(sound_name:String) -> Array[String]:
+	var base := "res://audio/" + sound_name
+	if sound_name.begins_with("v162/piano"):
+		return [base+".wav"]
+	return [base+"0.wav", base+"1.wav"]
+
+# Consultar el banco sin elegir variantes, reproducir ni cargar en el hilo principal.
+func pendientes_combate58() -> Array[String]:
+	var paths: Array[String] = []
+	for clave in TOMAS_58:
+		var key: String = "v162/"+clave
+		if not _sfx_variants.has(key):
+			paths.append_array(_rutas_tomas(key))
+	return paths
+
 func preparar_combate58() -> void:
-	# Mismo banco y selección de variantes. Preparar no reproduce ni consume azar.
-	for clave in ["mano","elegir","papel","robo","pesado","ataque","impacto","herida","escudo","bloqueo","grave","luz","eco0","eco1","eco2","eco3","piano0","piano1","piano2","piano3","piano4"]:
+	for clave in TOMAS_58:
 		_preparar_tomas("v162/"+clave)
 
 func _preparar_tomas(sound_name:String) -> void:
 	if not _sfx_variants.has(sound_name):
 		var takes:Array[AudioStream]=[]
-		if sound_name.begins_with("v162/piano"):
-			takes.append(load("res://audio/"+sound_name+".wav"))
-		else:
-			for i in 2:
-				takes.append(load("res://audio/"+sound_name+str(i)+".wav"))
+		for path in _rutas_tomas(sound_name):
+			takes.append(load(path))
 		_sfx_variants[sound_name]=takes
 
 func play(sound_name: String) -> void:
@@ -268,7 +309,7 @@ func set_context(context: String, immediate_entry: bool = false) -> void:
 			continuing = null
 		else:
 			_active_loops.erase(preserve)
-		stop_all(in_ring() and (context in SCORE_162 or context == "vals"))
+		stop_all(in_ring() and _ring_context(context))
 		current_context = context
 		if continuing:
 			_active_loops[preserve] = continuing
@@ -284,14 +325,16 @@ func set_context(context: String, immediate_entry: bool = false) -> void:
 	if context in ["rest","quiet_event"] and _crossfade_tweens.all(func(t): return not t.is_valid()): update_loop_params(MUSIC_REST,-20.0,1.0)
 
 func sync_sanity(threshold: int, ratio: float) -> void:
-	if in_ring():
+	if in_ring() or current_context in ["boss_intro", "boss"]:
 		var band:=4 if ratio<=0. else 3-clampi(floori(ratio*4.),0,3)
 		if band!=_mind_162:
 			if _mind_162>=0: cue_162("piano"+str(band))
 			_mind_162=band
 			mix162.shape(band)
 		return
-	mix162.shape(0)
+	if mix162.band >= 0:
+		_mind_162 = -1
+		mix162.reset()
 
 func _playback_stream(sound_name: String, looping: bool) -> AudioStream:
 	var original := _get_stream(sound_name)

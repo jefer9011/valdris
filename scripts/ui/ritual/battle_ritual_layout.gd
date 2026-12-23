@@ -14,7 +14,10 @@ var backdrop: BattleRitualBackdrop
 func setup(owner_combat: Node, owner_ui: CombatUI) -> void:
 	combat = owner_combat
 	ui = owner_ui
-	combat.ready.connect(_build,CONNECT_ONE_SHOT)
+	# Antes de que DebugMenuUI instale su contenedor de reserva.
+	combat.ready.connect(_skin_developer_tools, CONNECT_ONE_SHOT)
+	if not combat.has_meta(&"entrada_escalonada"):
+		combat.ready.connect(_build,CONNECT_ONE_SHOT)
 
 static func place(control: Control, rect: Rect2) -> void:
 	control.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -77,8 +80,12 @@ func _build() -> void:
 	_skin_detail()
 	_skin_player()
 	_skin_results()
-	_skin_developer_tools()
-	if faith: _folio()
+	if faith and combat.has_meta(&"entrada_escalonada"):
+		await get_tree().process_frame
+		if not is_inside_tree(): return
+	if faith:
+		await _folio()
+		if not is_inside_tree(): return
 	combat.sanity_manager.sanity_changed.connect(func(value): hint.visible = not faith and value >= 50)
 	get_viewport().size_changed.connect(reflow)
 	reflow()
@@ -192,6 +199,7 @@ func _caption(copy:String, font_size:int, color:Color, frame:Rect2, fill:Color, 
 
 const Metal=preload("res://scripts/ui/ritual/metal.gd")
 var reading
+var floating:Node2D
 var omen:Label
 var shade:ColorRect
 var gold_line:Label
@@ -265,6 +273,10 @@ func _folio() -> void:
 			btn.add_theme_font_override("font",ThemeDB.fallback_font)
 			btn.add_theme_font_size_override("font_size",19)
 			btn.add_theme_stylebox_override("hover",RitualDesign.reading_panel(Metal.GOLD,0))
+	# Dejar componer el encabezado antes de construir las tres pilas.
+	if combat.entrada_compleja():
+		await get_tree().process_frame
+		if not is_inside_tree(): return
 	shade=ColorRect.new()
 	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	shade.material=ShaderMaterial.new()
@@ -313,10 +325,12 @@ func _folio() -> void:
 	astro.mount(player.passive_icon,"passive")
 	player.passive_label.hide()
 	if player._passive_name:player._passive_name.hide()
-	var floating:=preload("res://scripts/ui/ritual/foothold.gd").new()
+	floating=preload("res://scripts/ui/ritual/foothold.gd").new()
 	hud.add_child(floating)
 	floating.setup(combat,name_plate)
-	_bind_encounter.call_deferred(mind)
+	# En la entrada escalonada el HUD se construye un fotograma antes que los actores.
+	if not combat.has_meta(&"entrada_escalonada"):
+		bind_encounter.call_deferred()
 	for pile in [ui.draw_pile_container,ui.discard_pile_container,spent]:
 		var tab:="AGOTADAS" if pile==spent else ("MAZO" if pile==ui.draw_pile_container else "DESCARTE")
 		var open:=Button.new()
@@ -440,8 +454,6 @@ func _skin_results() -> void:
 
 func _skin_developer_tools() -> void:
 	var debug: DebugMenuUI = combat.debug_menu
-	debug.panel.theme = RitualDesign.get_theme()
-	debug.panel.add_theme_stylebox_override("panel",RitualDesign.panel_style())
 	var inset: MarginContainer = debug.panel.get_node("Margin")
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -449,27 +461,38 @@ func _skin_developer_tools() -> void:
 	debug.panel.add_child(scroll)
 	inset.reparent(scroll,false)
 	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# El contenedor debe existir antes de _ajustar_panel. El tema de los
+	# botones espera a que se dibuje el primer fotograma bajo el velo.
+	if combat.entrada_compleja():
+		await get_tree().process_frame
+		if not is_inside_tree(): return
+		await get_tree().process_frame
+		if not is_inside_tree(): return
+	debug.panel.theme = RitualDesign.get_theme()
+	debug.panel.add_theme_stylebox_override("panel",RitualDesign.panel_style())
 	button_style(debug.toggle_btn)
 	debug.toggle_btn.add_theme_font_size_override("font_size",12)
 	for button in debug.panel.find_children("*","Button",true,false):
 		button_style(button)
 		button.add_theme_font_size_override("font_size",13)
 
-func _bind_encounter(mind:Control):
+func bind_encounter() -> void:
+	if is_instance_valid(reading): return
+	var mind:Control = combat.player_visual.sanity_bar_ui
 	reading=preload("res://scripts/ui/ritual/lectura.gd").new()
 	hud.add_child(reading)
 	reading.setup(combat)
 	var cisterna=combat.coro52 and RunState.run_metrics.get("cisterna57","")!=""
 	reading.explain(omen,"La cisterna del teatro" if cisterna else "Último augurio",_omen)
-	reading.explain(mind,"Cordura",func():return "Cordura  %d / %d\n"%[combat.sanity_manager.current_sanity,combat.sanity_manager.max_sanity]+Glosario.sanity_text(combat.sanity_manager.current_sanity))
+	reading.explain(mind,"Cordura",func():return "%d / %d\n"%[combat.sanity_manager.current_sanity,combat.sanity_manager.max_sanity]+Glosario.sanity_current(combat.sanity_manager.current_sanity))
 	faith.tooltip_text=""
 	reading.explain(faith,"Convicción",func():return conviction_help)
-	reading.explain(counters,"Luz y heridas",func():return "✦   Luz  %d/3   ·   Juicio la consume.\n◆   Heridas  %d/6   ·   Diezmo las consume.\n%s"%[combat.bv.luz,combat.bv.dolor,chain_help])
-	reading.explain(ui.energy_container,"Energía",func():return "Cada arco encendido equivale a 1 de energía. Arrastra una carta para apuntar. Doble clic si solo hay un objetivo válido. Mantén pulsado o usa el clic derecho para inspeccionarla.")
-	reading.explain(gold_line,"Anillo Verde",func():return combat.enemy.enemy_data.enemy_name if is_instance_valid(combat.enemy) else "Expedición de Clea")
+	reading.explain(counters,"Luz y Heridas",func():return "✦   Luz  %d/3   ·   Juicio la consume.\n◆   Heridas  %d/6   ·   Diezmo las consume.\n%s"%[combat.bv.luz,combat.bv.dolor,chain_help])
+	reading.explain(ui.energy_container,"Energía",func():return "Cada arco representa 1 de Energía. Jugar cartas consume Energía. Se recupera al inicio de cada turno propio.")
+	reading.explain(gold_line,"Anillo Verde",func():return combat.enemy.enemy_data.enemy_name if is_instance_valid(combat.enemy) else "Expedición")
 	hint.hide()
 	relic_heading.hide()
-	if not (combat.witness or combat.captain or combat.dancer or combat.harvest or combat.interpreter or (combat.ring and combat.ring.pack)):
+	if not (combat.witness or combat.captain or combat.dancer or combat.harvest or combat.interpreter or (combat.ring and (combat.ring.pack or combat.ring.has_method("siega") or combat.ring.has_method("hilvan") or combat.ring.has_method("glass_play")))):
 		var light:=preload("res://scripts/ui/ritual/claroscuro.gd").new()
 		light.battle=combat
 		backdrop.add_child(light)

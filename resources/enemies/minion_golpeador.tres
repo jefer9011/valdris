@@ -12,7 +12,7 @@ intentions = [
 		"name": "Golpear",
 		"type": "ATTACK",
 		"value": 8,
-		"description": "Hace 8 de daño",
+		"description": "Inflige 8 de daño",
 		"murmur": "..."
 	}
 ]

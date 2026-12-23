@@ -18,18 +18,18 @@ intentions = [
     "name": "Manos del polvo",
     "type": "ATTACK",
     "value": 7,
-    "description": "Hace 7 de daño."
+    "description": "Inflige 7 de daño."
   },
   {
     "name": "Sudario endurecido",
     "type": "BLOCK",
     "value": 5,
-    "description": "Gana 5 de Escudo."
+    "description": "Gana 5 de Bloqueo."
   },
   {
     "name": "Hambre del sepulcro",
     "type": "ATTACK",
     "value": 10,
-    "description": "Hace 10 de daño."
+    "description": "Inflige 10 de daño."
   }
 ]

@@ -46,7 +46,7 @@ func save_progression() -> Error:
 	return SaveManager.save_progression(current_slot, data)
 
 func add_stat(stat_name: String, amount: int) -> void:
-	if RunState.practice:return
+	if RunState.practice or RunState.dev_duel:return
 	if stats.has(stat_name):
 		stats[stat_name] += amount
 		stats_updated.emit(stat_name, stats[stat_name])
@@ -88,32 +88,51 @@ func finalize_run() -> void:
 	save_progression()
 	print("Progression: Run finalized. %d cards permanently unlocked." % newly_unlocked)
 
+# Las proezas del Anillo solo se inscriben en el Códice. Los cinco
+# juramentos conservan sus identificadores, umbrales y cartas de rescate.
+const JOURNAL := {
+	"AC_MARTIR": {"title":"Senda del Sufrimiento", "goal":"Cae en una expedición.", "stat":"runs_failed", "total":1, "feat":"Has caído en combate, pero tu sacrificio no ha sido en vano."},
+	"AC_BASTION": {"title":"Bastión del Ziguratt", "goal":"Acumula 100 de Bloqueo.", "stat":"total_block_gained", "total":100, "feat":"Donde cedió la piedra, tu escudo resistió."},
+	"AC_VERDUGO": {"title":"Cosecha Impía", "goal":"Derrota a 15 enemigos.", "stat":"enemies_killed", "total":15, "feat":"La tierra recuerda cada espada que cayó sobre ella."},
+	"AC_DESCENSO": {"title":"Abismo Dorado", "goal":"Entra 5 veces en el tramo del Ojo.", "stat":"times_insane", "total":5, "feat":"El vacío ya conoce tu nombre."},
+	"AC_DEVOTO": {"title":"Fe Inquebrantable", "goal":"Juega 50 cartas sagradas.", "stat":"sacred_cards_played", "total":50, "feat":"Queda una plegaria entre las ruinas."},
+	"AV_PERFECTO": {"title":"Ni una grieta", "goal":"Consigue un Bloqueo perfecto."},
+	"AV_PALIDO": {"title":"La espada en reposo", "goal":"Vence al Caballero Pálido.", "enemy":"palido"},
+	"AV_JAURIA": {"title":"Tras el último aullido", "goal":"Sobrevive a la jauría de sabuesos.", "enemy":"jauria"},
+	"AV_COSECHA": {"title":"La hoz vacía", "goal":"Vence al Cosechador.", "enemy":"cosechador"},
+	"AV_SEGADOR": {"title":"La tierra en barbecho", "goal":"Vence al Último Segador.", "enemy":"segador"},
+	"AV_ESPIGA": {"title":"El último surco", "goal":"Vence a la Espigadora de Ecos.", "enemy":"espigadora"},
+	"AV_COSTURA": {"title":"El cabo suelto", "goal":"Vence al Descosido.", "enemy":"descosido"},
+	"AV_VIDRIO": {"title":"Una ventana vacía", "goal":"Vence a la Portadora de Vidrio.", "enemy":"portadora"},
+	"AV_LENGUA": {"title":"Lengua muerta", "goal":"Vence a la Intérprete del Umbral.", "enemy":"interprete"},
+	"AV_TESTIGO": {"title":"Sin hilos", "goal":"Libera al Testigo de la Obra.", "enemy":"testigo"},
+	"AV_CAPITAN": {"title":"Duelo de honor", "goal":"Vence al Capitán del Velo.", "enemy":"capitan"},
+	"AV_JUEZ": {"title":"El peso del silencio", "goal":"Vence al Juez de Lutos.", "enemy":"pesador"},
+	"AV_VALS": {"title":"Se detuvo el vals", "goal":"Vence al Bailarín del Velo.", "enemy":"bailarin"},
+	"AV_CORO": {"title":"El teatro en silencio", "goal":"Vence a las siete máscaras de La Congregación.", "enemy":"la_congregacion"},
+}
+
 func _check_achievements() -> void:
-	# AC_MARTIR
-	if stats.get("runs_failed", 0) >= 1 and not unlocked_achievements.has("AC_MARTIR"):
-		_unlock_achievement("AC_MARTIR", "Senda del Sufrimiento", 
-			"Has caído en combate, pero tu sacrificio no ha sido en vano.",
-			_get_achievement_cards("AC_MARTIR"))
-	# AC_BASTION
-	if stats.get("total_block_gained", 0) >= 100 and not unlocked_achievements.has("AC_BASTION"):
-		_unlock_achievement("AC_BASTION", "Bastión del Ziguratt", 
-			"Tu defensa es inquebrantable como las murallas de Ur.",
-			_get_achievement_cards("AC_BASTION"))
-	# AC_VERDUGO
-	if stats.get("enemies_killed", 0) >= 15 and not unlocked_achievements.has("AC_VERDUGO"):
-		_unlock_achievement("AC_VERDUGO", "Cosecha Impía", 
-			"La sangre de tus enemigos fertiliza las arenas.",
-			_get_achievement_cards("AC_VERDUGO"))
-	# AC_DESCENSO
-	if stats.get("times_insane", 0) >= 5 and not unlocked_achievements.has("AC_DESCENSO"):
-		_unlock_achievement("AC_DESCENSO", "Abismo Dorado", 
-			"Has mirado al vacío tantas veces que el vacío ahora te saluda.",
-			_get_achievement_cards("AC_DESCENSO"))
-	# AC_DEVOTO
-	if stats.get("sacred_cards_played", 0) >= 50 and not unlocked_achievements.has("AC_DEVOTO"):
-		_unlock_achievement("AC_DEVOTO", "Fe Inquebrantable", 
-			"Tu devoción resuena en los templos olvidados.",
-			_get_achievement_cards("AC_DEVOTO"))
+	for id in ACHIEVEMENT_CARDS:
+		if id in unlocked_achievements: continue
+		var record:Dictionary = JOURNAL[id]
+		if stats.get(record.stat, 0) >= record.total:
+			_unlock_achievement(id, record.title, record.feat, _get_achievement_cards(id))
+
+func record_green_victory(path:String, seven_masks:bool) -> void:
+	var rival := path.get_file().get_basename()
+	if rival == "la_congregacion" and not seven_masks: return
+	for id in JOURNAL:
+		if JOURNAL[id].get("enemy","") == rival and not rival.is_empty():
+			inscribe(id)
+			return
+
+func inscribe(id:String) -> void:
+	if RunState.practice or RunState.dev_duel or not preload("res://scripts/map/verde.gd").green(): return
+	if id in unlocked_achievements or not JOURNAL.has(id) or ACHIEVEMENT_CARDS.has(id): return
+	unlocked_achievements.append(id)
+	achievement_unlocked.emit(id, JOURNAL[id].title)
+	save_progression()
 
 func _unlock_achievement(id: String, title: String, feat: String, card_ids: Array[String]) -> void:
 	unlocked_achievements.append(id)

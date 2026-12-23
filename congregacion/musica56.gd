@@ -17,6 +17,7 @@ func iniciar():
 		pista.loop=true
 		pista.loop_offset=4.
 		var canal=AudioStreamPlayer.new()
+		canal.bus=AudioManager.mix162.SCORE
 		canal.stream=pista
 		canal.volume_db=-80.
 		add_child(canal)

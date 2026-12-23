@@ -22,19 +22,19 @@ intentions = [
     "name": "Decretar",
     "type": "ATTACK_DEBUFF",
     "value": 7,
-    "description": "Hace 7 de daño y aplica 1 de Vulnerable.",
+    "description": "Inflige 7 de daño y aplica 1 de Vulnerable.",
     "vulnerable": 1
   },
   {
     "name": "Absolver",
     "type": "BLOCK",
     "value": 10,
-    "description": "Gana 10 de Escudo."
+    "description": "Gana 10 de Bloqueo."
   },
   {
     "name": "Ejecutar la Sentencia",
     "type": "ATTACK",
     "value": 11,
-    "description": "Hace 11 de daño."
+    "description": "Inflige 11 de daño."
   }
 ]

@@ -9,7 +9,7 @@ art_texture = ExtResource("2")
 enemy_name = "Penitente del Bronce"
 combat_role = "Penitente"
 max_health = 30
-tactical_hint = "Inmune a todo daño directo. Cada impacto recibido le da +1 de Fuerza. Solo pierde vida por la cantidad de su ataque absorbida por tu Escudo. Ignorar Escudo no evita su inmunidad."
+tactical_hint = "Inmune a todo daño directo. Cada impacto recibido le da +1 de Fuerza. Solo pierde vida por la cantidad de su ataque absorbida por el Bloqueo. Ignorar Bloqueo no evita su inmunidad."
 second_wind = 0
 shield_penitent = true
 intentions = [
@@ -17,18 +17,18 @@ intentions = [
     "name": "Primera penitencia",
     "type": "ATTACK",
     "value": 6,
-    "description": "Hace 6 de daño. El daño absorbido por tu Escudo se le devuelve."
+    "description": "Inflige 6 de daño. El daño absorbido por el Bloqueo se le devuelve."
   },
   {
     "name": "Azote del bronce",
     "type": "ATTACK",
     "value": 10,
-    "description": "Hace 10 de daño. El daño absorbido por tu Escudo se le devuelve."
+    "description": "Inflige 10 de daño. El daño absorbido por el Bloqueo se le devuelve."
   },
   {
     "name": "Peso de la culpa",
     "type": "ATTACK",
     "value": 8,
-    "description": "Hace 8 de daño. El daño absorbido por tu Escudo se le devuelve."
+    "description": "Inflige 8 de daño. El daño absorbido por el Bloqueo se le devuelve."
   }
 ]

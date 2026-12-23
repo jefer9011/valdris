@@ -30,7 +30,7 @@ func setup(c,caption:Label):
 func _impact(lost:int,blocked:int):
 	if lost+blocked<=0:return
 	var path:="acero"
-	if combat.harvest:path="espiga"
+	if combat.harvest or (combat.ring and combat.ring.has_method("siega")):path="espiga"
 	elif combat.dancer:path="sangre"
 	elif combat.captain:
 		# La X está en el atlas. Aquí solo añadimos chispas y el arco de bloqueo.
@@ -40,7 +40,7 @@ func _impact(lost:int,blocked:int):
 		path="oro"
 	elif combat.witness or combat.interpreter:path="umbral"
 	elif combat.ring and combat.ring.pack:path="tinta"
-	elif combat.ring and combat.enemy.current_intention_index%3==2:path="rayo"
+	elif combat.ring and not combat.ring.has_method("hilvan") and not combat.ring.has_method("glass_play") and combat.enemy.current_intention_index%3==2:path="rayo"
 	var clea=combat.player_visual.clea
 	hits.append([0.0,clea.to_global(clea.follow)+Vector2(97 if blocked else 28,-93 if path=="tinta" else -175),path,blocked>0,lost+blocked])
 
@@ -49,7 +49,10 @@ func _process(dt:float):
 	var foot:Vector2=clea.to_global(clea.follow)
 	var left:=clampf(foot.x,198,1310)
 	var right:=1840.0
-	if combat.ring and combat.ring.pack:
+	# El retrato clásico ya contiene su propia vida y sus estados.
+	if not RunState.bestiario.is_empty() and is_instance_valid(combat.enemy) and combat.enemy.visible:
+		marks.clear()
+	elif combat.ring and combat.ring.pack:
 		var ordered:=[]
 		for i in 3:
 			if combat.ring.living(i): ordered.append(i)
@@ -73,7 +76,7 @@ func _process(dt:float):
 	queue_redraw()
 
 const STATUS_ICON=preload("res://scenes/ui/components/status_icon.tscn")
-const BOSS_TINTS:={"coda":Color("ff8874"),"fury":Color("ff6a4d"),"mirror":Color("efcf86"),"charged":Color("f7d46b"),
+const BOSS_TINTS:={"mirror_broken":UITokens.CAT_DEBUFF,"coda":Color("ff8874"),"fury":Color("ff6a4d"),"mirror":Color("efcf86"),"charged":Color("f7d46b"),
 	"taunt":Color("9fd9a0"),"late_reap":Color("ec9b35"),"desperate":Color("ff6a4d"),"phase_two":Color("c9a2ff"),
 	"voices":Color("e4d3ff"),"core":Color("99dedb")}
 ## Estados propios de cada jefe. Un valor de -1 dibuja el icono sin número.
@@ -84,6 +87,7 @@ func _boss_states(model)->Array:
 		var k=combat.captain
 		if k.anger:states.append(["fury",-1])
 		if k.mirror():states.append(["mirror",-1])
+		elif k.phase == 3 and k.broken:states.append(["mirror_broken",-1])
 		if k.charged:states.append(["charged",-1])
 		if k.streak>0:states.append(["taunt",k.streak])
 	if combat.harvest and not combat.harvest.pack:

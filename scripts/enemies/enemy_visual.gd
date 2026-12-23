@@ -373,14 +373,15 @@ func get_intent_description(intent: Dictionary) -> String:
 				remaining_health = result.health
 				blocked += result.blocked
 				lost += result.lost
-			text += "%d golpes de %d (%d total). %d absorbidos por bloqueo; %d de vida." % [hits,value,hits*value,blocked,lost] if hits > 1 else "%d de daño. %d absorbidos por bloqueo; %d de vida." % [value,blocked,lost]
-			if intent.type == "ATTACK_DRAIN": text += " Recupera hasta %d de vida, solo por daño que atraviese el escudo." % mini(int(intent.get("heal",value)),value)
+			text += "%d golpes de %d de daño." % [hits,value] if hits>1 else "%d de daño." % value
+			if blocked>0: text += " Bloqueo total." if lost==0 else " Bloqueo: %d · El objetivo pierde %d de vida." % [blocked,lost]
+			if intent.type == "ATTACK_DRAIN": text += " Recupera hasta %d de vida, solo por daño que atraviese el Bloqueo." % mini(int(intent.get("heal",value)),value)
 			if ignores: text += " IGNORA BLOQUEO."
-			elif DamageRules.intent_pierce(intent) > 0: text += " ROMPE ESCUDO: tu bloqueo no cubre %d de cada golpe." % DamageRules.intent_pierce(intent)
-			if enemy_data.shield_penitent: text += " El escudo que absorba este golpe le devuelve esa misma cantidad de daño."
+			elif DamageRules.intent_pierce(intent) > 0: text += " Perforación · %d de daño de cada golpe atraviesan el Bloqueo." % DamageRules.intent_pierce(intent)
+			if enemy_data.shield_penitent: text += " El Bloqueo devuelve el daño absorbido."
 
 		"SANITY_DAMAGE", "SANITY_ATTACK":
-			text += "Pierdes %d de Cordura; no es daño de vida y no consume bloqueo." % value
+			text += "El objetivo pierde %d de Cordura y conserva su vida y su Bloqueo." % value
 		_:
 			text += intent.get("description", "")
 	if intent.get("vulnerable", 0) > 0: text += " Aplica %d de Vulnerable." % intent.vulnerable
@@ -423,7 +424,7 @@ func _update_mechanic_display() -> void:
 	mechanic_label.text = ""
 	mechanic_label.add_theme_color_override("font_color",CombatPalette.SECONDARY)
 	if enemy_data.shield_penitent:
-		mechanic_label.text = "INMUNE · TU ESCUDO LO HIERE · ATACAR: +1 FUE"
+		mechanic_label.text = "INMUNE · EL BLOQUEO LO HIERE · ATACAR: +1 FUE"
 		mechanic_label.add_theme_font_size_override("font_size",11)
 		mechanic_label.add_theme_color_override("font_color",CombatPalette.STRENGTH)
 	elif is_downed:
@@ -471,11 +472,11 @@ func _update_intention_ui() -> void:
 		"DEBUFF": intent_icon.text = "VULNERABLE"
 		"DEBUFF_WEAK": intent_icon.text = "DÉBIL"
 		"BUFF": intent_icon.text = "FUERZA"
-		"BLOCK", "SUMMON_AND_BLOCK": intent_icon.text = "ESCUDO"
+		"BLOCK", "SUMMON_AND_BLOCK": intent_icon.text = "BLOQUEO"
 		"SANITY_DAMAGE", "SANITY_ATTACK": intent_icon.text = "CORDURA"
 		"REVIVE_SELF": intent_icon.text = "REVIVIR"
 		"REANIMATE": intent_icon.text = "ALZAR / CURAR"
-		"GUARD_ALL": intent_icon.text = "ESCUDO ALIADO"
+		"GUARD_ALL": intent_icon.text = "BLOQUEO ALIADO"
 	var color := CombatPalette.intention(intent.type)
 	intent_icon.add_theme_color_override("font_color",color)
 	intent_value.add_theme_color_override("font_color",color)

@@ -29,6 +29,13 @@ var _target_visible: bool = false
 var _opacity: float = 0.0
 # Posición relativa y escala de la cuenca en la pintura del encuentro.
 var stage_socket := Vector3(.5,.48,1.)
+# Centros, anchuras y ángulos en el lienzo de la batalla. No son objetivos.
+const RIFTS := [Vector4(.382,.224,368.,-.26), Vector4(.61,.159,248.,.17), Vector4(.492,.327,210.,-.37)]
+const THRESHOLDS := [50,25,12]
+var rifts:Array[TextureRect]=[]
+var openings:=[0.,0.,0.]
+var sanity_value:=100
+var field_gaze:=Vector2.ZERO
 var _eye_center: Vector2 = Vector2.ZERO
 var _eye_scale: float = 1.0
 var _pupil_offset: Vector2 = Vector2.ZERO
@@ -47,7 +54,6 @@ var _motes: Array[Vector4] = []
 var _rng := RandomNumberGenerator.new()
 
 var socket_paint:TextureRect
-var flow:ShaderMaterial
 var velocity:=Vector2.ZERO
 var focus_point:=Vector2.ZERO
 const FOCUS_DURATION:=.52
@@ -56,16 +62,23 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rng.seed = 44319
 	if RunState.letania:
-		socket_paint=TextureRect.new()
-		socket_paint.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		socket_paint.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		socket_paint.texture=preload("res://art/trigo/abismo.png")
-		socket_paint.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		flow=ShaderMaterial.new()
-		flow.shader=preload("res://scripts/ui/ritual/mirada.gdshader")
-		socket_paint.material=flow
-		socket_paint.show_behind_parent=true
-		add_child(socket_paint)
+		stage_socket = Vector3(.39,.217,.27)
+		for i in RIFTS.size():
+			var slit:=TextureRect.new()
+			slit.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			slit.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+			slit.texture=preload("res://art/trigo/abismo.png")
+			slit.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			var mat:=ShaderMaterial.new()
+			mat.shader=preload("res://scripts/ui/ritual/mirada.gdshader")
+			mat.set_shader_parameter("salt",float(i)*7.21)
+			mat.set_shader_parameter("painting",slit.texture)
+			slit.material=mat
+			slit.show_behind_parent=true
+			slit.hide()
+			add_child(slit)
+			rifts.append(slit)
+		socket_paint=rifts[0]
 	else:
 		_build_geometry()
 	_update_layout()
@@ -73,6 +86,7 @@ func _ready() -> void:
 	set_process(false)
 
 func set_sanity(value: int) -> void:
+	sanity_value=value
 	_target_menace = 0.2 + 0.8 * clampf((50.0 - float(value)) / 50.0, 0.0, 1.0)
 	presence = Presence.DOMINION if value <= 0 else (Presence.RAVENOUS if value < 25 else Presence.WATCHING)
 
@@ -118,6 +132,35 @@ func _update_layout() -> void:
 	_eye_center = viewport * Vector2(stage_socket.x,stage_socket.y)
 	_eye_scale = stage_socket.z * clampf(minf(viewport.x / 1920.0, viewport.y / 1080.0), 0.55, 1.3)
 
+func _update_rifts(delta:float) -> void:
+	var view:=get_viewport_rect().size
+	for i in rifts.size():
+		var slit:=rifts[i]
+		var zone:Vector4=RIFTS[i]
+		var called:bool=_target_visible and sanity_value<THRESHOLDS[i]
+		if i>0 and openings[i-1]<.56:called=false
+		openings[i]=move_toward(openings[i],1. if called else 0.,delta*(.69-.09*i if called else 1.8))
+		slit.visible=openings[i]>.001
+		if not slit.visible:continue
+		var width:=zone.z*minf(view.x/1920.,view.y/1080.)
+		if i==0:width*=clampf(stage_socket.z/.27,.68,1.05)
+		slit.size=Vector2(width,width*.41)
+		slit.pivot_offset=slit.size*.5
+		var center:=view*Vector2(zone.x,zone.y)
+		if stage_socket.x > .435:
+			center=view*(Vector2(.327,.153) if i==1 else Vector2(.64,.296))
+		slit.position=(_eye_center if i==0 else center)-slit.pivot_offset
+		slit.rotation=zone.w
+		slit.modulate.a=_opacity*intensity
+		var mat:=slit.material as ShaderMaterial
+		var gaze:=(_pupil_offset/MAX_GAZE+field_gaze*.38).rotated(-zone.w)
+		mat.set_shader_parameter("gaze",gaze.limit_length(1.))
+		mat.set_shader_parameter("clock",_pulse_time)
+		mat.set_shader_parameter("aperture",smoothstep(0.,1.,openings[i]))
+		mat.set_shader_parameter("blink",_opening if i==0 else .81)
+		mat.set_shader_parameter("hunger",_menace)
+		mat.set_shader_parameter("shock",_crack_flash)
+
 func _build_geometry() -> void:
 	# RNG local: el aspecto no depende de cuántas cartas se hayan barajado.
 	for i in 180:
@@ -152,6 +195,9 @@ func _process(delta: float) -> void:
 	_update_layout()
 	_opacity = move_toward(_opacity, (0.55 + 0.45 * _target_menace) if _target_visible else 0.0, delta * (0.55 if _target_visible else 1.8))
 	if not _target_visible and _opacity <= 0.001:
+		for i in rifts.size():
+			openings[i]=0.
+			rifts[i].hide()
 		hide()
 		set_process(false)
 		queue_redraw()
@@ -200,13 +246,7 @@ func _process(delta: float) -> void:
 		var dt:=minf(delta,.033)
 		velocity+=((target-_pupil_offset)*105.-velocity*17.)*dt
 		_pupil_offset=(_pupil_offset+velocity*dt).limit_length(MAX_GAZE+4.)
-		socket_paint.size=Vector2(1120,655)*_eye_scale*(1.+.08*_dominion)
-		socket_paint.position=_eye_center-socket_paint.size*.5
-		socket_paint.modulate.a=_opacity*intensity
-		flow.set_shader_parameter("gaze",_pupil_offset*Vector2(.0038,.0048))
-		flow.set_shader_parameter("clock",_pulse_time)
-		flow.set_shader_parameter("aperture",_opening*smoothstep(0.,.55,_opacity)*(1.-.48*_crack_flash))
-		flow.set_shader_parameter("hunger",_menace)
+		_update_rifts(delta)
 	else:
 		_pupil_offset = _pupil_offset.lerp(target,1.0 - exp(-delta * 4.0)).limit_length(MAX_GAZE + 4.0)
 	queue_redraw()
@@ -233,18 +273,18 @@ func _draw() -> void:
 	if _opacity <= 0.001: return
 	var a := _opacity * intensity
 	if socket_paint:
-		# Flujo orbital V162, achatado según la inclinación de la cuenca.
-		var phase:=_pulse_time*TAU/8.
-		for i in 53:
-			var u:=fposmod(i*.754877666+_pulse_time*(2. if i%2 else 3.)/8.,1.)
-			var angle:=-phase*(1. if i%2 else 2.)+i*5.67-.87*u
-			var r:=443.-245.*u+45.*sin(3.*angle+phase)+20.*cos(i*6.87)
-			var pos:=_eye_center+Vector2(cos(angle),sin(angle)*.39).rotated(-.37)*r*_eye_scale
-			var flare:=pow(.5+.5*sin(phase*(i%4+3)+i*2.81),5.)
-			var light:=a*sin(u*PI)*(.42+.58*flare)*_opening
-			var radius:=maxf(.7,_eye_scale*(2.+i%5+flare*4.))
-			draw_circle(pos,radius*2.6,Color(.87,.38,.07,light*.14))
-			draw_circle(pos,radius,Color(1.,.77,.41,light),true,-1,true)
+		# Polvo arrastrado hacia cada abertura, sin órbitas rígidas.
+		for i in rifts.size():
+			var slit:=rifts[i]
+			if not slit.visible:continue
+			for j in 14:
+				var t:=fposmod(j*.618+_pulse_time*(.14+.033*(j%4)),1.)
+				var dx:=sin(13.27*j+i)*(.52-.22*t)
+				var dy:=(.31-.22*t)*cos(j*5.+i)+.03*sin(5.*t+j)
+				var at:=slit.position+slit.pivot_offset+(slit.size*Vector2(dx,dy)).rotated(slit.rotation)
+				var glow:float=a*openings[i]*sin(t*PI)
+				draw_circle(at,2.5,Color(.85,.41,.1,glow*.14))
+				draw_circle(at,.67+.28*(j%3),Color(1.,.76,.39,glow*.85),true,-1,true)
 		_draw_focus(a)
 		return
 	var ember := GOLD.lerp(Color(0.95,0.18,0.065),_dominion*0.85)

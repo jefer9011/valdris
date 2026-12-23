@@ -160,11 +160,10 @@ func setup(b):
 	fx=Node2D.new()
 	add_child(fx)
 	fx.draw.connect(paint)
-	var ref=RitualDesign.label("",24,GOLD,true)
-	font=ref.get_theme_font("font")
-	ref.free()
-	AudioManager.stop_all()
+	font=RitualDesign.heading_font()
+	AudioManager.set_context("verde_coro")
 	piano=AudioStreamPlayer.new()
+	piano.bus=AudioManager.mix162.SCORE
 	add_child(piano)
 	var pieza=load("res://congregacion/audio/Ostinato.wav").duplicate()
 	pieza.loop_mode=AudioStreamWAV.LOOP_FORWARD
@@ -402,6 +401,8 @@ func cerrar(victoria:bool):
 	fade.tween_property(self,"modulate:a",0.,.65)
 	if victoria:sound("salida",-9.)
 	await fade.finished
+	for player in musica56.canales+[song,piano]:
+		player.stop()
 	hide()
 
 func score(track):
@@ -412,6 +413,7 @@ func score(track):
 		tween.tween_property(old,"volume_linear",0.,1.1)
 		tween.tween_callback(old.queue_free)
 	song=AudioStreamPlayer.new()
+	song.bus=AudioManager.mix162.SCORE
 	add_child(song)
 	song.stream=pistas58[track].duplicate()
 	song.stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
@@ -425,6 +427,7 @@ func sound(key,db):
 	if not pistas58.has(key):return
 	var p=AudioStreamPlayer.new()
 	add_child(p)
+	p.bus=AudioManager.mix162.FX
 	p.volume_db=db
 	p.stream=pistas58[key]
 	p.finished.connect(p.queue_free)
@@ -587,11 +590,11 @@ func intencion57()->Dictionary:
 	elif cmd.type=="SANITY_ATTACK":
 		icono="eye"
 		cifra="−"+cifra
-		detalle="Clea pierde %d de cordura. El bloqueo permanece intacto."%valor
+		detalle="El objetivo pierde %d de Cordura y conserva su Bloqueo."%valor
 		if cmd.has("weak"):detalle+=" Aplica %d de Débil."%cmd.weak
 	elif cmd.type=="SUMMON_AND_BLOCK":
 		icono="guard"
-		detalle="La Congregación gana %d de bloqueo."%valor
+		detalle="La Congregación gana %d de Bloqueo."%valor
 		if summons and not c.minions_alive:detalle+=" Invoca al coro."
 	elif cmd.type=="ATTACK_MULTI":cifra+=" × "+str(cmd.hits)
 	elif cmd.type=="ATTACK_IGNORE_BLOCK":cifra+=" !"

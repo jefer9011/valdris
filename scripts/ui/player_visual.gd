@@ -42,8 +42,13 @@ func _ready() -> void:
 	$VBox/StatusRow.move_child(_passive_name,1)
 	play_idle()
 	passive_hover_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# Solo la corona: los estados de al lado tienen su propio tooltip.
-	passive_hover_area.offset_right = 0
+	# El HUD compacto oculta el nombre. En el clásico se incluye en el área de lectura.
+	if RunState.letania:
+		passive_hover_area.offset_right = 0
+	else:
+		_passive_name.custom_minimum_size.x = 102
+		_passive_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		passive_hover_area.offset_right = 108
 	passive_hover_area.focus_mode = Control.FOCUS_ALL
 	passive_hover_area.mouse_default_cursor_shape = Control.CURSOR_HELP
 	passive_hover_area.focus_entered.connect(_on_passive_hovered)
@@ -55,14 +60,14 @@ func update_passive_icon(threshold: int) -> void:
 	if RunState.letania:
 		passive_label.text = "◇"
 		current_passive_title = "LETANÍA"
-		current_passive_desc = "Cada turno enemigo cuesta 3 de cordura, o 7 si te hiere. Con 50 o más, Plegaria Menor prepara Convicción."
+		current_passive_desc = "Cada turno enemigo cuesta 3 de Cordura o 7 si se pierde vida. Con 50 o más de Cordura, Plegaria Menor prepara Convicción si hay carga."
 		if _passive_name: _passive_name.text = current_passive_title
 		return
 	match threshold:
 		0: # DORADO
 			passive_label.text = "◈"
 			current_passive_title = "CONVICCIÓN"
-			current_passive_desc = "La primera carta que juegas cada turno cuesta 1 de energía menos."
+			current_passive_desc = "La primera carta de cada turno cuesta 1 de Energía menos."
 			passive_label.modulate = Color(0.92, 0.76, 0.35)
 		1: # MURMULLOS
 			passive_label.text = "◇"
@@ -72,12 +77,12 @@ func update_passive_icon(threshold: int) -> void:
 		2: # RABIA
 			passive_label.text = "ᚠ"
 			current_passive_title = "FURIA"
-			current_passive_desc = "La rabia consume la precaución. Ganas +1 de FUERZA, pero Convicción se desvanece."
+			current_passive_desc = "La rabia otorga 1 de Fuerza y anula Convicción."
 			passive_label.modulate = Color.ORANGE_RED
 		3: # LOCURA
 			passive_label.text = "👁"
 			current_passive_title = "LOCURA"
-			current_passive_desc = "Impulso Ciego: Juegas una carta gratis al azar por turno.\nMente Fracturada: Una carta de tu mano se bloquea."
+			current_passive_desc = "Impulso Ciego · El Ojo juega una carta al azar gratis por turno.\nMente Fracturada · Una carta de la mano queda sellada."
 			passive_label.modulate = Color(0.6, 0.4, 0.8)
 
 	if _passive_name: _passive_name.text = current_passive_title

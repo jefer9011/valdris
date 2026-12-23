@@ -32,7 +32,6 @@ func _show_rescue_summary() -> void:
 
 var card_scene = preload("res://scenes/cards/card_visual.tscn")
 var targeting_line_scene = preload("res://scenes/ui/targeting_line.tscn")
-var tooltip_scene = preload("res://scenes/ui/tooltip.tscn")
 var relic_bar_scene = preload("res://scenes/ui/components/relic_bar.tscn")
 var enemy_scene = preload("res://scenes/enemies/enemy_visual.tscn")
 const PopupType = preload("res://scripts/ui/components/damage_popup.gd").Type
@@ -41,11 +40,16 @@ const MAX_HAND_SIZE: int = 10
 
 var targeting_line: TargetingLine
 var current_target: Node = null
-var active_tooltips: Array[Tooltip] = []
+var _tooltip_anchor:Control
+var _tooltip_point:Control
+var active_tooltips:Array[Control]:
+	get:
+		if is_instance_valid(_tooltip_anchor) and _tooltip_anchor==TooltipManager.anchor:
+			return TooltipManager.panels
+		return []
 var active_powers: Array[Dictionary] = [] # [{ "data": CardData, "duration": int }]
 var delayed_effects: Array[Dictionary] = [] # [{ "type": String, "amount": int, "source": String }]
 var inspector := preload("res://scripts/ui/combat_card_inspector.gd").new()
-var _tooltip_generation := 0
 var _tooltip_owner: Control
 var _skip_intro_callable: Callable
 var codex_ui: CodexUI = null
@@ -110,6 +114,7 @@ func _siete_mascaras() -> bool:
 	return Green.green() and RunState.current_enemy_path == CONGREGACION and RunState.run_metrics.has("coro_seed")
 
 func _pasar_a_la_cisterna() -> void:
+	if escucha: escucha.llegar_al_agua()
 	# El mismo nodo de jefe encadena dos combates con un solo premio al final.
 	RunState.record_metric("combat_won", {"turns": turn_count, "sanity": sanity_manager.current_sanity, "offered": []})
 	RunState.player_current_health = player_current_health
@@ -127,6 +132,8 @@ func _pasar_a_la_cisterna() -> void:
 var witness
 var escucha
 var epilogue
+const Precision = preload("res://scripts/combat/precision.gd")
+var precision := Precision.new()
 var turn_count: int = 0
 var cards_played_this_turn: int = 0
 var sanity_manager: SanityManager
@@ -162,7 +169,7 @@ func _refresh_letania() -> void:
 	var layout := combat_ui.ritual_layout
 	if layout.counters:
 		layout.counters.text="Luz  %d/3    Heridas  %d/6%s"%[bv.luz,bv.dolor,(" · Sello" if bv.serena else "")+(" · Ascua" if bv.ascua else "")]
-	layout.conviction_help="Plegaria Menor prepara Convicción si terminas con 50 o más de cordura. Si la carga está vacía, la recuperas una vez por combate.\nF prepara o cancela el descuento. Tu próxima carta de coste positivo este turno cuesta 1 menos."
+	layout.conviction_help="Plegaria Menor prepara Convicción si al resolverse quedan al menos 50 de Cordura. Puede recuperar una carga agotada una vez por combate.\nF prepara o cancela el descuento de 1 de Energía para la siguiente carta de coste positivo del turno."
 	if using_pad:layout.conviction_help=layout.conviction_help.replace("F prepara",controller.names[3]+" prepara")
 	layout.chain_help="Pira +%d · Represalia +%d · Golpe +%d · Avanzar +%d · Égida +%d"%[3*mini(3,deck_manager.exhaust_pile.size()),mini(bv.salvado,9),4 if bv.fe else 0,5 if bv.martirio else 0,5 if bv.herejia else 0]
 	button.add_theme_color_override("font_disabled_color",Color("#ccb895"))
@@ -197,6 +204,16 @@ var sanity_material: ShaderMaterial
 var murmur_timer: Timer
 
 func _ready() -> void:
+	if has_meta(&"entrada_escalonada"):
+		process_mode = Node.PROCESS_MODE_DISABLED
+		# No dibujar los retratos de reserva y controles antiguos bajo el velo.
+		hide()
+		$UILayer.hide()
+		$DistortedUILayer.hide()
+		await get_tree().process_frame
+		if not is_inside_tree(): return
+		await get_tree().process_frame
+		if not is_inside_tree(): return
 	preload("res://scripts/ui/mando.gd").attach(self,"combat")
 	_cache_codex_ui()
 
@@ -204,7 +221,6 @@ func _ready() -> void:
 	var enemy_res: EnemyData = null
 	if not RunState.current_enemy_path.is_empty():
 		enemy_res = load(RunState.current_enemy_path)
-	
 	if not enemy_res:
 		var enemies_pool: Array[String] = [
 			"res://resources/enemies/el_cosechador.tres",
@@ -299,7 +315,12 @@ func _ready() -> void:
 	targeting_line.target_changed.connect(_on_damage_preview_target_changed)
 	add_child(targeting_layer)
 
-	_initialize_combat.call_deferred(is_restoring)
+	if has_meta(&"entrada_escalonada"):
+		# Reservar un fotograma para el HUD después de crear los nodos base.
+		# La partida y el primer robo esperan al HUD, ocultos por el velo.
+		_prepare_presentation.call_deferred(is_restoring)
+	else:
+		_initialize_combat.call_deferred(is_restoring)
 	if RunState.practice and not RunState.dev_duel:
 		lesson=preload("res://scripts/combat/aprendizaje.gd").new()
 		add_child(lesson)
@@ -419,7 +440,36 @@ func _ready() -> void:
 	if enemy_res and enemy_res.phase_two_health_ratio > 0 and not is_restoring and not _siete_mascaras():
 		AudioManager.play(AudioManager.SFX_BOSS_INTRO)
 
-func _initialize_combat(is_restoring: bool) -> void:
+func entrada_compleja() -> bool:
+	return has_meta(&"entrada_escalonada") and (_siete_mascaras() or RunState.current_enemy_path == "res://glass/portadora.tres")
+
+func _prepare_presentation(is_restoring: bool) -> void:
+	# El escenario, la interfaz y los actores se preparan bajo el mismo velo.
+	await get_tree().process_frame
+	if not is_inside_tree(): return
+	show()
+	$UILayer.show()
+	$DistortedUILayer.show()
+	if RunState.current_enemy_path == "res://glass/portadora.tres":
+		preload("res://glass/portadora.gd").anticipar_cristal(self)
+	elif _siete_mascaras():
+		preload("res://congregacion/preparacion58.gd").anticipar(self)
+	await combat_ui.ritual_layout._build()
+	# Dejar que el HUD termine su primera composición antes de montar el grupo.
+	await get_tree().process_frame
+	if not is_inside_tree(): return
+	# Los dos escenarios con materiales complejos se dibujan una vez antes
+	# del primer robo. El velo y el bloqueo de entrada siguen activos.
+	var separate_deal := not is_restoring and entrada_compleja()
+	if not separate_deal:
+		process_mode = Node.PROCESS_MODE_INHERIT
+	await _initialize_combat(is_restoring, separate_deal)
+	if not is_inside_tree(): return
+	remove_meta(&"entrada_escalonada")
+
+const Bestiario = preload("res://scripts/combat/bestiario.gd")
+
+func _initialize_combat(is_restoring: bool, separate_deal: bool = false) -> void:
 	if not is_inside_tree():return
 	# FSM + deck: normal start or restore from save
 	bv.carga = RunState.letania and RunState.player_current_sanity > 0
@@ -441,11 +491,28 @@ func _initialize_combat(is_restoring: bool) -> void:
 		add_child(dancer)
 		move_child(dancer, $EnemyContainer.get_index()+1)
 		dancer.setup(self, is_restoring)
-	if RunState.current_enemy_path in ["res://resources/umbral/palido.tres","res://resources/umbral/jauria.tres"]:
+	if RunState.current_enemy_path == Green.PESADOR:
+		ring = preload("res://peso/pesador.gd").new()
+		add_child(ring)
+		move_child(ring, $EnemyContainer.get_index() + 1)
+	elif RunState.current_enemy_path == "res://glass/portadora.tres":
+		ring=preload("res://glass/portadora.gd").new()
+		add_child(ring)
+		move_child(ring,$EnemyContainer.get_index()+1)
+	if RunState.current_enemy_path == "res://sastre/descosido.tres":
+		ring = preload("res://sastre/descosido.gd").new()
+		add_child(ring)
+		move_child(ring,$EnemyContainer.get_index()+1)
+	if RunState.current_enemy_path == "res://eco/espigadora.tres":
+		ring = preload("res://eco/espiga.gd").new()
+		add_child(ring)
+		move_child(ring,$EnemyContainer.get_index()+1)
+	var sabueso := str(RunState.bestiario.get("id","")).begins_with("sabueso_")
+	if sabueso or RunState.current_enemy_path in ["res://resources/umbral/palido.tres","res://resources/umbral/jauria.tres"]:
 		ring = preload("res://scripts/combat/anillo.gd").new()
 		add_child(ring)
 		move_child(ring, $EnemyContainer.get_index()+1)
-		ring.pack = RunState.current_enemy_path.ends_with("/jauria.tres")
+		ring.pack = sabueso or RunState.current_enemy_path.ends_with("/jauria.tres")
 	if RunState.current_enemy_path in ["res://resources/umbral/cosechador.tres","res://resources/umbral/segador.tres"]:
 		harvest = preload("res://scripts/combat/cosechador.gd").new()
 		ring = harvest
@@ -473,19 +540,27 @@ func _initialize_combat(is_restoring: bool) -> void:
 		coro52.setup(self)
 	if Green.green() and DisplayServer.get_name()!="headless":
 		reverso_mezcla=Folio.reverso_mezcla(self)
+	if has_meta(&"entrada_escalonada"):
+		combat_ui.ritual_layout.bind_encounter()
 	fsm.setup(self)
 	if is_restoring:
 		_inject_combat_state()
 		if ring: ring.setup(self,true)
+		if ring and ring.has_method("encounter_load"):ring.encounter_load(RunState.combat_state.get("rival_verde",{}))
 		if coro52: coro52.restaurar(RunState.combat_state.get("congregacion", {}))
 		if dancer: dancer.restore(RunState.combat_state.get("bailarin",{}))
 		if captain: captain.restore(RunState.combat_state.get("capitan",{}))
 		if witness: witness.restore(RunState.combat_state.get("testigo", {}))
 		_sync_boss_phase(false)
+		_refresh_enemy_previews()
 	else:
 		_sync_boss_phase(false)
 		_spawn_encounter_companions()
 		if ring: ring.setup(self,false)
+		if separate_deal:
+			await get_tree().process_frame
+			if not is_inside_tree(): return
+			process_mode = Node.PROCESS_MODE_INHERIT
 		player_visual.setup(player_max_health, player_current_health, sanity_manager.max_sanity, sanity_manager.current_sanity)
 		player_visual.update_passive_icon(sanity_manager.get_threshold())
 		# Mostrar ojo si empieza en locura
@@ -505,6 +580,7 @@ func _initialize_combat(is_restoring: bool) -> void:
 		fsm.start_combat()
 		_spawn_relic_bar()
 	_layout_enemies()
+	if not RunState.bestiario.is_empty(): Bestiario.montar(self)
 	AudioManager.sync_sanity(sanity_manager.get_threshold(), float(sanity_manager.current_sanity) / sanity_manager.max_sanity)
 
 func _on_codex_button_pressed() -> void:
@@ -801,110 +877,106 @@ func _on_card_tooltip_requested(_text: String, _source: String, _width: float, c
 	_clear_tooltips()
 	_tooltip_owner = card_node
 	var data := card_node.card_data
-	if RunState.letania:
-		var tags:=PackedStringArray()
-		if card_node.is_madness_blocked:tags.append("Sellada hasta recuperar 25 de cordura.")
-		else:
-			if data.block>0:tags.append("Bloqueo hasta tu próximo turno.")
-			if data.vulnerable_apply>0:tags.append("Vulnerable recibe un 50 % más de daño.")
-			if data.is_sacred():tags.append("Sagrada · activa Fe.")
-			if data.has_tag("exhaust"):tags.append("Se agota durante este combate.")
-		if tags.is_empty():tags.append("Clic derecho para ampliar.")
-		_add_tooltip("", Glosario.rich(" ".join(tags)), Tooltip.Style.MECHANIC, card_node)
-		return
+	var entries:Array[TooltipData] = []
 	if card_node.is_madness_blocked:
-		_add_tooltip("SELLADA", "El Ojo impide jugarla hasta recuperar 25 de cordura.", Tooltip.Style.STATE, card_node)
+		entries.append(TooltipData.new("Sellada","El Ojo impide jugar esta carta hasta alcanzar 25 de Cordura.",UITokens.CAT_SANITY,"card"))
 	else:
-		if data.block > 0:
-			_add_tooltip("BLOQUEO", "Absorbe daño hasta el inicio de tu próximo turno.", Tooltip.Style.BLOCK, card_node)
-		if data.vulnerable_apply > 0:
-			_add_tooltip("VULNERABLE", "El objetivo recibe un 50 % más de daño de los ataques.", Tooltip.Style.STATE, card_node)
+		if RunState.letania and data.id in Precision.CARDS:
+			var detail:=precision.hint()
+			if data.id=="bv_quiebre": detail+=" La marca dura este combate y no se acumula. Contra máscaras solo suma daño."
+			if data.id=="bv_segunda": detail+=" El bono de esta carta solo requiere absorber el primer golpe completo."
+			entries.append(TooltipData.new("Bloqueo perfecto",KeywordRegistry.rich(detail),UITokens.CAT_BLOCK,"card"))
+		if data.vulnerable_apply>0 or data.id=="bv_quiebre":
+			entries.append(TooltipData.new("Vulnerable",KeywordRegistry.definition_bbcode("Vulnerable"),UITokens.CAT_DEBUFF,"card"))
+		if data.block>0:
+			entries.append(TooltipData.new("Bloqueo",KeywordRegistry.definition_bbcode("Bloqueo"),UITokens.CAT_BLOCK,"card"))
 		if data.is_sacred():
-			_add_tooltip("SAGRADA", "Activa las sinergias de fe de Clea.", Tooltip.Style.MECHANIC, card_node)
+			entries.append(TooltipData.new("Sagrada",KeywordRegistry.definition_bbcode("Sagrada"),UITokens.CAT_FAITH,"card"))
+		if RunState.letania and data.id in ["bv_golpe","bv_cera"]:
+			var header := "Fe"
+			if data.id=="bv_golpe": header += " · Preparada" if bv.fe else " · Sin preparar"
+			entries.append(TooltipData.new(header,KeywordRegistry.definition_bbcode("Fe"),UITokens.CAT_FAITH,"card"))
+		if RunState.letania and data.id=="bv_voto":
+			entries.append(TooltipData.new("Luz","Otorga 1 de Luz (máximo 3). Después restaura 2 de Cordura por punto de Luz.",UITokens.CAT_FAITH,"card"))
 		if data.has_tag("exhaust"):
-			_add_tooltip("SE AGOTA", "Sale del mazo durante el resto del combate al jugarla.", Tooltip.Style.MECHANIC, card_node)
-	# El relato completo y las versiones por cordura quedan en la lectura ampliada.
-	_add_tooltip("INSPECCIONAR", "Clic derecho para abrir · Mantén Z para consultar", Tooltip.Style.LORE, card_node)
+			entries.append(TooltipData.new("Agotar",KeywordRegistry.definition_bbcode("Agota"),UITokens.CAT_FAITH,"card"))
+	if entries.is_empty():
+		var mando = get_node_or_null("Mando")
+		var boton:String = mando.names[2] if mando and mando.pad>=0 else "Clic derecho"
+		entries.append(TooltipData.new("",boton+" para ampliar.",UITokens.CAT_FAITH,"card"))
+	var first:TooltipData = entries.pop_front()
+	first.satellites = entries
+	_present_help(card_node.visual_root,first)
 
 func _on_enemy_intent_tooltip(text: String, actor: EnemyVisual = null) -> void:
 	if not _help_available(): return
 	_clear_tooltips()
-	var parts := text.split(": ", true, 1)
 	var source := actor if is_instance_valid(actor) else enemy
 	_tooltip_owner = source
-	var anchor := source.intent_container
-	_add_tooltip(parts[0] if parts.size() > 1 else "INTENCIÓN", parts[-1], Tooltip.Style.STATE, anchor)
+	var parts := text.split(": ",true,1)
+	var tone := CombatPalette.intention(source.active_intention().get("type",""))
+	_present_help(source.intent_container,TooltipData.new(parts[0] if parts.size()>1 else "Intención",parts[-1],tone,"intent"))
 
-func _on_status_tooltip_requested(type: String, value: int, pos: Vector2, owner_node: Control = null) -> void:
+func _on_status_tooltip_requested(type:String,value:int,pos:Vector2,owner_node:Control=null) -> void:
 	if not _help_available(): return
 	_clear_tooltips()
-	var data: Dictionary = Glosario.entry(type)
-	if data.is_empty(): return
+	var entry := Glosario.entry(type)
+	if entry.is_empty(): return
 	_tooltip_owner = owner_node
-	var tt: Tooltip = tooltip_scene.instantiate()
-	combat_ui.tooltip_layer.add_child(tt)
-	active_tooltips.append(tt)
-	var title: String = data.title
-	if type == "sanity": title += "  ·  %d / %d" % [value, sanity_manager.max_sanity]
-	var skip := [data.title, Glosario.sanity_level(value)] if type == "sanity" else [data.title]
-	tt.display(title, Glosario.rich(Glosario.text(type, value), skip), pos, data.style, false)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if not is_instance_valid(tt) or not active_tooltips.has(tt): return
-	tt.fit()
-	var view := get_viewport_rect().size
-	var y := pos.y - tt.size.y
-	if y < 12: y = pos.y + 52
-	var point := Vector2(pos.x - tt.size.x * 0.5, y)
-	tt.settle_position(point.clamp(Vector2(12, 12), view - tt.size - Vector2(12, 12)))
+	var title:String = entry.title
+	var info := TooltipData.new(title,Glosario.text(type,value),KeywordRegistry.accent_color(title,UITokens.CAT_DEBUFF))
+	if type=="sanity":
+		var level := Glosario._level(value)
+		info.title = level.name+" · "+level.range.replace(" a ","–")
+		info.primary = level.text
+		info.accent = UITokens.CAT_SANITY
+		if value<25:
+			info.define("Fuerza")
+			info.define("Impulso")
+		elif value<50: info.define("Fuerza")
+		else: info.define("Convicción")
+	var target := owner_node
+	if not is_instance_valid(target):
+		if not is_instance_valid(_tooltip_point):
+			_tooltip_point=Control.new()
+			_tooltip_point.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			combat_ui.tooltip_layer.add_child(_tooltip_point)
+		_tooltip_point.global_position=pos
+		target=_tooltip_point
+	elif owner_node==player_visual:
+		for icon in player_visual.status_container.get_children():
+			if icon is StatusIconUI and icon.status_type==type and not icon.is_queued_for_deletion():
+				target=icon
+				break
+	_present_help(target,info)
 
-func _add_tooltip(title: String, content: String, style: Tooltip.Style, anchor: Control) -> void:
-	var tt: Tooltip = tooltip_scene.instantiate()
-	combat_ui.tooltip_layer.add_child(tt)
-	active_tooltips.append(tt)
-	tt.display(title, content, anchor.global_position, style)
-	# Un solo cálculo por grupo. Un cambio rápido de carta invalida el grupo anterior.
-	if active_tooltips.size() == 1:
-		_arrange_tooltip_group(anchor, _tooltip_generation)
+func tooltip_exclusions() -> Array[Rect2]:
+	var hp := player_visual.health_bar_ui
+	var zones:Array[Rect2] = [hp.get_global_rect().grow_individual(38,36,38,8)]
+	zones.append(combat_ui.energy_container.get_global_rect())
+	zones.append(combat_ui.turn_button.get_global_rect())
+	var floating = combat_ui.ritual_layout.floating
+	if is_instance_valid(floating):
+		for mark in floating.marks.values():
+			zones.append(Rect2(mark-Vector2(130,0),Vector2(260,64)))
+			zones.append(Rect2(mark-Vector2(174,490),Vector2(348,490)))
+	for card in combat_ui.hand_container.get_children():
+		if card is CardVisual and card.is_visible_in_tree() and not card.is_leaving:
+			zones.append(card.visual_root.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,card.visual_root.size))
+	return zones
 
-func _arrange_tooltip_group(anchor: Control, generation: int) -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if generation != _tooltip_generation: return
-	if not is_instance_valid(anchor) or not anchor.is_visible_in_tree() or not _help_available():
-		_clear_tooltips()
-		return
-	var bounds := anchor.get_global_rect()
-	if anchor is CardVisual: bounds = anchor.visual_root.get_global_rect()
-	var height := -10.0
-	var width := 0.0
-	for item in active_tooltips:
-		item.fit()
-		height += item.size.y + 10
-		width = maxf(width, item.size.x)
-	var view := get_viewport_rect().size
-	var x := bounds.position.x - width - 14 if bounds.get_center().x > view.x * 0.5 else bounds.end.x + 14
-	x = clampf(x, 14, maxf(14, view.x - width - 14))
-	var y := clampf(bounds.position.y, 14, maxf(14, view.y - height - 14))
-	if anchor is CardVisual and not RunState.letania:
-		# Dejar la mano libre, incluso con el abanico de diez cartas.
-		x = clampf(bounds.get_center().x - width * 0.5, 14, maxf(14, view.x - width - 14))
-		y = maxf(14, minf(bounds.position.y - 18, view.y - 470) - height)
-	for item in active_tooltips:
-		item.settle_position(Vector2(x, y))
-		y += item.size.y + 10
+func _present_help(node:Control,info:TooltipData):
+	if not is_instance_valid(node): return
+	_tooltip_anchor = node
+	TooltipManager.request(node,info,tooltip_exclusions())
 
 func _on_tooltip_dismissed(source: Control) -> void:
 	if source == _tooltip_owner: _clear_tooltips()
 
 func _clear_tooltips() -> void:
-	_tooltip_generation += 1
 	_tooltip_owner = null
-	for tt in active_tooltips:
-		if is_instance_valid(tt):
-			tt.hide()
-			tt.queue_free()
-	active_tooltips.clear()
+	if is_instance_valid(_tooltip_anchor): TooltipManager.dismiss(_tooltip_anchor)
+	_tooltip_anchor = null
 
 func _process(_delta: float) -> void:
 	pass # Ya no seguimos al ratón
@@ -931,8 +1003,8 @@ func _update_hand_playability() -> void:
 				has_conviction_discount = actual_cost < data.energy_cost
 			
 			child.set_combat_preview(get_card_damage_context(data))
-			if child.folio:child.folio.modulate=Color("777783") if energy<actual_cost else Color.WHITE
-			child.set_playable(energy >= actual_cost and not _action_in_progress and not _eye_action_pending and not child.is_leaving)
+			if child.folio:child.folio.modulate=Color("777783") if energy<actual_cost or (data.id=="bv_ceder" and player_block==0) else Color.WHITE
+			child.set_playable((data.id!="bv_ceder" or player_block>0) and energy >= actual_cost and not _action_in_progress and not _eye_action_pending and not child.is_leaving)
 			child.set_conviction_discount(actual_cost < data.energy_cost, actual_cost)
 
 func _update_piles_ui() -> void:
@@ -1009,7 +1081,7 @@ func _on_card_targeting_ended(card_node: CardVisual) -> void:
 	if quick and not target and not invalid_drop:target=quick
 	if data.targeting_mode == CardData.TargetingMode.SELF:
 		if target==player_visual:play_card(card_node,player_visual)
-		elif invalid_drop:_flash_status("Apunta a Clea")
+		elif invalid_drop:_flash_status("Apunta a tu personaje")
 		return
 
 	# Si es ALL_ENEMIES, la jugamos si se soltó en la zona de juego (mitad superior)
@@ -1072,12 +1144,34 @@ func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false
 	var actual_cost := get_card_cost(data, is_free)
 	if is_free and not RunState.letania:
 		actual_cost = 0
+	if data.id=="bv_ceder" and player_block<=0 and not is_free:
+		_flash_status("Requiere Bloqueo")
+		card_node.shake()
+		return
 	if energy < actual_cost:
 		_flash_status("¡SIN ENERGÍA!")
 		return
 	if _skip_intro_callable.is_valid():
 		_skip_intro_callable.call()
 	_action_in_progress = true
+	if RunState.letania:
+		var amount:=0
+		if data.id in ["bv_medida","bv_ceder"]:
+			var values:Array=[4,5,6] if data.id=="bv_medida" else ([1,2] if player_block>=2 else [1])
+			if is_free:
+				amount=6 if data.id=="bv_medida" else mini(1,player_block)
+			else:
+				_clear_tooltips()
+				var dialog:=preload("res://scripts/combat/elegir_bloqueo.gd").new()
+				add_child(dialog)
+				amount=await dialog.choose(data,values)
+				if amount==0:
+					_action_in_progress=false
+					_update_hand_playability()
+					combat_ui.hand_container.reorganize_hand(false)
+					return
+		if actual_cost<_base_cost(data,is_free): precision.discount=false
+		precision.play(self,data,amount)
 	if coro52: coro52.target=face52
 	if witness: witness.before(card_node, cutting)
 	_current_attack_multiplier = 1
@@ -1089,6 +1183,7 @@ func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false
 		next_attack_ignores_block = false
 		next_attack_discount = 0
 	combat_ui.set_turn_button_enabled(false)
+	if ring and ring.has_method("partner"):ring.release(card_node)
 	card_node.is_leaving = true
 	card_node.is_locked = true
 	var flight:Tween
@@ -1103,6 +1198,7 @@ func play_card(card_node: CardVisual, target: Node = null, is_free: bool = false
 			bv.carga = false
 	energy -= actual_cost
 	cards_played_this_turn += 1
+	if ring and ring.has_method("glass_play"):ring.glass_play(data)
 	_update_energy_ui()
 	_update_hand_playability()
 	AudioManager.play_card_sound(data)
@@ -1168,9 +1264,10 @@ func get_card_damage_context(data: CardData, resolving := false) -> Dictionary:
 	var extra := 0
 	if RunState.letania:
 		extra = _bonus_in_play if resolving else bv.situacion(self,effective)+bv.bonus(effective,cards_played_this_turn,sanity_manager.current_sanity,deck_manager.exhaust_pile.size(),false)
-	if ((captain and captain.phase == 1) or (dancer and dancer.phase == 1) or (ring and not interpreter and not harvest and not ring.pack and is_instance_valid(enemy) and enemy.current_intention_index%3 == 1)) and effective.card_type == CardData.CardType.ATTACK and bv.ataques == (1 if resolving else 0):
+	if ((captain and captain.phase == 1) or (dancer and dancer.phase == 1) or (ring and not ring.has_method("glass_play") and not ring.has_method("hilvan") and not ring.has_method("siega") and not interpreter and not harvest and not ring.pack and is_instance_valid(enemy) and enemy.current_intention_index%3 == 1)) and effective.card_type == CardData.CardType.ATTACK and bv.ataques == (1 if resolving else 0):
 		extra += 2
-	return {"vow_hp":player_current_health,"vow_guard":player_block,"light":bv.luz,"ember":bv.ascua,"wounds":bv.dolor,"kept":bv.salvado,"ashes":deck_manager.exhaust_pile.size(),"strength": player_strength + extra, "relic_bonus": RelicManager.get_total_attack_damage_bonus(effective),
+	if RunState.letania: extra+=precision.bonus(self,effective,resolving)
+	return {"marked":precision.marked,"dawn":precision.perfect>0 and precision.perfect==turn_count-1,"vow_hp":player_current_health,"vow_guard":player_block,"light":bv.luz,"ember":bv.ascua,"wounds":bv.dolor,"kept":bv.salvado,"ashes":deck_manager.exhaust_pile.size(),"strength": player_strength + extra, "relic_bonus": RelicManager.get_total_attack_damage_bonus(effective),
 		"sanity": sanity_manager.current_sanity, "weak": player_weak_turns > 0,
 		"first": cards_played_this_turn == 0, "multiplier": next_attack_multiplier,
 		"ignore_block": next_attack_ignores_block, "sacrifices": sacrifices_played_this_turn}
@@ -1184,6 +1281,8 @@ func _on_damage_preview_target_changed(target: Node) -> void:
 	if _is_valid_enemy_target(target):
 		context["target_vulnerable"] = target.vulnerable_turns > 0
 		context["target_block"] = target.block + (witness.extra_block(_preview_card.card_data) if witness else 0)
+		if _preview_card.card_data.id=="bv_quiebre" and precision.marked:
+			context["target_block"]=maxi(0,context.target_block-6)
 		context["target_health"] = target.current_health
 		context["target_immune"] = target.enemy_data.shield_penitent
 	_preview_card.set_combat_preview(context)
@@ -1198,25 +1297,46 @@ func get_enemy_damage_multiplier(source: EnemyVisual) -> float:
 	return 1.0
 
 func _refresh_enemy_previews() -> void:
+	if _restoring_snapshot: return
 	if not is_node_ready() or _enemy_turn_active: return
 	var forecast_vulnerable := player_vulnerable_turns > 0
 	var forecast_block := player_block
 	var forecast_health := player_current_health
+	var second_ready:=precision.second==turn_count
 	for node in $EnemyContainer.get_children():
 		if not (node is EnemyVisual) or node.current_health <= 0: continue
 		node.set_damage_context(get_enemy_damage_multiplier(node), forecast_vulnerable, forecast_block, forecast_health)
 		var intent: Dictionary = ring.intent(node) if ring else node.active_intention()
 		if node.stun_turns > 0: continue
+		if intent.has("sweep"):
+			var sweep:int=node.get_intent_value({"type":"ATTACK","value":intent.sweep})
+			var before:=DamageRules.incoming(sweep,forecast_block,forecast_health,false,0)
+			forecast_block=before.block
+			forecast_health=before.health
 		if intent.get("type") in ["ATTACK", "ATTACK_DEBUFF", "ATTACK_IGNORE_BLOCK", "ATTACK_MULTI", "ATTACK_DRAIN"]:
 			var hits := clampi(int(intent.get("hits", 1)), 1, 4) if intent.type == "ATTACK_MULTI" else 1
+			var parts:=Precision.split(self,node,intent)
+			hits=maxi(hits,parts)
+			var total:int=node.get_intent_value(intent)
 			for hit_index in hits:
-				var result := DamageRules.hit(node.get_intent_value(intent), forecast_block, forecast_health) if ring and ring.pack else DamageRules.incoming(node.get_intent_value(intent), forecast_block, forecast_health, intent.type == "ATTACK_IGNORE_BLOCK", DamageRules.intent_pierce(intent))
+				var incoming_damage:int=Precision.portion(total,parts,hit_index,intent) if parts>1 else node.get_intent_value(intent)
+				var pierce:=Precision.pierce(intent,total,parts,hit_index)
+				var result:=DamageRules.hit(incoming_damage,forecast_block, forecast_health) if ring and ring.pack else DamageRules.incoming(incoming_damage,forecast_block, forecast_health,intent.type=="ATTACK_IGNORE_BLOCK",pierce)
 				forecast_block = result.block
+				if second_ready and hits>1 and hit_index==0 and incoming_damage>0 and result.blocked==incoming_damage:
+					forecast_block+=3
+					second_ready=false
 				forecast_health = result.health
 		if intent.get("vulnerable", 0) > 0 or (intent.get("type") == "DEBUFF" and intent.get("value", 0) > 0):
 			forecast_vulnerable = true
 
 func get_card_cost(data: CardData, automatic := false) -> int:
+	var cost:=_base_cost(data,automatic)
+	if RunState.letania and not automatic and precision.discount and data.sanity_loss>0 and cost>0:
+		return cost-1
+	return cost
+
+func _base_cost(data: CardData, automatic := false) -> int:
 	var cost := data.energy_cost
 	if data.card_type == CardData.CardType.ATTACK:
 		cost = max(0, cost - next_attack_discount)
@@ -1254,7 +1374,7 @@ func _start_player_turn_logic() -> void:
 	deck_manager.reset_turn_state()
 
 	# Procesar poderes al inicio del turno
-	var draw_bonus = 0
+	var draw_bonus = int(precision.draw==turn_count)
 	if escucha and turn_count == 2 and escucha.active == 2: energy -= 1
 	for power in active_powers:
 		var p_data = power.data
@@ -1294,6 +1414,7 @@ func _start_player_turn_logic() -> void:
 	if coro52:coro52.apertura()
 	# En el anillo se actualiza la mano una vez, tras resolver Convicción.
 	await draw_cards(5 + draw_bonus, not Green.green())
+	if ring and ring.has_method("bind_hand"):ring.bind_hand()
 	if witness: witness.begin()
 	if interpreter: interpreter.begin()
 	elif ring: ring.preparar_turno()
@@ -1377,7 +1498,10 @@ func _execute_enemy_turn_logic() -> void:
 		if player_current_health <= 0:
 			_on_defeat()
 			return
-		if is_instance_valid(enemy) and enemy.current_health > 0: enemy.advance_turn()
+		if is_instance_valid(enemy) and enemy.current_health > 0:
+			enemy.advance_turn()
+			if ring and ring.has_method("after_advance"):
+				ring.after_advance(enemy)
 		await get_tree().create_timer(0.5).timeout
 
 	# 2. Ejecutar acciones de Minions
@@ -1430,19 +1554,32 @@ func _execute_enemy_action(source: EnemyVisual, intent: Dictionary, mult: float 
 	match intent.type:
 		"ATTACK", "ATTACK_DEBUFF", "ATTACK_IGNORE_BLOCK", "ATTACK_MULTI", "ATTACK_DRAIN":
 			var hits: int = clampi(int(intent.get("hits",1)),1,4) if intent.type == "ATTACK_MULTI" else 1
+			var parts:=Precision.split(self,source,intent)
+			hits=maxi(hits,parts)
+			var total:int=source.get_intent_value(intent)
+			var touched:=0
 			for hit_index in hits:
-				source.play_attack()
-				await get_tree().create_timer(0.15).timeout
-				var incoming_damage := source.get_intent_value(intent)
-				var ignores: bool = intent.type == "ATTACK_IGNORE_BLOCK"
-				var result := DamageRules.hit(incoming_damage, player_block, player_current_health) if ring and ring.pack else DamageRules.incoming(incoming_damage, player_block, player_current_health, ignores, DamageRules.intent_pierce(intent))
+				if ring and ring.has_method("glass_play"):
+					await ring.cast_hit(hit_index,intent)
+				elif ring and ring.has_method("siega"):
+					await ring.siega(hit_index,Precision.portion(total,parts,hit_index,intent))
+				else:
+					source.play_attack()
+					await get_tree().create_timer(0.15).timeout
+				var incoming_damage:int=Precision.portion(total,parts,hit_index,intent) if parts>1 else source.get_intent_value(intent)
+				var pierce:=Precision.pierce(intent,total,parts,hit_index)
+				var result:=DamageRules.hit(incoming_damage,player_block, player_current_health) if ring and ring.pack else DamageRules.incoming(incoming_damage,player_block, player_current_health,intent.type=="ATTACK_IGNORE_BLOCK",pierce)
+				var salvada: bool = escucha != null and escucha.salvar(result, player_current_health)
+				if salvada:
+					log_event("Un tirón en la manga. La campana de Giramecia responde.")
+				if result.lost>0:touched+=1
 				player_block = result.block
 				player_current_health = result.health
 				player_visual.update_health(player_current_health)
 				player_visual.update_block(player_block)
 				player_visual.show_hit_feedback(result.blocked, result.lost)
-				if result.blocked > 0:
-					AudioManager.play("shield_block")
+				if salvada:
+					player_visual.clea.rescate(escucha.velo if escucha.state.seen else null)
 				if result.lost > 0:
 					if AudioManager.in_ring() and result.lost>=10: AudioManager.cue_162("grave")
 					else: AudioManager.play("player_hit")
@@ -1450,13 +1587,20 @@ func _execute_enemy_action(source: EnemyVisual, intent: Dictionary, mult: float 
 					var healed: int = mini(int(intent.get("heal",result.lost)), result.lost)
 					healed = source.heal(healed)
 					log_event("%s drena %d de vida." % [src_name,healed],"ENEMY")
-				log_event("%s: %d daño, %d absorbidos, %d de vida%s" % [src_name, incoming_damage, result.blocked, result.lost, " (IGNORA BLOQUEO)" if ignores else ""], "DAMAGE")
+				log_event("%s: %d daño, %d absorbidos, %d de vida%s" % [src_name, incoming_damage, result.blocked, result.lost, " (IGNORA BLOQUEO)" if intent.type=="ATTACK_IGNORE_BLOCK" else ""], "DAMAGE")
+				if precision.hit(self,source,incoming_damage,result.blocked,hit_index,hits):
+					AudioManager.perfect_guard(precision.school())
+					ProgressionManager.inscribe("AV_PERFECTO")
+				elif result.blocked>0:
+					AudioManager.play("shield_block")
 				if source.enemy_data.shield_penitent and result.blocked > 0:
 					var recoil := source.suffer_shield_recoil(result.blocked)
 					source.show_hit_feedback(0,recoil)
 					if recoil > 0: AudioManager.play("enemy_hit")
 					log_event("%s recibe %d de daño por tu escudo." % [src_name,recoil],"DAMAGE")
 				if player_current_health <= 0 or source.current_health <= 0: break
+			if ring and ring.has_method("siega") and hits==2:
+				ring.grain=mini(3,ring.grain+1+touched-int(precision.perfect==turn_count))
 			player_vulnerable_turns += int(intent.get("vulnerable", 0))
 			player_weak_turns += int(intent.get("weak", 0))
 			_update_player_status_ui()
@@ -1563,6 +1707,7 @@ func _encounter_targets() -> Array[EnemyVisual]:
 	return result
 
 func _spawn_encounter_companions() -> void:
+	if RunState.bestiario.get("id","") == "sabueso_i": return
 	if not is_instance_valid(enemy): return
 	for path in enemy.enemy_data.companion_paths.slice(0,2):
 		var ally: EnemyVisual = enemy_scene.instantiate()
@@ -1669,11 +1814,15 @@ func _check_all_enemies_dead() -> bool:
 			return false
 	return true
 
+func _volver_del_ensayo() -> void:
+	var destino := Bestiario.ESCENA if not RunState.bestiario.is_empty() else "res://scenes/map/map.tscn"
+	get_tree().change_scene_to_file(destino)
+
 func _terminar_ensayo(victoria: bool) -> void:
 	AudioManager.play("victory" if victoria else "defeat")
-	_flash_status("DEV · Victoria" if victoria else "DEV · Derrota")
+	_flash_status(("Ensayo" if not RunState.bestiario.is_empty() else "DEV") + (" · Victoria" if victoria else " · Derrota"))
 	await get_tree().create_timer(1.6).timeout
-	if is_inside_tree(): get_tree().change_scene_to_file("res://scenes/map/map.tscn")
+	if is_inside_tree(): _volver_del_ensayo()
 
 func _on_victory_logic() -> void:
 	if coro52: await coro52.cerrar(true)
@@ -1684,6 +1833,7 @@ func _on_victory_logic() -> void:
 	if RunState.dev_duel:
 		await _terminar_ensayo(true)
 		return
+	ProgressionManager.record_green_victory(RunState.current_enemy_path, is_instance_valid(coro52))
 	if witness:
 		epilogue = preload("res://scripts/combat/testigo_destinos.gd").new()
 		add_child(epilogue)
@@ -1692,6 +1842,8 @@ func _on_victory_logic() -> void:
 		epilogue.queue_free()
 		epilogue = null
 	var sigue_coro := Green.green() and is_instance_valid(dancer) and _is_final_encounter()
+	if Green.green() and not _is_final_encounter():
+		results_ui.prepare_reward_views(_reward_seed())
 	if not sigue_coro: AudioManager.play("victory")
 	await get_tree().create_timer(0.35).timeout
 	RelicManager.call_on_combat_end(self, true)
@@ -1735,7 +1887,7 @@ func _on_victory_logic() -> void:
 		match Green.route(RunState.current_map.nodes[RunState.last_visited_node_idx]):
 			"Sello": count=2
 			"Eco": count=4
-	var reward_seed := int(RunState.run_metrics.get("green_seed",0))*64+RunState.last_visited_node_idx+1
+	var reward_seed := _reward_seed()
 	var rewards := preload("res://scripts/combat/votos.gd").offer(RunState.current_deck,count,reward_seed) if Green.green() else CardPoolManager.get_reward_cards(count, level)
 	if Green.green(): _add_achievement_reward(rewards, reward_seed)
 	var offered: Array[String] = []
@@ -1747,6 +1899,9 @@ func _on_victory_logic() -> void:
 	results_ui.set_summary(_result_stats())
 	for visual in results_ui.cards_container.get_children():
 		visual.inspection_requested.connect(_show_card_detail)
+
+func _reward_seed() -> int:
+	return int(RunState.run_metrics.get("green_seed",0))*64+RunState.last_visited_node_idx+1
 
 ## Sustituye una opción por una carta de logro desbloqueada, si existe.
 ## Nunca toca la primera (la del voto activo) ni la cuarta, que cuesta cordura.
@@ -1819,7 +1974,13 @@ func _on_passive_tooltip_requested(title: String, desc: String, _pos: Vector2) -
 	if not _help_available(): return
 	_clear_tooltips()
 	_tooltip_owner = player_visual
-	_add_tooltip(title,Glosario.rich(desc,[title]),Tooltip.Style.MECHANIC,player_visual.passive_hover_area)
+	var info := TooltipData.new(title,desc,UITokens.CAT_FAITH,"passive")
+	if title=="LETANÍA":
+		info.primary = desc
+		if RunState.letania:
+			info.primary+="\nBloqueo perfecto · "+precision.hint()+(" Descuento disponible." if precision.discount else "")
+		info.define("Convicción")
+	_present_help(player_visual.passive_hover_area,info)
 
 func _play_random_card_free() -> void:
 	if madness_impulse_resolved or _eye_action_pending: return
@@ -2246,6 +2407,7 @@ func save_combat_state() -> void:
 	RunState.player_current_health = player_current_health
 	RunState.player_current_sanity = sanity_manager.current_sanity
 	RunState.combat_state = {
+		"rival_verde": ring.encounter_save() if ring and ring.has_method("encounter_save") else {},
 		"lengua": interpreter.snapshot() if interpreter else {},
 		"cosecha": harvest.snapshot() if harvest else {},
 		"congregacion": coro52.snapshot() if coro52 else {},
@@ -2253,7 +2415,7 @@ func save_combat_state() -> void:
 		"capitan": captain.snapshot() if captain else {},
 		"testigo": witness.snapshot() if witness else {},
 		"version": 3 if RunState.letania else 2, "hand": hand_cards,
-		"letania": bv.guardar() if RunState.letania else {},
+		"precision":precision.save(), "letania": bv.guardar() if RunState.letania else {},
 		"encounter_names": encounter_names.duplicate(), "last_card": last_played_card_name, "last_madness": last_action_was_madness,
 		"draw_pile": deck_manager.draw_pile.duplicate(),
 		"discard_pile": deck_manager.discard_pile.duplicate(),
@@ -2312,6 +2474,7 @@ func _inject_combat_state() -> void:
 	sanity_manager.set_block_signals(true)
 	sanity_manager.current_sanity = cs.get("sanity", sanity_manager.current_sanity)
 	sanity_manager.set_block_signals(false)
+	precision.restore(cs.get("precision",{}))
 	if RunState.letania: bv.restaurar(cs.get("letania",{}))
 	is_conviccion_active = cs.get("conviction", sanity_manager.get_threshold() == SanityManager.Threshold.DORADO)
 	if cs.get("version", 1) >= 2:
@@ -2464,14 +2627,15 @@ func _show_pause_menu() -> void:
 	if lesson or RunState.dev_duel:save.hide()
 	var quit := RitualChoiceButton.new()
 	quit.name = "QuitWithoutSaving"
-	if RunState.dev_duel:quit.setup("Volver al mapa", "Termina el ensayo sin guardar.", "×",true)
+	if not RunState.bestiario.is_empty(): quit.setup("Volver al bestiario", "Termina el ensayo sin guardar.", "×",true)
+	elif RunState.dev_duel:quit.setup("Volver al mapa", "Termina el ensayo sin guardar.", "×",true)
 	elif lesson:quit.setup("Salir de la práctica","Volver al menú principal.","×",true)
 	else:quit.setup("Salir sin guardar", "Los cambios desde el último guardado se perderán.", "×",true)
 	quit.pressed.connect(func():
 		if not _claim_pause_action(): return
 		if RunState.dev_duel:
 			_hide_pause_menu()
-			get_tree().change_scene_to_file("res://scenes/map/map.tscn")
+			_volver_del_ensayo()
 			return
 		var fade := ColorRect.new()
 		fade.color = Color.BLACK

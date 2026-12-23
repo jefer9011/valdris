@@ -41,12 +41,17 @@ const RELIC_SELECTION_UI_SCRIPT = preload("res://scripts/ui/relic_selection_ui.g
 var loading
 func _ready() -> void:
 	preload("res://scripts/ui/mando.gd").attach(self,"map")
-	if RunState.letania and DisplayServer.get_name()!="headless":
-		loading=preload("res://scripts/map/encounter_cache.gd").new()
-		RunState.add_child(loading)
-		loading.prepare()
-		tree_exiting.connect(loading.finish,CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	_transitioning = true
 	_cache_codex_ui()
+	_setup_dev_menu()
+	var stagger := Green.green() and has_meta(&"preparar_salas")
+	if stagger:
+		# El mínimo original de 1920 no debe ensanchar el mapa durante el relevo.
+		map_content.custom_minimum_size.x = 800
+		await get_tree().process_frame
+		if not is_inside_tree(): return
+		await RenderingServer.frame_post_draw
+		if not is_inside_tree(): return
 	_build_ritual_map()
 	_spawn_relic_bar()
 	_spawn_status_hud()
@@ -54,16 +59,7 @@ func _ready() -> void:
 	# BackToMenuButton has no scene-level connection, wire it here.
 	back_to_menu_button.pressed.connect(_on_back_to_menu_pressed)
 	
-	# Fade in from black on start
-	fade_rect.modulate.a = 0. if RunState.letania else 1.0
-	fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP
-	_transitioning = true
-	var start_fade = create_tween()
-	start_fade.tween_property(fade_rect, "modulate:a", 0.0, .02 if RunState.letania else 0.4)
-	start_fade.tween_callback(_unlock_map)
-	start_fade.tween_callback(func(): if RestRules.has_pending_visit(): _show_refuge())
 	AudioManager.set_context("verde_mapa" if RunState.letania else "map")
-	
 	# Ensure we have a map to display
 	if RunState.current_map == null:
 		_generate_expedition_map()
@@ -71,19 +67,39 @@ func _ready() -> void:
 	if RunState.run_metrics.is_empty():
 		RunState.record_metric("expedition_started")
 	MapGenerator.ensure_open_routes(RunState.current_map)
-	render_map()
+	# Esperar a completar las salas antes de abrir el mapa o su recompensa.
+	if stagger:
+		await RenderingServer.frame_post_draw
+		if not is_inside_tree(): return
+	await render_map(stagger)
+	if not is_inside_tree(): return
+	if RunState.letania and DisplayServer.get_name()!="headless":
+		loading=preload("res://scripts/map/encounter_cache.gd").new()
+		RunState.add_child(loading)
+		loading.prepare()
+		tree_exiting.connect(loading.finish,CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	_position_scroll_auto()
-	_update_status_hud()
-	
+	if has_meta(&"preparar_salas"):
+		remove_meta(&"preparar_salas")
+		if not is_equal_approx(map_content.custom_minimum_size.x, maxf(800,scroll_container.size.x-12)):
+			render_map()
+
+	# Fade in from black on start
+	fade_rect.modulate.a = 0. if RunState.letania else 1.0
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	var start_fade = create_tween()
+	start_fade.tween_property(fade_rect, "modulate:a", 0.0, .02 if RunState.letania else 0.4)
+	start_fade.tween_callback(_unlock_map)
+	start_fade.tween_callback(func(): if RestRules.has_pending_visit(): _show_refuge())
+
 	# Check if we just won an elite/boss fight and need to show relic modal
 	if RunState.last_combat_was_elite or RunState.last_combat_was_boss:
 		var source = "elite" if RunState.last_combat_was_elite else "boss"
-		# Reset flags
-		RunState.last_combat_was_elite = false
-		RunState.last_combat_was_boss = false
+		# La oferta sigue pendiente hasta confirmar una elección o rechazarla.
 		# Show modal after fade completes
 		start_fade.tween_callback(func(): _show_relic_selection_modal(source))
-	
+
+func _setup_dev_menu() -> void:
 	var debug_menu = get_node_or_null("DebugMenu")
 	if debug_menu:
 		debug_menu.toggle_btn.theme = RitualDesign.get_theme()
@@ -111,7 +127,9 @@ func _ensayar_enemigo(clave: String) -> void:
 	for overlay in [deck_viewer, codex_ui, _event_ui, _rest_ui, _relic_selection_ui]:
 		if is_instance_valid(overlay) and overlay.visible: return
 	var path := "res://resources/enemies/la_congregacion.tres"
-	if clave in Green.FOES.values():
+	if clave == "pesador":
+		path = Green.PESADOR
+	elif clave in Green.FOES.values():
 		path = "res://resources/umbral/" + clave + ".tres"
 	elif clave not in ["coro", "clasica"]:
 		return
@@ -144,7 +162,9 @@ func _build_ritual_map() -> void:
 	scroll_container.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll_container.follow_focus = true
 	scroll_container.get_v_scroll_bar().value_changed.connect(func(value): if not _transitioning: RunState.map_scroll_pos = value)
-	scroll_container.resized.connect(func(): render_map.call_deferred())
+	scroll_container.resized.connect(func():
+		if not has_meta(&"preparar_salas"): render_map.call_deferred()
+	)
 	_transition_title = RitualDesign.label("Anillo Verde" if RunState.letania else "Las ruinas de Valdris",36,RitualDesign.GOLD,true)
 	fade_rect.add_child(_transition_title)
 	_transition_title.visible=not RunState.letania
@@ -181,14 +201,20 @@ func _update_status_hud() -> void:
 
 # --- Public Methods ---
 
-func render_map() -> void:
+func render_map(stagger: bool = false, reuse: bool = false) -> void:
 	_update_status_hud()
 	var map = RunState.current_map
 	if not map or not is_instance_valid(paths): return
 	if _entry_tween: _entry_tween.kill()
+	# Una elección puede revelar u ocultar una sola ruta. Conservar los
+	# controles supervivientes (incluido su foco) y reconciliar por nodo.
+	var previous := {}
 	for visual in _node_visuals:
-		map_content.remove_child(visual)
-		visual.queue_free()
+		if reuse and _is_node_visible(visual.node_data) and map.nodes.has(visual.node_data):
+			previous[visual.node_data] = visual
+		else:
+			map_content.remove_child(visual)
+			visual.queue_free()
 	_node_visuals.clear()
 	var max_y := 0.0
 	for node in map.nodes: max_y = maxf(max_y,node.position.y)
@@ -200,6 +226,9 @@ func render_map() -> void:
 	var columns := {}
 	for node in map.nodes:
 		if not _is_node_visible(node): continue
+		if stagger and not _node_visuals.is_empty() and _node_visuals.size() % 14 == 0:
+			await RenderingServer.frame_post_draw
+			if not is_inside_tree(): return
 		if not columns.has(node.column):
 			columns[node.column] = true
 			paths.levels.append({"column":node.column,"y":node.position.y})
@@ -208,6 +237,14 @@ func render_map() -> void:
 			var target = map.nodes[target_idx]
 			if not _is_node_visible(target): continue
 			paths.routes.append({"from":node,"to":target,"points":MapRitualPaths.curve(_map_position(node),_map_position(target)),"offset":float(node.column)*.13})
+		if previous.has(node):
+			var kept = previous[node]
+			kept.modulate.a = 1.0
+			var active: bool = node.is_available and not node.is_visited
+			if active != (kept.button.focus_mode == Control.FOCUS_ALL):
+				kept.update_visuals()
+			_node_visuals.append(kept)
+			continue
 		var visual = node_visual_scene.instantiate()
 		map_content.add_child(visual)
 		visual.position = _map_position(node)-Vector2(60,48)
@@ -224,23 +261,28 @@ func render_map() -> void:
 		visual.node_unfocused.connect(func(_data): paths.hover_node = _focused_node;paths.queue_redraw())
 		_node_visuals.append(visual)
 	paths.queue_redraw()
-	if shell.motion_enabled:
+	if shell.motion_enabled and not reuse:
 		_entry_tween = create_tween().set_parallel(true)
 		for i in _node_visuals.size():
 			var visual := _node_visuals[i]
 			visual.modulate.a = 0
 			_entry_tween.tween_property(visual,"modulate:a",1,.24).set_delay(minf(.18,float(i)*.006))
+	_update_route_header(columns.size())
+	_select_next.call_deferred()
+
+func _update_route_header(column_count: int) -> void:
+	var map = RunState.current_map
 	var column := 0
 	if RunState.last_visited_node_idx >= 0 and RunState.last_visited_node_idx < map.nodes.size(): column = map.nodes[RunState.last_visited_node_idx].column+1
-	shell.route_progress.text = "TRAMO %02d / %02d" % [mini(column+1,columns.size()),columns.size()]
+	shell.route_progress.text = "TRAMO %02d / %02d" % [mini(column+1,column_count),column_count]
 	shell.enter_button.disabled = _transitioning or _focused_node == null or not _focused_node.is_available or _focused_node.is_visited
 	if Green.green():
 		shell.map_title.text="Anillo Verde   ·   %s   ·   %d oro"%[["Las afueras","El diezmo","El umbral"][mini(2,column/5)],Green.gold()]
 		if RunState.pacto_grano: shell.map_title.text+="   ·   Deuda"
-	_select_next.call_deferred()
 
 func _select_next():
 	if _transitioning or not is_inside_tree() or shell.modal.visible:return
+	if RunState.last_combat_was_elite or RunState.last_combat_was_boss:return
 	if $DebugMenu.panel.visible:return
 	if get_viewport().gui_get_focus_owner() is LineEdit:return
 	for overlay in [deck_viewer,codex_ui,_event_ui,_rest_ui,_relic_selection_ui]:
@@ -265,7 +307,9 @@ func _map_position(node: MapNodeData) -> Vector2:
 
 func _inspect_node(node: MapNodeData) -> void:
 	_focused_node = node
-	if is_instance_valid(loading) and node.is_available:loading.focus(node.target_enemy)
+	if is_instance_valid(loading) and node.is_available:
+		# Anticipar el relevo de la ruta sin escribir el destino en el mapa.
+		loading.focus(Green.rival_for(node) if Green.green() else node.target_enemy)
 	paths.hover_node = node;paths.queue_redraw()
 	shell.detail_kicker.text = "DESTINO"
 	shell.detail_icon.texture = MapRitualDesign.ICONS[node.type]
@@ -346,6 +390,11 @@ func _is_node_visible(node: MapNodeData) -> bool:
 
 func _position_scroll_auto() -> void:
 	await get_tree().process_frame
+	# Una posición de lectura antigua no debe desplazar la nueva ruta.
+	if not is_inside_tree():return
+	if Green.green():
+		_select_next()
+		return
 	if RunState.map_scroll_pos >= 0:
 		scroll_container.scroll_vertical = RunState.map_scroll_pos
 	else:
@@ -437,10 +486,12 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 	var max_scroll = map_content.custom_minimum_size.y - viewport_h
 	RunState.map_scroll_pos = clamp(target_scroll, 0, max_scroll)
 	RunState.last_visited_node_idx = RunState.current_map.nodes.find(node_data)
+	if Green.green():node_data.target_enemy=Green.rival_for(node_data)
 	node_data.is_visited = true
 	for visual in _node_visuals:
+		var was_selected: bool = visual.selected
 		visual.selected = visual.node_data == node_data
-		visual.update_visuals()
+		if was_selected or visual.selected: visual.update_visuals()
 	paths.queue_redraw()
 	RunState.record_metric("node_entered", {"type": MapNodeData.NodeType.keys()[node_data.type]})
 	
@@ -450,9 +501,13 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 		if omen:
 			await omen.conclude(decision)
 			omen.queue_free()
+		# Confirmar el guardado antes de devolver el foco. Separar del mismo
+		# fotograma el relevo de música y el redibujado de las rutas.
+		if DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			if not is_inside_tree(): return
 		AudioManager.set_context("verde_mapa")
-		render_map()
-		_apply_auto_scroll()
+		render_map(false, true)
 		_unlock_map()
 		return
 	
@@ -767,16 +822,30 @@ func _show_relic_selection_modal(source: String = "event") -> void:
 		add_child(_relic_selection_ui)
 		_relic_selection_ui.relic_selected.connect(_on_relic_selected_from_modal)
 		_relic_selection_ui.skip_pressed.connect(_on_relic_modal_skip)
+		_relic_selection_ui.visibility_changed.connect(_on_relic_visibility_changed)
 	
 	_relic_selection_ui.show_modal(source)
 
 func _on_relic_selected_from_modal(relic: RelicData) -> void:
 	RelicManager.add_relic(relic)
+	_save_relic_decision()
 	print("Reliquia obtenida: " + relic.relic_name)
 	# La barra de reliquias se actualiza sola mediante señales del RelicManager.
 
 func _on_relic_modal_skip() -> void:
+	_save_relic_decision()
 	print("Pasaste la oferta de reliquia.")
+
+func _save_relic_decision() -> void:
+	RunState.last_combat_was_elite = false
+	RunState.last_combat_was_boss = false
+	if not RunState.practice and RunState.current_slot >= 0:
+		if RunState.save_run_to_slot(RunState.current_slot) != OK:
+			push_warning("No se pudo guardar la decisión de reliquia. Se reintentará al avanzar.")
+
+func _on_relic_visibility_changed() -> void:
+	if is_inside_tree() and not _relic_selection_ui.visible:
+		_select_next.call_deferred()
 
 # === Modal de Evento Narrativo ===
 

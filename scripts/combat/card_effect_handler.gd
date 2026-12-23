@@ -26,9 +26,15 @@ func apply_effects(data: CardData, target: Object, manager: Node, is_first_card:
 		context.first = is_first_card
 		context.multiplier = manager._current_attack_multiplier
 		var final_damage := DamageRules.card_damage(data, context, target.vulnerable_turns > 0)
+		if manager.ring and manager.ring.has_method("hilvan") and target==manager.enemy and final_damage>0 and data.card_type==CardData.CardType.ATTACK:
+			final_damage+=manager.ring.hilvan()
+		var rupture:bool=data.id=="bv_quiebre" and manager.precision.marked
+		if rupture: manager.precision.marked=false
 		if manager.captain and manager.captain.mirror():
 			await manager.captain.reflect(final_damage)
 			return
+		var normal:bool=not (manager.coro52 and manager.coro52.target>=0 and target==manager.enemy)
+		if rupture and normal and target.block>0: target.set_block(maxi(0,target.block-6))
 		var old_block: int = target.block
 		var actual_damage: int
 		if manager.coro52 and manager.coro52.target>=0 and target==manager.enemy:
@@ -37,6 +43,7 @@ func apply_effects(data: CardData, target: Object, manager: Node, is_first_card:
 			if manager.coro52 and target==manager.enemy:
 				final_damage=manager.coro52.nucleo56(final_damage)
 			actual_damage=target.take_damage(final_damage, manager._current_ignore_block, false)
+		if rupture and normal and target.current_health>0: target.apply_vulnerable(1)
 		if manager.coro52: manager.coro52.hit(target,actual_damage)
 		if manager.witness: manager.witness.hit()
 		var blocked: int = old_block - target.block

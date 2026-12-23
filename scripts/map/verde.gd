@@ -145,3 +145,56 @@ static func apply(opt:Array)->bool:
 	RunState.record_metric("green_choice",{"choice":opt[4],"gold":gold()})
 	return true
 
+
+# Resolve only on entry. Saved nodes keep their actual opponent across branches.
+const PESADOR := "res://peso/pesador.tres"
+const ELITES_RELEVABLES := [
+	"res://resources/umbral/cosechador.tres",
+	"res://resources/umbral/interprete.tres",
+	"res://resources/umbral/testigo.tres",
+]
+const NEW_FOES=["res://eco/espigadora.tres","res://sastre/descosido.tres"]
+const GLASS := "res://glass/portadora.tres"
+const COMMON_POOL := ["res://resources/umbral/palido.tres", "res://resources/umbral/jauria.tres",
+	"res://eco/espigadora.tres", "res://sastre/descosido.tres", GLASS]
+const GLASS_POOL_PERCENT := 65
+
+# Separate roll per expedition. Inspecting a branch never consumes combat RNG.
+static func _rotating_pool(node:MapNodeData, original:String, expedition:int)->String:
+	var remaining:=COMMON_POOL.duplicate()
+	for visited in RunState.current_map.nodes:
+		if visited.is_visited:remaining.erase(visited.target_enemy)
+	if remaining.size()==COMMON_POOL.size() or remaining.is_empty():return original
+	var picker:=RandomNumberGenerator.new()
+	picker.seed=expedition*7919+node.column*151
+	return remaining[picker.randi_range(0,remaining.size()-1)]
+
+static func rival_for(node:MapNodeData)->String:
+	var original:=node.target_enemy
+	# La ruta efectivamente recorrida decide el relevo. El mapa guarda el rival resuelto.
+	if node.is_visited: return original
+	if node.type == MapNodeData.NodeType.ELITE and original in ELITES_RELEVABLES:
+		var seen := false
+		for past in RunState.current_map.nodes:
+			if not past.is_visited or past.column >= node.column: continue
+			if past.target_enemy == PESADOR: return original
+			if past.target_enemy == original: seen = true
+		return PESADOR if seen else original
+	if original not in ["res://resources/umbral/palido.tres","res://resources/umbral/jauria.tres"]:return original
+	var expedition:=int(RunState.run_metrics.get("green_seed",0))
+	var eligibility:=RandomNumberGenerator.new()
+	eligibility.seed=expedition ^ 0x716A95
+	if eligibility.randi_range(0,99)<GLASS_POOL_PERCENT:
+		return _rotating_pool(node,original,expedition)
+	var repeated:=false
+	var used:=[]
+	for visited in RunState.current_map.nodes:
+		if not visited.is_visited:continue
+		if visited.target_enemy==original:repeated=true
+		if visited.target_enemy in NEW_FOES:used.append(visited.target_enemy)
+	if repeated:
+		var first:=int(RunState.run_metrics.get("green_seed",0))%2
+		for i in 2:
+			var path:String=NEW_FOES[(first+i)%2]
+			if path not in used:return path
+	return original

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/folio/medida.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "bv_medida"
+card_name = "Justa medida"
+art_texture = ExtResource("2")
+description = "Elige ganar 4, 5 o 6 de Bloqueo."
+card_type = 1
+targeting_mode = 0
+tags = Array[String]([])
+block = 0
+energy_cost = 1

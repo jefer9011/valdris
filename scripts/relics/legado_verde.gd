@@ -2,6 +2,7 @@ extends RelicEffect
 ## Dos legados por voto. El estado de cada uso pertenece al combate, nunca al recurso.
 @export var key: String
 const TRIGGERS := {
+	"espuela":[], "campana":[],
 	"rescoldo":["bv_juicio"], "sello":["bv_plegaria","bv_cera","bv_voto"],
 	"dedal":["bv_diezmo"], "clavo":["bv_cilicio","bv_diezmo"],
 	"lengua":["bv_pira"], "tizon":["bv_rito","bv_cenizas"],
@@ -9,6 +10,10 @@ const TRIGGERS := {
 }
 
 func eligible(deck_ids:Dictionary) -> bool:
+	if key in ["espuela","campana"]:
+		for id in preload("res://scripts/combat/precision.gd").CARDS:
+			if deck_ids.has(id): return true
+		return false
 	for id in TRIGGERS[key]:
 		if deck_ids.has(id): return true
 	return false

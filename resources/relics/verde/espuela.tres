@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RelicData" load_steps=5 format=3]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/relics/legado_verde.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/relics/verde/clavo.svg" id="3"]
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+key = "espuela"
+[resource]
+script = ExtResource("1")
+id = "verde_espuela"
+relic_name = "Espuela de la vigilia"
+description = "El primer ataque del combate en el turno 1 pierde 1 de daño. El primer ataque del turno tras un Bloqueo perfecto suma 3."
+flavor_text = "La punta estaba gastada por dentro."
+icon = ExtResource("3")
+rarity = 2
+event_only = true
+is_cursed = true
+effect = SubResource("Effect")

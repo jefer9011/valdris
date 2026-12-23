@@ -26,6 +26,7 @@ var letania := false
 var pacto_grano := false
 var practice:=false
 var dev_duel := false
+var bestiario: Dictionary = {}
 var retry_practice:=false
 var practice_device:=-1
 var _before_practice:={}
@@ -80,6 +81,7 @@ func end_practice():
 	_before_practice.erase("relics")
 	for key in _before_practice:set(key,_before_practice[key])
 	_before_practice.clear()
+	bestiario = {}
 	dev_duel = false
 	practice=false
 
@@ -228,7 +230,7 @@ func add_all_cards_to_deck() -> void:
 func _process(delta: float) -> void:
 	if not run_metrics.is_empty() and current_map != null:
 		var scene := get_tree().current_scene
-		if scene and scene.scene_file_path != "res://scenes/ui/main_menu.tscn" and scene.get("_pause_menu") == null:
+		if scene and scene.scene_file_path not in ["res://scenes/ui/main_menu.tscn","res://scenes/ui/bestiario.tscn"] and scene.get("_pause_menu") == null:
 			run_metrics["active_seconds"] = run_metrics.get("active_seconds", 0.0) + delta
 
 func record_metric(kind: String, details: Dictionary = {}) -> void:

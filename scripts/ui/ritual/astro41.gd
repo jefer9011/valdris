@@ -105,7 +105,7 @@ func _mind(manager:SanityManager):
 
 func _gauge(value:int,maximum:int,stage:int):
 	var tint:Color=[GOLD,Color("9fdded"),Color("ff917a"),Color("d9acff")][stage]
-	var state:String=["Dorado","Murmullos","Rabia","Locura"][stage]
+	var state:String=Glosario.sanity_level(value).capitalize() if RunState.letania else ["Dorado","Murmullos","Rabia","Locura"][stage]
 	var limit:=maxi(1,maximum)
 	var font:=get_theme_default_font()
 	var title:=RitualDesign.heading_font()

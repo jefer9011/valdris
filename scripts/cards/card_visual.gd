@@ -74,7 +74,6 @@ var is_hovered: bool = false
 var is_leaving: bool = false # Flag para ignorar esta carta en la reorganización de la mano
 var is_locked: bool = false   # Por defecto NO bloqueado
 var _tween: Tween
-var _tooltip_delay:=0.0
 
 # --- Referencias a nodos ---
 @onready var visual_root: Control        = $VisualRoot
@@ -142,6 +141,7 @@ var is_madness_blocked: bool = false:
 
 
 func _ready() -> void:
+	CardHoverStyle.apply(glow_node)
 	# Asegurar que el pivot esté en el centro para rotaciones y escalado
 	pivot_offset = custom_minimum_size / 2
 	if visual_root:
@@ -164,10 +164,6 @@ func _process(delta: float) -> void:
 	
 	# Prioridad absoluta al Hover
 	if is_hovered:
-		if _tooltip_delay>0.:
-			_tooltip_delay-=delta
-			if _tooltip_delay<=0. and is_visible_in_tree() and not is_dragging and not is_leaving:
-				_request_tooltips()
 		return
 	
 	# Efectos de Locura (Solo Twitches)
@@ -406,7 +402,6 @@ func copy_for_inspection(detail: CardVisual) -> void:
 
 func cancel_drag() -> void:
 	_hold_timer = null
-	_tooltip_delay=0.
 	is_dragging = false
 	set_targeting_active(false)
 
@@ -429,7 +424,6 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if not event is InputEventMouseButton: return
 	if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-		_tooltip_delay=0.
 		inspection_requested.emit(self)
 		accept_event()
 		return
@@ -451,7 +445,6 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	is_dragging = true
 	quick_play=event.double_click
-	_tooltip_delay=0.
 	tooltip_dismissed.emit()
 	if not inspection_requested.get_connections().is_empty():
 		_wait_for_inspection(event.global_position)
@@ -470,7 +463,6 @@ func set_targeting_active(active: bool) -> void:
 	if active:
 		is_hovered = true
 		z_index = 100
-		_tooltip_delay=0.
 		tooltip_dismissed.emit()
 		_apply_targeting_visuals(true)
 		_animate_hover()
@@ -479,7 +471,7 @@ func set_targeting_active(active: bool) -> void:
 		var in_self = get_global_rect().has_point(mouse_pos)
 		var in_visual = is_instance_valid(visual_root) and visual_root.get_global_rect().has_point(mouse_pos)
 		is_hovered = in_self or in_visual
-		z_index = 50 if is_hovered else hand_index
+		z_index = UITokens.CARD_HOVER_Z if is_hovered else hand_index
 		_apply_targeting_visuals(false)
 		_animate_hover()
 		
@@ -527,10 +519,10 @@ var hover_light:Tween
 func _hover_light(alpha:float):
 	if hover_light:hover_light.kill()
 	hover_light=create_tween()
-	hover_light.tween_property(glow_node,"modulate:a",alpha,.105)
+	hover_light.tween_property(glow_node,"modulate:a",alpha,UITokens.CARD_HOVER_TWEEN)
 
 func _on_mouse_entered() -> void:
-	if is_hovered and _currently_hovered_card==self and z_index==50 and not is_locked:return
+	if is_hovered and _currently_hovered_card==self and z_index==UITokens.CARD_HOVER_Z and not is_locked:return
 	if view_mode == ViewMode.DETAIL: return
 	if is_leaving:return
 	if not is_locked:AudioManager.play("card_hover")
@@ -547,21 +539,21 @@ func _on_mouse_entered() -> void:
 
 	if view_mode == ViewMode.REWARD:
 		z_index = 10
-		if glow_node and is_playable:
+		if glow_node:
 			var reward_g_tween = create_tween()
 			reward_g_tween.tween_property(glow_node, "modulate:a", 1.0, 0.2)
 		return
 
 	if is_locked: return
 
-	z_index = 50
+	z_index = UITokens.CARD_HOVER_Z
 	_animate_hover()
 
-	# Solo activar brillo de borde si es jugable
-	if glow_node and is_playable:
+	# Sombra de elevación
+	if glow_node:
 		_hover_light(1.0)
 	
-	_tooltip_delay=.36
+	if is_visible_in_tree() and not is_dragging: _request_tooltips()
 
 func _request_tooltips() -> void:
 	if not card_data: return
@@ -575,7 +567,6 @@ func _request_tooltips() -> void:
 func _on_mouse_exited() -> void:
 	if view_mode == ViewMode.DETAIL: return
 	if is_targeting_active or is_dragging:
-		_tooltip_delay=0.
 		tooltip_dismissed.emit()
 		return
 
@@ -592,7 +583,6 @@ func _on_mouse_exited() -> void:
 		if glow_node:
 			var reward_g_tween = create_tween()
 			reward_g_tween.tween_property(glow_node, "modulate:a", 0.0, 0.2)
-		_tooltip_delay=0.
 		tooltip_dismissed.emit()
 		return
 
@@ -606,7 +596,6 @@ func _on_mouse_exited() -> void:
 		_hover_light(0.0)
 	
 	# Limpiar temporizador y ocultar tooltips inmediatamente
-	_tooltip_delay=0.
 	tooltip_dismissed.emit()
 
 func _animate_grid_hover(hover: bool) -> void:
@@ -650,8 +639,8 @@ func animate_to_position_enhanced(
 	_tween.tween_property(self, "scale", non_hover_scale, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(self, "modulate:a", 1.0, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	
-	var hover_offset = Vector2(0, -90.0 * SCALE_FACTOR) if is_hovered else (Vector2(0,-35) if tutorial_hover else Vector2.ZERO)
-	var hover_content_scale = Vector2(1.15, 1.15) if is_hovered else Vector2.ONE
+	var hover_offset = Vector2(0, UITokens.CARD_HOVER_LIFT_Y) if is_hovered else (Vector2(0,-35) if tutorial_hover else Vector2.ZERO)
+	var hover_content_scale = UITokens.CARD_HOVER_SCALE if is_hovered else Vector2.ONE
 
 	_tween.tween_property(visual_root, "position", hover_offset, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(visual_root, "scale", hover_content_scale, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -669,7 +658,7 @@ func _unlock_after_motion() -> void:
 		var in_visual_rect = visual_root.get_global_rect().has_point(mouse_pos) if is_instance_valid(visual_root) else false
 		var mouse_over = in_self_rect or in_visual_rect
 
-		if mouse_over and is_hovered and not is_dragging and z_index!=50:_on_mouse_entered()
+		if mouse_over and is_hovered and not is_dragging and z_index!=UITokens.CARD_HOVER_Z:_on_mouse_entered()
 		if not mouse_over and is_hovered and not is_targeting_active and not is_dragging:
 			_on_mouse_exited()
 
@@ -679,7 +668,7 @@ func _animate_hover() -> void:
 	if _twitch_tween:
 		_twitch_tween.kill()
 	if _tween: _tween.kill()
-	var seconds:=.074 if is_hovered else .092
+	var seconds:=UITokens.CARD_HOVER_TWEEN
 	_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if not position.is_equal_approx(target_pos):
 		_tween.tween_property(self,"position",target_pos,seconds)
@@ -688,8 +677,8 @@ func _animate_hover() -> void:
 	
 	_tween.tween_property(self, "rotation", 0.0 if is_hovered else target_rot, seconds)
 	
-	var hover_offset = Vector2(0, -90.0 * SCALE_FACTOR) if is_hovered else Vector2.ZERO
-	var hover_content_scale = Vector2(1.17, 1.17) if is_hovered else (Vector2.ONE*1.045 if tutorial_hover else Vector2.ONE)
+	var hover_offset = Vector2(0, UITokens.CARD_HOVER_LIFT_Y) if is_hovered else Vector2.ZERO
+	var hover_content_scale = UITokens.CARD_HOVER_SCALE if is_hovered else (Vector2.ONE*1.045 if tutorial_hover else Vector2.ONE)
 
 	_tween.tween_property(visual_root, "position", hover_offset, seconds)
 	_tween.tween_property(visual_root, "scale", hover_content_scale, seconds)
@@ -698,30 +687,8 @@ func _animate_hover() -> void:
 		_tween.tween_property(glow_node, "scale", hover_content_scale, seconds)
 
 func _apply_targeting_visuals(active: bool) -> void:
-	if not is_instance_valid(border_panel):
-		return
-
-	if active:
-		var style: StyleBoxFlat = border_panel.get_theme_stylebox("panel").duplicate()
-		style.border_color = Color("#FFD76A")
-		style.border_width_left = 4
-		style.border_width_top = 4
-		style.border_width_right = 4
-		style.border_width_bottom = 4
-		style.shadow_color = Color("#FFD76A", 0.75)
-		style.shadow_size = 18
-		border_panel.add_theme_stylebox_override("panel", style)
-
-		if is_instance_valid(glow_node):
-			var glow_style: StyleBoxFlat = glow_node.get_theme_stylebox("panel").duplicate()
-			glow_style.shadow_color = Color("#FFD76A", 0.9)
-			glow_style.shadow_size = 18
-			glow_node.add_theme_stylebox_override("panel", glow_style)
-			glow_node.modulate.a = 1.0
-	else:
-		_update_visuals()
-		if is_instance_valid(glow_node):
-			glow_node.modulate.a = 1.0 if is_hovered else 0.0
+	if is_instance_valid(glow_node):
+		_hover_light(1.0 if active or is_hovered else 0.0)
 
 func _update_visuals() -> void:
 	if not card_data: return
@@ -758,26 +725,11 @@ func _update_visuals() -> void:
 	cost_badge.custom_minimum_size = Vector2(24, 24) * internal_scale
 	cost_label.add_theme_font_size_override("font_size", int(13 * internal_scale))
 
-	# 1. Borde DORADO UNIFORME para todas las cartas (Brillante)
-	var style: StyleBoxFlat = border_panel.get_theme_stylebox("panel").duplicate()
-	
-	if card_data.rarity == CardData.Rarity.LEGENDARY:
-		style.border_color = Color("#FFD700") # Oro Sol
-		style.border_width_left = int(4 * internal_scale)
-		style.border_width_top = int(4 * internal_scale)
-		style.border_width_right = int(4 * internal_scale)
-		style.border_width_bottom = int(4 * internal_scale)
-		style.shadow_color = Color("#FFD700", 0.4)
-		style.shadow_size = int(12 * internal_scale)
-	else:
-		style.border_color = CLEA_GOLD
-		style.border_color.a = 0.9
-		style.border_width_left = int(2 * internal_scale)
-		style.border_width_top = int(2 * internal_scale)
-		style.border_width_right = int(2 * internal_scale)
-		style.border_width_bottom = int(2 * internal_scale)
-		style.shadow_size = 0
-
+	# Un único marco, independiente de rareza y cordura.
+	var style:StyleBoxFlat = border_panel.get_theme_stylebox("panel").duplicate()
+	style.border_color = UITokens.BORDER_SUBTLE
+	style.set_border_width_all(1)
+	style.shadow_size = 0
 	style.corner_radius_top_left = int(12 * internal_scale)
 	style.corner_radius_top_right = int(12 * internal_scale)
 	style.corner_radius_bottom_right = int(12 * internal_scale)
@@ -794,21 +746,8 @@ func _update_visuals() -> void:
 	bg_style.corner_radius_bottom_left = int(12 * internal_scale)
 	visual_root.add_theme_stylebox_override("panel", bg_style)
 
-	# 2. Brillo basado en el personaje (Dorado unificado)
+	# La sombra de foco se configura una vez en _ready.
 	if glow_node:
-		var glow_style: StyleBoxFlat = glow_node.get_theme_stylebox("panel").duplicate()
-		if current_threshold >= 3: glow_style.shadow_color = Color(0.8, 0.0, 0.0, 0.8)
-		elif current_threshold >= 2: glow_style.shadow_color = Color(0.5, 0.0, 0.5, 0.7)
-		else:
-			glow_style.shadow_color = CLEA_GOLD
-			glow_style.shadow_color.a = 0.8
-
-		glow_style.shadow_size = int(12 * internal_scale)
-		glow_style.corner_radius_top_left = int(12 * internal_scale)
-		glow_style.corner_radius_top_right = int(12 * internal_scale)
-		glow_style.corner_radius_bottom_right = int(12 * internal_scale)
-		glow_style.corner_radius_bottom_left = int(12 * internal_scale)
-		glow_node.add_theme_stylebox_override("panel", glow_style)
 		if not is_hovered: glow_node.modulate.a = 0.0
 
 	# FolioFace pinta directamente el arte, las runas y el coste. Se mantienen

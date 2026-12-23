@@ -28,8 +28,40 @@ var _navigation_started: bool = false
 func _ready() -> void:
 	hide()
 
+# Carcasas sin datos ni interacción. La oferta y su orden se deciden
+# únicamente en la resolución normal de la victoria.
+var _prepared: Array[CardVisual] = []
+var _preparing := false
+
+func _warm_reward_art(key: int) -> void:
+	if key < 0 or DisplayServer.get_name() == "headless": return
+	# Hasta cuatro recursos. Se liberan con la pantalla incluso si se interrumpe
+	# la victoria. El mazo y los desbloqueos se consultan de nuevo al resolver.
+	var cache = preload("res://scripts/map/encounter_cache.gd").new()
+	const Vows = preload("res://scripts/combat/votos.gd")
+	for i in Vows.offer_indices(RunState.current_deck, 4, key):
+		var path := "res://resources/letania/%s.tres" % Vows.KEYS[i]
+		if not ResourceLoader.has_cached(path): cache.wanted[path] = true
+	if cache.wanted.is_empty():
+		cache.free()
+		return
+	RunState.add_child(cache)
+	tree_exiting.connect(cache.finish, CONNECT_ONE_SHOT)
+
+func prepare_reward_views(key: int = -1) -> void:
+	if _preparing or visible: return
+	_preparing = true
+	_warm_reward_art(key)
+	for i in 4:
+		await get_tree().process_frame
+		if not is_inside_tree() or not _preparing or visible: return
+		var visual: CardVisual = CARD_SCENE.instantiate()
+		cards_container.add_child(visual)
+		visual.preparar_folio()
+		_prepared.append(visual)
+
 func show_victory(rewards: Array[CardData], _sanity: int, _threshold: int, _strength: int, message: String = "Todos los enemigos han sido derrotados.", _boss_relic: RelicData = null) -> void:
-	_reset()
+	_reset(rewards.size())
 	title_label.text = "COMBATE SUPERADO"
 	message_label.text = message
 	rewards_vbox.show()
@@ -54,8 +86,12 @@ func show_victory(rewards: Array[CardData], _sanity: int, _threshold: int, _stre
 		reward_status.text=""
 		reward_status.hide()
 	for data in rewards:
-		var visual: CardVisual = CARD_SCENE.instantiate()
-		cards_container.add_child(visual)
+		var visual: CardVisual
+		if not _prepared.is_empty():
+			visual = _prepared.pop_front()
+		else:
+			visual = CARD_SCENE.instantiate()
+			cards_container.add_child(visual)
 		visual.card_data = data
 		visual.view_mode = CardVisual.ViewMode.REWARD
 		# Una recompensa es la carta base; no hereda estados del combate terminado.
@@ -100,7 +136,10 @@ func show_defeat(message: String = "La expedición ha terminado.") -> void:
 	if Green.green():Epilogue.present(self,false)
 	_show()
 
-func _reset() -> void:
+func _reset(needed: int = 0) -> void:
+	_preparing = false
+	while _prepared.size() > needed:
+		_prepared.pop_back()
 	selected_card = null
 	_navigation_started = false
 	for button in [continue_btn, skip_btn, restart_btn]:
@@ -110,6 +149,7 @@ func _reset() -> void:
 	unlock_label.hide()
 	summary_label.hide()
 	for child in cards_container.get_children():
+		if child in _prepared: continue
 		cards_container.remove_child(child)
 		child.queue_free()
 

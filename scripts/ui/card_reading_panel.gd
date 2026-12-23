@@ -26,7 +26,7 @@ func display(card: CardVisual) -> void:
 	if data != identity:
 		section("VERSIÓN ACTIVA", data.card_name)
 	section("COSTE BASE","%d de energía" % identity.energy_cost)
-	var targets := ["Clea", "Un enemigo", "Todos los enemigos", "Sin objetivo individual"]
+	var targets := ["Personaje propio", "Un enemigo", "Todos los enemigos", "Sin objetivo individual"]
 	section("OBJETIVO", "Todos los enemigos" if data.is_aoe else targets[data.targeting_mode])
 	section("REGLA ACTUAL",data.description.replace("Exhaust","Se agota"))
 	if not card.combat_preview.is_empty():

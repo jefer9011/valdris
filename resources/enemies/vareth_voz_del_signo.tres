@@ -8,7 +8,7 @@ script = ExtResource("2_script")
 art_faces_right = true
 enemy_name = "Vareth, Voz del Signo"
 combat_role = "Verdugo del Signo"
-tactical_hint = "Combina desgaste mental, Fuerza creciente y golpes que ignoran Escudo."
+tactical_hint = "Combina desgaste mental, Fuerza creciente y golpes que ignoran Bloqueo."
 max_health = 95
 art_texture = ExtResource("1_art")
 intentions = [
@@ -24,7 +24,7 @@ intentions = [
 		"type": "ATTACK_DEBUFF",
 		"value": 13,
 		"weak": 1,
-		"description": "Hace 13 de daño. Aplica 1 de DÉBIL.",
+		"description": "Inflige 13 de daño. Aplica 1 de DÉBIL.",
 		"murmur": "...culpable. La sentencia es el Signo..."
 	},
 	{
@@ -38,7 +38,7 @@ intentions = [
 		"name": "Éxtasis del Signo",
 		"type": "ATTACK_IGNORE_BLOCK",
 		"value": 11,
-		"description": "Hace 11 de daño (ignora bloqueo)",
+		"description": "Inflige 11 de daño (ignora bloqueo)",
 		"murmur": "...la máscara cae. Todo rostro cae..."
 	}
 ]

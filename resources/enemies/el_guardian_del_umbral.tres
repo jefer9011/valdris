@@ -16,7 +16,7 @@ intentions = [
 		"name": "Pisotón",
 		"type": "ATTACK",
 		"value": 14,
-		"description": "Hace 14 de daño",
+		"description": "Inflige 14 de daño",
 		"murmur": "...el umbral no se cruza..."
 	},
 	{
@@ -37,7 +37,7 @@ intentions = [
 		"name": "Embestida",
 		"type": "ATTACK",
 		"value": 20,
-		"description": "Hace 20 de daño",
+		"description": "Inflige 20 de daño",
 		"murmur": "...nadie pasa. Nadie volvió..."
 	}
 ]

@@ -80,7 +80,7 @@ func run() -> void:
 	var bounds := get_viewport().get_visible_rect()
 	for tip in combat.active_tooltips:
 		check(bounds.encloses(tip.get_global_rect()), "Card help fits inside the viewport")
-		check(tip.get_global_rect().end.y <= card.visual_root.get_global_rect().position.y, "Card help leaves the hand unobstructed")
+		check(not tip.get_global_rect().intersects(card.visual_root.get_global_rect()), "Card help leaves the hand unobstructed")
 	right_click()
 	await frames()
 	check(ui.detail_overlay.visible and combat.inspector.index == count - 1, "Right click identifies the right copy")
@@ -139,7 +139,7 @@ func run() -> void:
 	card.tooltip_dismissed.emit()
 	await frames()
 	check(not combat.active_tooltips.is_empty(), "A stale exit cannot dismiss another entity's tooltip")
-	check(combat.active_tooltips.size() == 1 and combat.active_tooltips[0].content_label.text == "Daño: 8", "Intent retains its full description")
+	check(combat.active_tooltips.size() == 1 and combat.active_tooltips[0].get_node("%PrimaryText").get_parsed_text() == "Daño: 8", "Intent retains its full description")
 	var pile: Array[CardData] = [data, data]
 	var deck: DeckViewer = combat.deck_viewer
 	deck.open(pile, 100, 0, 0, "MAZO", "selection")

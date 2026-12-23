@@ -158,7 +158,7 @@ func _process(dt):
 	if not battle.is_node_ready():return
 	var ui=battle.combat_ui
 	var reading=ui.ritual_layout.reading
-	if not welcome and step==Step.READ and reading and reading.tip.visible and reading.previous in reading.chips:
+	if not welcome and step==Step.READ and reading and reading.showing() and reading.previous in reading.chips:
 		step=Step.INSPECT
 	if step==Step.INSPECT and ui.detail_overlay.visible:step=Step.STRIKE
 	if step==Step.FAITH and battle.bv.preparada:step=Step.ASH
@@ -174,7 +174,7 @@ func _process(dt):
 			leave.text="Volver al menú"
 			leave.focus_mode=Control.FOCUS_ALL
 			if pad.pad>=0:leave.grab_focus()
-	panel.visible=ready_now and battle._help_available() and not ui.log_panel.visible and not (reading and reading.tip.visible) and (battle.active_tooltips.is_empty() or not is_instance_valid(pad.info))
+	panel.visible=ready_now and battle._help_available() and not ui.log_panel.visible and not (reading and reading.showing()) and (battle.active_tooltips.is_empty() or not is_instance_valid(pad.info))
 	illuminate(ui,reading)
 	if not panel.visible:return
 	warning=maxf(0.,warning-dt)

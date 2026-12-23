@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/escenarios/jauria.png" id="2"]
+[resource]
+script = ExtResource("1")
+enemy_name = "La Portadora de Vidrio"
+combat_role = "Portadora"
+max_health = 58
+tactical_hint = "En Giramecia, las familias aún encienden lámparas detrás del vidrio."
+art_texture = ExtResource("2")
+intentions = [{"name": "Ventana intacta", "type": "ATTACK", "value": 3, "description": "Cada golpe desprende una esquirla, hasta cuatro. Cada una inflige 3 de daño. Sin esquirlas no ataca."}, {"name": "Cristal molido", "type": "ATTACK", "value": 12, "description": "Descarga los restos del taller en un solo impacto bloqueable."}, {"name": "Barrer", "type": "BLOCK", "value": 6, "description": "Recoge los cristales y gana Bloqueo."}]

@@ -51,6 +51,21 @@ func setup(host):
 	tutorial.pressed.connect(host._practice)
 	host.main_container.add_child(tutorial)
 	host.main_container.move_child(tutorial,1)
+	var ensayo := Button.new()
+	ensayo.name = "EnsayoEscucha"
+	ensayo.text = "La Escucha · ensayo"
+	ensayo.tooltip_text = "Recuerdos, vínculos, testimonios y rescate. No modifica tus partidas."
+	ensayo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ensayo.pressed.connect(func(): preload("res://scripts/combat/escucha.gd").ensayo(host, ensayo))
+	host.main_container.add_child(ensayo)
+	host.main_container.move_child(ensayo, 2)
+	var libro := Button.new()
+	libro.name = "Bestiario"
+	libro.text = "Bestiario de ensayo"
+	libro.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	libro.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/ui/bestiario.tscn"))
+	host.main_container.add_child(libro)
+	host.main_container.move_child(libro, 3)
 	for b in host.main_container.get_children():
 		Journal.link(b)
 		b.custom_minimum_size=Vector2(330,56)

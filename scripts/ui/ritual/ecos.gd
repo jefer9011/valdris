@@ -41,7 +41,7 @@ func _process(delta:float) -> void:
 			target=float(battle.witness.cut or battle.witness.clip=="free")
 			strike=battle.witness.clip.begins_with("chant")
 		"segador":
-			strike=battle.harvest.clip in ["campo","cosechar","segar"]
+			strike=battle.ring.clip in ["campo","cosechar","segar"]
 	intensity=move_toward(intensity,target,delta*1.7)
 	accent=move_toward(accent,float(strike),delta*(3.8 if strike else 1.3))
 	if tick==int(seconds*30): return
@@ -170,7 +170,7 @@ func harvest() -> void:
 		var u:=fposmod(seconds*.041+i*.017,1.)
 		var p:=Vector2(-35+1990*u,365-218*sin(u*PI)+49*cos(i*13.9)-accent*52)
 		var wing:=sin(seconds*(7.+i%3)+i)*6.5
-		var ink:=Color(.07,.045,.059,.82*(1.-battle.harvest.dark))
+		var ink:=Color(.07,.045,.059,.82*(1.-battle.ring.dark))
 		draw_polyline([p+Vector2(-10,wing),p+Vector2(-4,wing*.48-2),p,p+Vector2(3,wing*.59-3),p+Vector2(9,wing)],ink,2.,true)
 	for i in 34:
 		var u:=fposmod(i*.77+seconds*(.23+.018*(i%5)),1.)

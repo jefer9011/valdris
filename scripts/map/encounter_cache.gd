@@ -10,9 +10,17 @@ var closing:=false
 
 func prepare():
 	common[SCENE]=true
+	# Consultar la tirada ya guardada. Antes de la primera aparición se
+	# anticipa el aspecto neutro. La Escucha sigue resolviendo su vínculo.
+	var metrics: Dictionary = RunState.run_metrics
+	var listener: Dictionary = metrics.get("listener", {})
+	if listener.get("rare", metrics.get("listener_roll", 0) == 1):
+		var variant := int(listener.get("bond", -1)) + 1
+		for part in ["idle_0", "idle_1", "guard_0", "hit_0", "strike_0", "bell_0"]:
+			common["res://art/escucha/b%d%s.png" % [variant, part]] = true
 	for key in ["idle","guard","lift","light","heavy","hurt","hurt_h","block","brace","break","crush","death","fx0","fx1","fx2","fx3","fx4","fx5","fx6"]:
 		common["res://art/clea/"+key+".png"]=true
-	for key in ["combate","robo0","robo1","papel0","papel1","mano0","mano1","elegir0","elegir1"]:
+	for key in ["mapa","augurio","combate","robo0","robo1","papel0","papel1","mano0","mano1","elegir0","elegir1"]:
 		common["res://audio/v162/"+key+".wav"]=true
 	focus("")
 
@@ -31,6 +39,36 @@ func focus(path:String):
 	wanted=common.duplicate()
 	var foe:=path.get_file().get_basename()
 	var dirs:={"jauria":"anillo/tinta_","palido":"anillo/vigilia_","capitan":"capitan/idle0_","bailarin":"bailarin/idle0_","interprete":"voz/idle","testigo":"testigo/","segador":"trigo/reposo_","cosechador":"trigo/reposo_"}
+	if not path.is_empty() and ResourceLoader.exists(path):
+		wanted[path]=true
+	match foe:
+		"segador":
+			wanted["res://audio/v162/jefe.wav"]=true
+		"bailarin":
+			for i in 2:wanted["res://audio/bailarin/vals%d.wav"%i]=true
+		"descosido":
+			for key in ["aguja","hilo","cose","abrir","fin"]:
+				wanted["res://sastre/"+key+".wav"]=true
+	if foe=="pesador":
+		wanted["res://peso/galgo.png"]=true
+		wanted["res://peso/perrera.png"]=true
+		wanted["res://art/anillo/tinta_0.png"]=true
+		for sample in load("res://peso/pesador.gd").SAMPLES:
+			wanted["res://audio/"+sample+".wav"]=true
+	elif foe=="portadora":
+		for key in ["vacio","poses","luto"]:
+			wanted["res://glass/"+key+".png"]=true
+		for key in ["crack0","crack1","crack2","cut","dust","sweep","fall","hurt","hum"]:
+			wanted["res://glass/"+key+".wav"]=true
+		wanted["res://audio/escucha48/aliento.wav"]=true
+		wanted["res://audio/capitan/void.wav"]=true
+		for shader in ["invernadero", "cristal"]:
+			wanted["res://glass/"+shader+".gdshader"]=true
+	elif foe=="espigadora":
+		for file in ["res://eco/eco.png","res://eco/gestos.png","res://art/trigo/campo.png"]:wanted[file]=true
+	elif foe=="descosido":
+		wanted["res://sastre/poses.png"]=true
+		wanted["res://art/escenarios/jauria.png"]=true
 	if foe in dirs:
 		var stem:String="res://art/"+dirs[foe]
 		var folder:=stem.get_base_dir()
@@ -79,8 +117,15 @@ func turno(clips:Array):
 
 func finish():
 	# El SceneTree libera el mapa antes de ejecutar _ready del combate.
-	await get_tree().process_frame
-	await get_tree().process_frame
+	# Conservar la caché durante el relevo y la inicialización diferida.
+	for frame in 5:
+		await get_tree().process_frame
+	# En un relevo de escena, retener las láminas solo hasta que los actores
+	# las adopten. Las reservas de cartas y clips no necesitan esta espera.
+	if en_transito:
+		var scene := get_tree().current_scene
+		while is_instance_valid(scene) and scene.is_inside_tree() and scene.has_meta(&"entrada_escalonada"):
+			await get_tree().process_frame
 	closing=true
 	loaded.clear()
 	wanted.clear()

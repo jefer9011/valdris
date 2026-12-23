@@ -3,11 +3,7 @@ extends Control
 const Metal=preload("res://scripts/ui/ritual/metal.gd")
 var c
 var chips:Array[Control]=[]
-var tip:PanelContainer
-var head:Label
-var body:RichTextLabel
-var last_content:=""
-var dwell:=0.
+var last_content := ""
 var previous:Control
 
 var is_pack:=false
@@ -27,36 +23,9 @@ func setup(combat):
 			chip.focus_mode=FOCUS_ALL
 			chip.draw.connect(_paint.bind(i))
 			chips.append(chip)
-	tip=PanelContainer.new()
-	tip.name="BattleTip"
-	tip.z_index=190
-	tip.mouse_filter=MOUSE_FILTER_IGNORE
-	var box:=RitualDesign.tooltip_panel(RitualDesign.GOLD)
-	tip.add_theme_stylebox_override("panel",box)
-	# El tapete está en la capa 5 y la mano en la 20.
-	var help_layer:=CanvasLayer.new()
-	help_layer.layer=35
-	add_child(help_layer)
-	help_layer.add_child(tip)
-	var column:=VBoxContainer.new()
-	column.mouse_filter=MOUSE_FILTER_IGNORE
-	tip.add_child(column)
-	column.add_theme_constant_override("separation",4)
-	head=RitualDesign.label("",20,Color("ffd490"),true)
-	body=RichTextLabel.new()
-	body.bbcode_enabled=true
-	body.fit_content=true
-	body.scroll_active=false
-	RitualDesign.reading_text(body)
-	body.add_theme_font_size_override("normal_font_size",18)
-	for label in [head,body]:
-		label.add_theme_constant_override("outline_size",1)
-		label.add_theme_color_override("font_outline_color",Color("09060bd0"))
-		label.mouse_filter=MOUSE_FILTER_IGNORE
-		label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size.x=280
-		column.add_child(label)
-	tip.hide()
+
+func showing() -> bool:
+	return previous!=null and TooltipManager.anchor==previous and not TooltipManager.panels.is_empty() and TooltipManager.panels[0].modulate.a>0
 
 func explain(node:Control,title:String,content:Callable):
 	tool_name[node]=title
@@ -76,12 +45,15 @@ func _entry(i:int)->Dictionary:
 	var m=_model(i)
 	var hidden:bool=c.interpreter!=null and not a.known()
 	var key:Dictionary=a.intent(m) if c.ring else a.intent()
+	if a.has_method("glass_play"):return a.reading(m,key)
 	var text:String=key.name
 	var details:String=""
 	var col:=CombatPalette.intention(key.type)
-	if m.stun_turns:
-		text="Aturdido"
-	elif hidden:
+	if m.stun_turns > 0:
+		var state := "Aturdida" if c.interpreter else "Aturdido"
+		return {"value":"—","icon":"curse","text":state,"color":UITokens.CAT_DEBUFF,
+			"title":m.enemy_data.enemy_name+" · "+state,"detail":Glosario.text("stun",m.stun_turns),"hidden":false}
+	if hidden:
 		text="Sin traducir"
 		col=Color("ceb4fb")
 	elif key.type in ["ATTACK","BLOCK","SANITY_ATTACK"]:
@@ -95,8 +67,15 @@ func _entry(i:int)->Dictionary:
 	elif c.interpreter:
 		details=a.detail.text+"\n\n"+a.echo_label.text
 	elif c.harvest:
-		details=a.detail.text.get_slice("\n",2)+"\n"+a.detail.text.get_slice("\n",3)
-		if text=="Atar":details+="\nCon 9 de bloqueo evitas el daño adicional de Cosechar."
+		match m.current_intention_index % 4:
+			0: details="Desde el quinto turno, Segar inflige +3 de daño."
+			1: details="Aplica Atadura durante 2 turnos. Al menos 9 de Bloqueo evitan la penalización adicional de Cosechar.\nBloqueo · %d/9"%mini(9,c.player_block)
+			2: details="Sin Atadura, Cosechar pierde su bonificación."
+			3: details="El Cosechador prepara la siguiente siega."
+		if m.current_intention_index % 4 == 2 and a.bound > 0:
+			var bonus := (10 if m.enemy_data.max_health == 74 else 14) if a.exposed else 7
+			details="Atadura · +%d de daño incluido en Cosechar."%bonus
+		if m.enemy_data.max_health == 74: details+="\nCon 37 de vida o menos, sus ataques infligen +5 de daño."
 	elif c.captain or c.dancer:
 		text=a.action.text
 		details=a.detail.text
@@ -110,16 +89,38 @@ func _entry(i:int)->Dictionary:
 	elif c.witness or key.type=="SANITY_ATTACK":icon="eye"
 	elif key.type in ["BLOCK","GUARD_ALL","SUMMON_AND_BLOCK"]:icon="guard"
 	elif key.type=="BUFF":icon="star"
-	elif m.stun_turns or not str(key.type).begins_with("ATTACK"):icon="curse"
-	if not hidden and not m.stun_turns:
-		if key.type=="ATTACK_IGNORE_BLOCK":details+="\nROMPE ESCUDO · ignora todo tu bloqueo."
-		elif DamageRules.intent_pierce(key)>0:details+="\nROMPE ESCUDO · tu bloqueo no cubre %d de este golpe."%DamageRules.intent_pierce(key)
+	elif not str(key.type).begins_with("ATTACK"):icon="curse"
+	if not hidden:
+		if a.has_method("siega"):
+			var extra:="Con tres, la próxima acción empieza con una siega de 8. Cada ataque siembra una espiga y cada impacto que quita vida añade otra. El Bloqueo perfecto resta una."
+			if key.has("sweep"):
+				var hit=m.get_intent_value({"type":"ATTACK","name":"Siega pendiente","value":key.sweep})
+				extra="Antes de actuar, inflige %d de daño bloqueable."%hit
+			details+="\nEspigas · %d/3. %s"%[a.grain,extra]
+			if key.type=="BLOCK":
+				return {"value":m.get_intent_value(key),"icon":icon,"text":text,"color":col,"title":"Espigadora de Ecos · "+key.name,"detail":key.description+details,"rito":"Siega · %d"%m.get_intent_value({"type":"ATTACK","value":key.sweep}) if key.has("sweep") else "Espigas · %d/3"%a.grain,"hidden":false}
+		if a.has_method("hilvan") and a.expires==c.turn_count and a.pair.size()==2:
+			details+="\nHilo · Jugar una de las dos cartas marcadas descarta la otra."
+		var parts:=preload("res://scripts/combat/precision.gd").split(c,m,key)
+		if parts>1:
+			var sequence:=PackedStringArray()
+			for j in parts:
+				sequence.append(str(preload("res://scripts/combat/precision.gd").portion(m.get_intent_value(key),parts,j,key)))
+			if a.has_method("siega"):
+				return {"value":" → ".join(sequence),"rito":"Siega · %d"%m.get_intent_value({"type":"ATTACK","value":key.sweep}) if key.has("sweep") else "Espigas · %d/3"%a.grain,"ancho":157,"icon":"sword","text":text,"color":col,"title":"Espigadora de Ecos · "+key.name,"detail":key.description+"\nImpactos · "+" → ".join(sequence)+details,"hidden":false}
+			details+="\nRáfaga · "+" + ".join(sequence)+" de daño."
+		if key.type=="ATTACK_IGNORE_BLOCK":details+="\nIgnora el Bloqueo."
+		elif DamageRules.intent_pierce(key)>0:details+="\nPerforación · %d de daño atraviesan el Bloqueo."%DamageRules.intent_pierce(key)
+		if a.has_method("hilvan") and key.name=="Bordar el destino":
+			return {"value":m.get_intent_value(key),"icon":icon,"text":text,"color":col,"title":"El Descosido · Bordar el destino","detail":key.description+details,"rito":"Costura · %d/2"%a.stitches if a.stitches else "Hilo roto","hidden":false}
+		if a.has_method("hilvan") and key.name=="Hilván":
+			return {"value":m.get_intent_value(key),"icon":icon,"text":text,"color":col,"title":"El Descosido · Hilván","detail":key.description+details,"rito":["Abertura usada","Abertura +6","Hilván · 2"][a.stitches],"hidden":false}
 		var rule:=str(key.get("description","")).strip_edges()
 		# El Cosechador ya explica su regla en el detalle; no repetirla.
-		if rule and not details.contains(rule) and not c.harvest:details=rule+"\n"+details
+		if rule and not details.contains(rule) and not c.harvest and not c.witness and not (c.captain and c.captain.phase == 3):details=rule+"\n"+details
 	if is_pack:details=details.replace("     /     "," · ").replace("     ·     "," · ")
 	if key.type=="BIND":col=CombatPalette.VULNERABLE
-	if c.captain and c.captain.phase == 3 and not m.stun_turns:
+	if c.captain and c.captain.phase == 3:
 		# Es una reacción, no una intención de ganar cero de bloqueo.
 		var refleja: bool = c.captain.mirror()
 		return {"icon":"mirror" if refleja else "guard", "color":Metal.GOLD,
@@ -219,29 +220,47 @@ func _process(dt:float):
 			active=node
 			title=tool_name[node]
 			content=subjects[node].call()
-	if not c._help_available() or c._enemy_turn_active or c._action_in_progress or c.combat_ui.log_panel.visible or not c.active_tooltips.is_empty():active=null
+	if not c._help_available() or c._enemy_turn_active or c._action_in_progress or c.combat_ui.log_panel.visible or is_instance_valid(c._tooltip_anchor):active=null
 	if previous!=active:
-		if previous:previous.queue_redraw()
+		if is_instance_valid(previous):
+			previous.queue_redraw()
+			TooltipManager.dismiss(previous)
 		previous=active
-		if active:active.queue_redraw()
-		dwell=0
-	dwell+=dt
-	if not active or dwell<.16:
-		tip.hide()
-		return
-	title="✦   "+title
-	if title!=head.text or last_content!=content:
-		head.text=title
-		last_content=content
-		# Los paneles del HUD explican términos al pie; las intenciones se quedan compactas.
-		body.text=Glosario.rich(content,[title.trim_prefix("✦   ")]) if active in subjects else CombatPalette.words(content)
-		tip.reset_size()
-	var bounds:=active.get_global_rect()
-	var x:=bounds.position.x-tip.size.x-17.0 if bounds.get_center().x>size.x*.5 else bounds.end.x+17
-	var y:=clampf(bounds.get_center().y-tip.size.y*.5,76,maxf(76,size.y-tip.size.y-18))
-	if active in chips and is_pack and bounds.position.y-tip.size.y>=80:
-		y=maxf(70,bounds.position.y-tip.size.y-10)
-		x=bounds.get_center().x-tip.size.x*.5
-	tip.position=Vector2(clampf(x,10,size.x-tip.size.x-10),y).round()
-	tip.modulate.a=smoothstep(.16,.29,dwell)
-	tip.show()
+		if active: active.queue_redraw()
+		last_content=""
+	if not active: return
+	var signature := title+"\n"+content
+	if signature==last_content: return
+	last_content=signature
+	var info := TooltipData.new(title,content,KeywordRegistry.accent_color(title),"hud")
+	var zones:Array[Rect2] = c.tooltip_exclusions()
+	if active in chips:
+		var index := chips.find(active)
+		var entry:Dictionary = active.get_meta("entry")
+		var model = _model(index)
+		info.kind = "intent"
+		info.accent = entry.color
+		if c.interpreter:
+			info.title = model.enemy_data.enemy_name
+			var a = c.interpreter
+			info.primary = "Lengua del Umbral · Sin traducción"
+			info.accent = UITokens.CAT_SANITY
+			if model.stun_turns:
+				info.primary = Glosario.text("stun",model.stun_turns)
+			elif a.known():
+				var move:Dictionary = a.intent(model)
+				var tag:String = ["El objetivo pierde 6 de Cordura.","Maldición · +8 de daño al siguiente golpe.","Gesto interrumpido." if a.interrupted() else "Dos ataques reducen el daño base a 9."][a.word]
+				info.accent = UITokens.CAT_DAMAGE
+				info.primary = "%s · %s\n%d de daño · %s"%[move.name,move.description,model.get_intent_value(move),tag]
+			if a.curse and a.known() and not model.stun_turns:
+				info.primary += "\nOrva activa · Plegaria Menor o Absolución disipan la maldición."
+			if not a.echo.is_empty():
+				info.secondary_header = "ÚLTIMO GESTO"
+				info.secondary = a.echo.get_slice("   ·   ",0)+" · "+a.echo.get_slice("   ·   ",1).replace("   /   "," / ")+" "+a.echo.get_slice("   ·   ",2)
+		else:
+			var lines := PackedStringArray()
+			for raw in content.split("\n",false):
+				var line := raw.strip_edges()
+				if line!="" and not title.contains(line) and not lines.has(line): lines.append(line)
+			info.primary = "\n".join(lines)
+	TooltipManager.request(active,info,zones)

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://peso/galgo.png" id="2"]
+[resource]
+script = ExtResource("1")
+enemy_name = "El Juez de Lutos"
+combat_role = "Élite"
+max_health = 84
+tactical_hint = "Los cerrojos cedieron hace años. Ningún sabueso ha cruzado el umbral."
+art_texture = ExtResource("2")
+intentions = [{"type":"ATTACK","value":17,"name":"Juicio en suspenso","description":"La última carta inclina la balanza."}]

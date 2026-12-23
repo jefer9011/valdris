@@ -11,7 +11,7 @@ tactical_hint = "Alterna tres tiempos. Con 39 PV o menos entra en Coda y suma 3 
 max_health = 78
 art_texture = ExtResource("1_art")
 intentions = [
-{"name":"Filo a compás","type":"ATTACK","value":14,"description":"Desde tu tercera carta, Filo suma 8 de daño."},
-{"name":"Contradanza","type":"ATTACK","value":24,"description":"Tu primer ataque suma 2. Con dos ataques, Contradanza pierde 12 de daño."},
-{"name":"Llanto inverso","type":"ATTACK","value":17,"description":"Absorbe 9 de daño para evitar perder 8 de cordura adicionales."}
+{"name":"Filo a compás","type":"ATTACK","value":14,"description":"La tercera carta del turno potencia Filo a compás en 8 de daño."},
+{"name":"Contradanza","type":"ATTACK","value":24,"description":"El Bailarín recibe +2 de daño del primer ataque del turno. Dos ataques reducen en 12 el daño de Contradanza."},
+{"name":"Llanto inverso","type":"ATTACK","value":17,"description":"Si el objetivo bloquea menos de 9 de daño, pierde 8 de Cordura."}
 ]

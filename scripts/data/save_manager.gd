@@ -45,6 +45,7 @@ func load_run(slot: int) -> RunData:
 	return null
 
 func delete_run(slot: int) -> void:
+	if not RunState.bestiario.is_empty(): return
 	var path = get_run_path(slot)
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(path)
@@ -56,6 +57,7 @@ func has_run_save(slot: int) -> bool:
 
 ## Primero termina de escribir el recurso; solo entonces reemplaza el archivo anterior.
 func _save_atomic(data: Resource, path: String) -> Error:
+	if not RunState.bestiario.is_empty(): return ERR_UNAVAILABLE
 	var temporary_path := path.get_basename() + ".pending.tres"
 	var result := ResourceSaver.save(data, temporary_path)
 	if result == OK:

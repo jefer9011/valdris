@@ -24,7 +24,12 @@ var fondo:ColorRect
 var nodos:Array[Button]=[]
 const ENLACES=[Vector2(1052,491),Vector2(1305,267)]
 
+var banco
+
 func _entrar(recuerdo:String):
+	if is_instance_valid(banco):
+		await banco.preparar_entrada(RunState.current_enemy_path)
+		if not is_inside_tree():return
 	RunState.run_metrics.erase("cisterna_pendiente")
 	RunState.run_metrics["cisterna57"] = recuerdo
 	if RunState.save_run_to_slot(ProgressionManager.current_slot) != OK:
@@ -35,13 +40,19 @@ func _ready():
 	# Aquí se abandona el combate sin volver al mapa. Reutilizar la precarga
 	# del anillo durante la lectura, incluso si se omite el augurio.
 	if not vista_dev and DisplayServer.get_name()!="headless":
-		var banco=preload("res://scripts/map/encounter_cache.gd").new()
+		banco=preload("res://scripts/map/encounter_cache.gd").new()
 		RunState.add_child(banco)
 		for archivo in ResourceLoader.list_directory("res://congregacion/audio"):
 			if archivo.ends_with(".wav") or archivo.ends_with(".ogg"):
 				banco.common["res://congregacion/audio/"+archivo]=true
 		banco.common["res://art/escenarios/bailarin.png"]=true
+		# Anticipar las tomas comunes que el coro necesitará junto a sus voces.
+		for path in AudioManager.pendientes_combate58():
+			banco.common[path]=true
+		if not RunState.current_enemy_path.is_empty():
+			banco.common[RunState.current_enemy_path]=true
 		banco.prepare()
+		_anticipar_mantos()
 		tree_exiting.connect(banco.finish,CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	if not vista_dev:
 		AudioManager.stop_all()
@@ -91,6 +102,22 @@ func _ready():
 		plano.add_child(punto)
 		nodos.append(punto)
 	presentar(0)
+	var recuerdo: Dictionary = RunState.run_metrics.get("listener", {})
+	var deuda: Dictionary = recuerdo.get("reves", {})
+	if not vista_dev and recuerdo.get("seen", false) and deuda.get("soltado", false):
+		var velo = preload("res://scripts/combat/velo_reves.gd").new()
+		plano.add_child(velo)
+		velo.position = Vector2(1560, 517)
+		velo.scale = Vector2.ONE * 1.78
+		velo.iniciar(deuda, int(recuerdo.get("bond", -1)) + 1, true)
+
+# Construir una superficie por fotograma durante la lectura. El combate
+# también puede pedirlas directamente al restaurar una partida.
+func _anticipar_mantos():
+	for i in 2:
+		await get_tree().process_frame
+		if not is_inside_tree() or cerrado: return
+		preload("res://congregacion/mascara.gd").preparar_manto(i)
 
 func ajustar():
 	var zoom=minf(size.x/1920.,size.y/1080.)

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/folio/retorno.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "bv_retorno"
+card_name = "Filo de retorno"
+art_texture = ExtResource("2")
+description = "Haz 6 de daño. El próximo Bloqueo perfecto este turno devuelve 5 al atacante. No se acumula."
+card_type = 0
+targeting_mode = 1
+energy_cost = 1
+damage = 6

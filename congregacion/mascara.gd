@@ -54,6 +54,35 @@ var rostros:Array[Transform2D]=[]
 var abanico:=PackedInt32Array()
 var tintas:Array[PackedColorArray]=[]
 var fragmentos:Array=[]
+
+# Dos superficies inmutables. Solo cambia el material de cada instancia.
+# Conservar los 53 × 53 vértices y la diagonal de cada celda del Polygon2D.
+static var telas: Array[ArrayMesh] = [null, null]
+
+static func preparar_manto(i:int) -> ArrayMesh:
+	if telas[i]: return telas[i]
+	var vertices := PackedVector2Array()
+	var uv := PackedVector2Array()
+	var indices := PackedInt32Array()
+	var atlas := CLOTH.get_size()
+	for y in 53:
+		for x in 53:
+			var p := Vector2(x,y)/52.
+			vertices.append(p*887.)
+			uv.append((p*Vector2(877+13*i,886)+Vector2(881*i,0))/atlas)
+			if x==0 or y==0: continue
+			var k := y*53+x
+			indices.append_array(PackedInt32Array([k-1,k-54,k-53, k-53,k,k-1]))
+	var surface := []
+	surface.resize(Mesh.ARRAY_MAX)
+	surface[Mesh.ARRAY_VERTEX] = vertices
+	surface[Mesh.ARRAY_TEX_UV] = uv
+	surface[Mesh.ARRAY_INDEX] = indices
+	var tela := ArrayMesh.new()
+	tela.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,surface)
+	telas[i] = tela
+	return tela
+
 func _ready():
 	rostros.resize(7)
 	for k in 64:
@@ -69,21 +98,8 @@ func _ready():
 	material=ShaderMaterial.new()
 	material.shader=preload("res://congregacion/azogue.gdshader")
 	for i in 2:
-		var mesh:=Polygon2D.new()
-		var v:=PackedVector2Array()
-		var uv:=PackedVector2Array()
-		var faces: Array[PackedInt32Array]=[]
-		for y in 53:
-			for x in 53:
-				var p:=Vector2(x,y)/52.
-				v.append(p*887.)
-				uv.append(p*Vector2(877+13*i,886)+Vector2(881*i,0))
-				if x*y>0:
-					var k:=y*53+x
-					faces.append(PackedInt32Array([k-54,k-53,k,k-1]))
-		mesh.polygon=v
-		mesh.uv=uv
-		mesh.polygons=faces
+		var mesh:=MeshInstance2D.new()
+		mesh.mesh=preparar_manto(i)
 		mesh.texture=CLOTH
 		mesh.material=ShaderMaterial.new()
 		mesh.material.shader=preload("res://congregacion/escena.gdshader")

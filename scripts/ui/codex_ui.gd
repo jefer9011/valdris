@@ -20,6 +20,10 @@ var _detail_card_data: CardData = null
 func _ready() -> void:
 	theme = RitualDesign.get_theme()
 	var title: Label = find_child("Title",true,false)
+	title.text = "Códice del Anillo Verde"
+	find_child("Subtitle",true,false).text = "Los juramentos rescatan cartas. Las proezas dejan constancia de cada victoria."
+	achievements_container.get_parent().follow_focus = true
+	preload("res://scripts/ui/ritual/firmamento.gd").mount($MarginContainer/Frame,48.)
 	title.add_theme_font_override("font", RitualDesign.heading_font())
 	%CloseButton.pressed.connect(_on_close_pressed)
 	%DetailCloseButton.pressed.connect(_hide_card_detail)
@@ -40,41 +44,62 @@ func open() -> void:
 	_update_content()
 	_animate_in()
 
+func _record(id:String) -> void:
+	var info:Dictionary = ProgressionManager.JOURNAL[id]
+	var earned := ProgressionManager.unlocked_achievements.has(id)
+	var goal:int = info.get("total",1)
+	var progress:int = goal if earned else clampi(ProgressionManager.stats.get(info.get("stat",""),0),0,goal)
+	var tint := RitualDesign.GOLD if earned else Color("94849b")
+	var panel := PanelContainer.new()
+	panel.name = id
+	panel.focus_mode = FOCUS_ALL
+	panel.add_theme_stylebox_override("panel", RitualDesign.reading_panel(tint,13))
+	panel.focus_entered.connect(func():panel.add_theme_stylebox_override("panel",RitualDesign.reading_panel(RitualDesign.IVORY,13)))
+	panel.focus_exited.connect(func():panel.add_theme_stylebox_override("panel",RitualDesign.reading_panel(tint,13)))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation",5)
+	panel.add_child(column)
+	var heading := HBoxContainer.new()
+	column.add_child(heading)
+	var seal := RitualDesign.label("✦" if earned else "◇",18,tint)
+	heading.add_child(seal)
+	var name_label := RitualDesign.label(info.title,21,RitualDesign.IVORY,true)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(name_label)
+	heading.add_child(RitualDesign.label("INSCRITO" if earned else "%d / %d" % [progress,goal],15,tint))
+	var hint := RitualDesign.label(info.goal,17,RitualDesign.MUTED)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(hint)
+	if goal > 1:
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.max_value = goal
+		bar.value = progress
+		bar.custom_minimum_size.y = 3
+		for part in ["fill","background"]:
+			bar.add_theme_stylebox_override(part,RitualDesign.box(tint if part=="fill" else Color("393036"),Color.TRANSPARENT,0,0))
+		column.add_child(bar)
+	achievements_container.add_child(panel)
+
 func _update_content() -> void:
-	# 1. Update Stats
-	var s = ProgressionManager.stats
-	stats_label.text = "Enemigos Derrotados: %d\nDaño Total: %d\nEscudo Total: %d\nVeces en Locura: %d" % [
-		s.enemies_killed, s.total_damage_dealt, s.total_block_gained, s.times_insane
-	]
-	
-	# 2. Update Achievements
+	var s := ProgressionManager.stats
+	stats_label.text = "Victorias  %d     ·     Caídas  %d\nEnemigos  %d     ·     Bloqueo  %d\nDaño  %d     ·     El Ojo  %d" % [
+		s.runs_completed,s.runs_failed,s.enemies_killed,s.total_block_gained,s.total_damage_dealt,s.times_insane]
 	for child in achievements_container.get_children():
 		achievements_container.remove_child(child)
 		child.queue_free()
-	
-	# Initial world achievements (could be moved to a resource)
-	var all_possible = [
-		{"id": "AC_MARTIR", "title": "Senda del Sufrimiento", "desc": "Pierde una partida."},
-		{"id": "AC_BASTION", "title": "Bastión del Ziguratt", "desc": "Acumula 100 de escudo."},
-		{"id": "AC_VERDUGO", "title": "Cosecha Impía", "desc": "Derrota a 15 enemigos."},
-		{"id": "AC_DESCENSO", "title": "Abismo Dorado", "desc": "Llega a Locura 5 veces."},
-		{"id": "AC_DEVOTO", "title": "Fe Inquebrantable", "desc": "Juega 50 cartas sagradas."}
-	]
-	
-	for ach in all_possible:
-		var unlocked: bool = ProgressionManager.unlocked_achievements.has(ach.id)
-		var panel := PanelContainer.new()
-		panel.add_theme_stylebox_override("panel", RitualDesign.box(RitualDesign.STONE, RitualDesign.BRONZE,1,12))
-		var column := VBoxContainer.new()
-		column.add_theme_constant_override("separation",6)
-		panel.add_child(column)
-		var title := RitualDesign.label(ach.title,20,RitualDesign.GOLD if unlocked else RitualDesign.IVORY,true)
-		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		column.add_child(title)
-		var hint := RitualDesign.label(("CONSEGUIDO · " if unlocked else "PENDIENTE · ") + ach.desc,15,RitualDesign.MUTED)
-		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		column.add_child(hint)
-		achievements_container.add_child(panel)
+	var count := 0
+	for id in ProgressionManager.JOURNAL:
+		if id in ProgressionManager.unlocked_achievements: count += 1
+	find_child("AchievementsHeading",true,false).text = "LEGADO     %d / %d" % [count,ProgressionManager.JOURNAL.size()]
+	for vows in [false,true]:
+		var section := "JURAMENTOS   ·   RESCATE" if vows else "PROEZAS   ·   ANILLO VERDE"
+		achievements_container.add_child(RitualDesign.label(section,15,RitualDesign.GOLD))
+		for earned in [true,false]:
+			for id in ProgressionManager.JOURNAL:
+				if ProgressionManager.ACHIEVEMENT_CARDS.has(id) == vows and ProgressionManager.unlocked_achievements.has(id) == earned:
+					_record(id)
+	achievements_container.get_parent().scroll_vertical = 0
 
 	# 3. Update Cards
 	for child in cards_container.get_children():
@@ -87,7 +112,9 @@ func _update_content() -> void:
 		if data:
 			var card_inst = CARD_SCENE.instantiate()
 			cards_container.add_child(card_inst)
-			card_inst.card_data = data
+			var preview:CardData = data.duplicate()
+			preview.folio_face = true
+			card_inst.card_data = preview
 			card_inst.view_mode = CardVisual.ViewMode.GRID
 			card_inst.inspection_requested.connect(_show_card_detail)
 			card_inst.focus_mode = Control.FOCUS_ALL

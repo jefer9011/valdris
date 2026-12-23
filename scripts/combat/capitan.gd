@@ -2,7 +2,7 @@ extends Node2D
 const Stage=preload("res://scripts/ui/ritual/escenario.gd")
 ## Presentación del duelo. El modelo de PV y el turno pertenecen a EnemyVisual.
 const CLIPS = preload("res://scripts/combat/capitan_clips.gd").DATA
-const DEFENSES = ["bv_escudo","bv_cenizas","bv_voto","escudo_de_la_fe","cenizas_de_giramecia","martirio_de_bronce","cera_de_los_palidos","vigilia","voto_del_alba","cilicio","hilo_de_carcosa"]
+const DEFENSES = ["bv_medida","bv_segunda","bv_escudo","bv_cenizas","bv_voto","escudo_de_la_fe","cenizas_de_giramecia","martirio_de_bronce","cera_de_los_palidos","vigilia","voto_del_alba","cilicio","hilo_de_carcosa"]
 const GOLD := Color("#efcf86")
 var battle
 # Las posturas identifican clips y sinergias, independientemente del orden del duelo.
@@ -106,7 +106,7 @@ func intent() -> Dictionary:
 		if battle.bv.ataques >= 2: move.value += 6
 	elif phase == 3 and broken:
 		move.name = "Espejo roto"
-		move.description = "Sin carga. Guardia activa."
+		move.description = "El Capitán conserva la Guardia sin cargar Aguja."
 	return move
 
 func sound(key: String, pitch := 1.0) -> void:
@@ -316,10 +316,13 @@ func _process(delta: float) -> void:
 		action.text = move.name if phase == 3 else "%s   ·   %d" % [move.name,battle.enemy.get_intent_value(move)]
 		action.modulate = Color("#ff8874") if anger else Color.WHITE
 		var rule: String = move.description
-		if phase == 1: rule = "Tu primer ataque inflige +2 mientras prepara el cruce."
+		if phase == 1:
+			rule = "Mientras mantiene esta postura, el Capitán recibe +2 de daño del primer ataque del turno." if battle.bv.ataques == 0 else "La apertura se ha cerrado. El Capitán mantiene el cruce."
+		if phase == 3:
+			rule = Glosario.text("mirror" if mirror() else "mirror_broken")
 		if phase == 0 and charged: rule = ("Carga +%d. " % CHARGE_BONUS)+rule
-		var response := "Tu bloqueo absorbe el reflejo" if mirror() else ("Furia" if anger else "Guardia") + "  ·  devuelve " + str(guard_damage())
-		detail.text = rule+"\n\n"+response+"\nBurla  ·  %d / 3 defensas seguidas" % streak
+		var response := "El Bloqueo absorbe el reflejo." if mirror() else ("Furia" if anger else "Guardia") + " · Contraataca por %d de daño." % guard_damage()
+		detail.text = rule+"\n\n"+response+"\nBurla · %d/3 defensas consecutivas" % streak
 	queue_redraw()
 
 func panel() -> Vector2:

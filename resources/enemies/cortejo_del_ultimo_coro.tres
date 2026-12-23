@@ -18,7 +18,7 @@ intentions = [
     "name": "Bastón de hueso",
     "type": "ATTACK",
     "value": 5,
-    "description": "Hace 5 de daño."
+    "description": "Inflige 5 de daño."
   },
   {
     "name": "Alzar a los caídos",

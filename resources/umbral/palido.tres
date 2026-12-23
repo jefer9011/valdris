@@ -10,4 +10,4 @@ combat_role = "Caballero"
 tactical_hint = "Cicla Estocada, Tajo y Sentencia. Juega 2 ataques antes de Estocada y su golpe crece."
 max_health = 58
 art_texture = ExtResource("1_art")
-intentions = [{"name": "Estocada", "type": "ATTACK", "value": 11, "description": "Golpe recto. Se refuerza: si juegas 2 ataques antes de que golpee, hace 9 más."}, {"name": "Tajo", "type": "ATTACK", "value": 14, "pierce": 5, "description": "Golpe amplio que parte el escudo y deja abierta su guardia: tu primer ataque del turno hace 2 más."}, {"name": "Sentencia", "type": "ATTACK", "value": 18, "description": "El golpe más fuerte del ciclo. Después el Caballero vuelve a Estocada."}]
+intentions = [{"name": "Estocada", "type": "ATTACK", "value": 11, "description": "Tras dos cartas de ataque, Estocada inflige +9 de daño."}, {"name": "Tajo", "type": "ATTACK", "value": 14, "pierce": 5, "description": "Mientras prepara el Tajo, el Caballero recibe +2 de daño del primer ataque del turno."}, {"name": "Sentencia", "type": "ATTACK", "value": 18, "description": "El golpe más fuerte del ciclo. Después el Caballero vuelve a Estocada."}]

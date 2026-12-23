@@ -37,6 +37,7 @@ func run():
 	var ui=load("res://scenes/map/map.tscn").instantiate()
 	add_child(ui)
 	await get_tree().create_timer(.6).timeout
+	await check_room_reuse(ui)
 	for n in RunState.current_map.nodes:
 		if n.target_enemy: check(load(n.target_enemy)!=null,"recurso")
 		if n.row==3 and n.visual_symbol=="A":
@@ -86,7 +87,75 @@ func run():
 	check(not G.choices("R").any(func(o):return o[4]=="supplies") and G.choices("R").size()==2,"hoguera sin provisiones")
 	check(RunState.save_run_to_slot(91)==OK and RunState.load_run_from_slot(91) and G.green() and RunState.current_map.nodes.size()==49,"recarga")
 	ui.queue_free()
+	await frames(2)
+	await check_reward_views()
+	check_scene_cache()
 	AudioManager.stop_all()
 	await get_tree().create_timer(1.5).timeout
 	print("END ",errors)
 	get_tree().quit(errors)
+
+func check_room_reuse(ui) -> void:
+	var saved_sanity = RunState.player_current_sanity
+	var first = ui._node_visuals[0]
+	first.button.grab_focus()
+	for sanity in [49, 24, 100, 24, 49, 100]:
+		RunState.player_current_sanity = sanity
+		ui.render_map(false, true)
+		await frames(2)
+		var visible_rooms = RunState.current_map.nodes.filter(ui._is_node_visible)
+		check(ui._node_visuals.size() == visible_rooms.size(), "Sin duplicados al cambiar cordura")
+		for i in mini(ui._node_visuals.size(), visible_rooms.size()):
+			check(ui._node_visuals[i].node_data == visible_rooms[i], "Mismo orden de destinos")
+		check(ui._node_visuals[0] == first and first.button.has_focus(), "Se conserva la sala enfocada")
+	RunState.player_current_sanity = saved_sanity
+	ui.render_map(false, true)
+
+func check_reward_views() -> void:
+	var offers: Array[CardData] = []
+	for id in ["golpe", "voto", "juicio", "cera"]:
+		offers.append(load("res://resources/letania/" + id + ".tres"))
+	for count in [2, 3, 4]:
+		var panel = preload("res://scenes/ui/combat_results_ui.tscn").instantiate()
+		add_child(panel)
+		panel.prepare_reward_views()
+		await frames(6 if count != 3 else 1)
+		check(not panel.visible, "No revelar la recompensa durante la preparación")
+		var reserved = panel.cards_container.get_children()
+		check(not reserved.is_empty(), "Hay cartas preparadas")
+		var selection: Array[CardData] = []
+		selection.assign(offers.slice(0, count))
+		panel.show_victory(selection, 100, 0, 0)
+		await frames(6)
+		var views = panel.cards_container.get_children()
+		check(views.size() == count, "Cantidad de cartas sin reservas sobrantes")
+		for i in mini(count, views.size()):
+			if i < reserved.size():
+				check(views[i] == reserved[i], "Reutilizar la carta ya preparada")
+			check(views[i].base_card_data == selection[i], "Mantener orden y precio de Eco")
+			check(views[i].view_mode == CardVisual.ViewMode.REWARD, "Modo de recompensa")
+		check(views[0].has_focus(), "Foco en la primera recompensa")
+		panel.queue_free()
+		await frames(2)
+
+func check_scene_cache() -> void:
+	var metrics := RunState.run_metrics
+	for roll in [1, 2]:
+		RunState.run_metrics = {"listener_roll": roll}
+		if roll == 1:
+			RunState.run_metrics.listener = {"rare": true, "bond": 2}
+		var original := RunState.run_metrics.duplicate(true)
+		var cache = preload("res://scripts/map/encounter_cache.gd").new()
+		cache.prepare()
+		cache.focus(G.GLASS)
+		check(cache.wanted.has("res://glass/luto.png"), "Sombras disponibles en el invernadero")
+		var sprites = cache.wanted.keys().filter(func(path): return path.begins_with("res://art/escucha/"))
+		check(sprites.size() == (6 if roll == 1 else 0), "Solo anticipar a La Escucha si corresponde")
+		if roll == 1:
+			check(sprites.has("res://art/escucha/b3idle_0.png"), "Respetar vínculo persistente")
+		cache.focus(G.PESADOR)
+		check(cache.wanted.has("res://art/anillo/tinta_0.png"), "Jaulas del Juez")
+		check(not cache.wanted.has("res://glass/luto.png"), "Liberar el destino descartado")
+		check(RunState.run_metrics == original, "La precarga no altera la expedición")
+		cache.free()
+	RunState.run_metrics = metrics

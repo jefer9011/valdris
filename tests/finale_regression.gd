@@ -33,7 +33,7 @@ func capture(name: String) -> void:
 	get_viewport().get_texture().get_image().save_png(capture_dir.path_join(name + ".png"))
 
 func run() -> void:
-	Engine.time_scale = 1.0 if rendered else 40.0
+	Engine.time_scale = 1.0 if rendered else 6.0
 	seed(41)
 	ProgressionManager.load_progression(0)
 	ProgressionManager.reset_all_progression()
@@ -42,9 +42,17 @@ func run() -> void:
 	# Context switches must stop persistent loops, one-shots and fading players.
 	AudioManager.set_context("boss")
 	AudioManager.sync_sanity(3,0.1)
+	var mix = AudioManager.mix162
+	var previous_index = AudioManager._player_index
 	AudioManager.play(AudioManager.SFX_BOSS_INTRO)
+	check(AudioManager._player_index == previous_index + 1, "boss intro dispatched")
+	var played = AudioManager._players.filter(func(p): return p.playing and p.stream in AudioManager._sfx_variants.get("v162/grave", []))
+	check(played.size() == 1, "boss intro uses a V162 take")
+	for player in played:
+		check(player.stream is AudioStreamWAV and player.stream.loop_mode == AudioStreamWAV.LOOP_DISABLED, "boss intro is a one-shot")
 	check(AudioManager.is_loop_active(AudioManager.MUSIC_BOSS), "boss music selected")
-	check(AudioManager.is_loop_active(AudioManager.MUSIC_WHISPERS) and AudioManager.is_loop_active(AudioManager.SFX_HEARTBEAT), "low sanity ambience active in boss")
+	check(mix.band == 3 and mix.air.playing and mix.rumble.playing, "V162 low sanity ambience active in boss")
+	check(AudioManager._active_loops[AudioManager.MUSIC_BOSS].bus == mix.SCORE, "boss score uses the sanity bus")
 	AudioManager.crossfade_loop(AudioManager.MUSIC_BOSS,AudioManager.MUSIC_COMBAT,120.0)
 	AudioManager.set_context("menu")
 	await frames()
@@ -53,8 +61,14 @@ func run() -> void:
 	for player in AudioManager._players: check(not player.playing, "boss one-shot stopped")
 	AudioManager.sync_sanity(3,0.1)
 	check(not AudioManager.is_loop_active(AudioManager.MUSIC_WHISPERS), "old low sanity cannot restart outside combat")
-	var one_shot: AudioStreamMP3 = AudioManager._playback_stream(AudioManager.SFX_BOSS_INTRO,false)
-	check(not one_shot.loop, "one-shot streams never inherit looping")
+	check(mix.band == -1 and not mix.air.playing and not mix.rumble.playing, "menu releases both ambient layers")
+	check(not mix.echo.tap1_active and is_zero_approx(AudioServer.get_bus_volume_db(mix.score_bus)), "menu restores neutral mix")
+	AudioManager.set_context("verde_coro")
+	AudioManager.sync_sanity(3,.14)
+	check(AudioManager._active_loops.is_empty(), "no duplicate score behind the seven masks")
+	check(mix.band == 3 and mix.rumble.playing, "seven masks follow sanity")
+	AudioManager.set_context("menu")
+	check(mix.band == -1 and not mix.air.playing, "leaving the seven masks clears ambience")
 	# A real boss encounter, with visible targets and spatially separated feedback.
 	RunState.current_map = MapGenerator.generate_map()
 	for i in RunState.current_map.nodes.size():
@@ -77,6 +91,7 @@ func run() -> void:
 	for a in range(targets.size()):
 		for b in range(a+1,targets.size()):
 			check(not targets[a].get_global_rect().intersects(targets[b].get_global_rect()), "targets do not overlap")
+	Engine.time_scale = 1.0
 	var first := HitFeedback.spawn(combat.player_visual,7,3)
 	var second := HitFeedback.spawn(combat.player_visual,4,9)
 	await frames(2)
@@ -99,9 +114,10 @@ func run() -> void:
 	check(reward_ui.skip_btn.visible and not reward_ui.continue_btn.visible, "reward choice has clear optional skip")
 	await capture("combat-victory")
 	reward_ui._select_card(reward_ui.cards_container.get_child(0))
-	check(reward_ui.selected_card == rewards[0] and reward_ui.continue_btn.visible, "select base card then continue")
+	check(reward_ui.selected_card == rewards[0] and not reward_ui.skip_btn.visible, "base selection locks the offer before automatic return")
 	layer.queue_free()
 	await frames()
+	Engine.time_scale = 1.0 if rendered else 6.0
 	# Killing the boss alone must not finish while either minion is alive.
 	combat.enemy.current_health = 0
 	combat._check_victory_condition()
@@ -141,7 +157,7 @@ func run() -> void:
 		await get_tree().process_frame
 	var menu := get_tree().current_scene
 	menu._update_slot_labels()
-	var slot_text: String = menu.slot_container.get_node("Slot0/SelectButton").text
+	var slot_text: String = menu.slot_container.get_node("Slot0/SelectButton").text.to_upper()
 	check(slot_text.contains("NUEVA EXPEDICIÓN") and slot_text.contains("PROGRESO"), "menu distinguishes permanent progress from active run")
 	check(AudioManager.current_context == "menu" and AudioManager._active_loops.size() == 1, "menu does not retain boss audio")
 	await capture("menu-after-run")

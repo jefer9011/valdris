@@ -8,7 +8,7 @@ script = ExtResource("2_script")
 art_faces_right = true
 enemy_name = "Susurro del Rey"
 combat_role = "Asedio mental"
-tactical_hint = "Alterna pérdida de Cordura con un golpe que ignora Escudo: bloquear no resuelve todas sus amenazas."
+tactical_hint = "Alterna pérdida de Cordura con un golpe que ignora Bloqueo: bloquear no resuelve todas sus amenazas."
 max_health = 60
 art_texture = ExtResource("1_art")
 intentions = [
@@ -28,7 +28,7 @@ intentions = [
     "name": "Atravesar la Máscara",
     "type": "ATTACK_IGNORE_BLOCK",
     "value": 6,
-    "description": "Hace 6 de daño e ignora Escudo."
+    "description": "Inflige 6 de daño e ignora Bloqueo."
   },
   {
     "name": "Verdad Insufrida",

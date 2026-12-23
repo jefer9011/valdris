@@ -8,7 +8,7 @@ script = ExtResource("2_script")
 art_faces_right = true
 enemy_name = "El Escriba Sin Ojos"
 combat_role = "Saboteador"
-tactical_hint = "Se protege antes de desgastar tu cordura y debilitar tus ataques."
+tactical_hint = "Primero se protege. Después reduce la Cordura del objetivo y debilita sus ataques."
 max_health = 55
 art_texture = ExtResource("1_art")
 intentions = [
@@ -16,7 +16,7 @@ intentions = [
     "name": "Tablilla Defensiva",
     "type": "BLOCK",
     "value": 10,
-    "description": "Gana 10 de Escudo."
+    "description": "Gana 10 de Bloqueo."
   },
   {
     "name": "Trazar tu Nombre",
@@ -34,6 +34,6 @@ intentions = [
     "name": "Estilete de Caña",
     "type": "ATTACK",
     "value": 9,
-    "description": "Hace 9 de daño."
+    "description": "Inflige 9 de daño."
   }
 ]

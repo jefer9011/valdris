@@ -208,7 +208,7 @@ func _process(delta: float) -> void:
 		var progress: String = ["Cartas   %d / 3" % mini(battle.cards_played_this_turn,3),
 			"Ataques   %d / 2" % mini(battle.bv.ataques,2),
 			"Bloqueo   %d / 9" % mini(battle.player_block,9)][phase]
-		detail.text = move.description+"\n\n"+progress+"\n"+("Coda   ·   +3 por ataque" if coda else "Coda al llegar a 39 PV")
+		detail.text = move.description+"\n\n"+progress+"\n"+("Coda · +3 de daño por ataque." if coda else "Coda · Se activa con 39 de vida o menos.")
 	queue_redraw()
 
 func panel() -> Vector2:
@@ -216,6 +216,7 @@ func panel() -> Vector2:
 
 # Los comandos de CanvasItem usan el RID hasta el siguiente redibujado.
 var last_drawn:Texture2D
+var vals:=preload("res://scripts/combat/vals.gd").new()
 func _draw() -> void:
 	if clip.is_empty(): return
 	var data: Array = CLIPS[clip]
@@ -228,11 +229,16 @@ func _draw() -> void:
 		draw_set_transform(feet(),0,Vector2(1.0,0.12))
 		for i in 5: draw_circle(Vector2.ZERO,104-i*15,Color(0.04,0.01,0.01,0.16))
 		draw_set_transform(Vector2.ZERO)
+	if data[4]>0:
+		pos+=vals.ataque(sheets,clip,data,clampf(age/duration,0.,1.),tile.x*scale_factor)
 	var fraction:=preload("res://scripts/combat/rastros.gd").center(sheets[frame/20],frame)
 	set_meta("track0",Vector2(pos.x+tile.x*scale_factor*fraction,feet().y))
 	if not loop: Stage.shadow(self,get_meta("track0"),125,.69)
 	last_drawn=sheets[frame/20]
-	draw_texture_rect_region(last_drawn,Rect2(pos,tile*scale_factor),Stage.source(last_drawn,region))
+	if loop:
+		vals.pintar(self,last_drawn,frame,pos,scale_factor/1.5,age,coda)
+	else:
+		draw_texture_rect_region(last_drawn,Rect2(pos,tile*scale_factor),Stage.source(last_drawn,region))
 	if not alive(): return
 	if battle.targeting_line.is_active and battle.targeting_line.current_target == battle.enemy:
 		draw_arc(feet()+Vector2(-18,-190),165,0,TAU,88,GOLD,2,true)

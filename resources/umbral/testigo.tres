@@ -11,7 +11,7 @@ tactical_hint = "Ataca el ojo abisal para liberar al Testigo. Un ataque al cuell
 max_health = 58
 art_texture = ExtResource("1_art")
 intentions = [
-{"name":"Delación","type":"ATTACK","value":6,"description":"La carta marcada cuesta 6 de cordura."},
-{"name":"Memoria","type":"ATTACK","value":13,"description":"Repetir una familia otorga 6 de bloqueo al ojo."},
+{"name":"Delación","type":"ATTACK","value":6,"description":"Jugar la carta marcada cuesta 6 de Cordura."},
+{"name":"Memoria","type":"ATTACK","value":13,"description":"Si se repite una familia de cartas, el ojo gana 6 de Bloqueo."},
 {"name":"Veredicto","type":"ATTACK","value":24,"description":"Cortar el vínculo reduce el daño a 9."}
 ]

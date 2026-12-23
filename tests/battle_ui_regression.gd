@@ -83,7 +83,7 @@ func run() -> void:
 	combat._on_card_tooltip_requested(inspected.card_data.flavor_text,"LORE",300,inspected)
 	await frames(40)
 	for i in combat.active_tooltips.size():
-		var tip: Tooltip = combat.active_tooltips[i]
+		var tip: Control = combat.active_tooltips[i]
 		check(tip.get_global_rect().end.y <= get_viewport().get_visible_rect().size.y,"Help stays within viewport")
 		for j in range(i+1,combat.active_tooltips.size()):
 			check(not tip.get_global_rect().intersects(combat.active_tooltips[j].get_global_rect()),"Help panels do not overlap")

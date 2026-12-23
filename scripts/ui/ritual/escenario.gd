@@ -27,7 +27,7 @@ const SOCKETS := {
 	"bailarin":Vector3(.465,.246,.34),
 	"interprete":Vector3(.402,.19,.17)
 }
-static func mount(battle, place:String, abyss:TextureRect=null) -> void:
+static func mount(battle, place:String, abyss:TextureRect=null, reaccionar:=true) -> void:
 	if SOCKETS.has(place):
 		battle.madness_eye.stage_socket=SOCKETS[place]
 	var parent:Control=battle.combat_ui.ritual_layout.backdrop
@@ -39,6 +39,8 @@ static func mount(battle, place:String, abyss:TextureRect=null) -> void:
 	canvas.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	canvas.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	if place=="palido":
+		# La entrada escalonada puede haber añadido ya Vigilia y el polvo.
+		parent.move_child(canvas,0)
 		canvas.texture=preload("res://art/testigo/capilla.png")
 		chapel(canvas)
 		canvas.modulate=Color(.76,.77,.82)
@@ -60,7 +62,11 @@ static func mount(battle, place:String, abyss:TextureRect=null) -> void:
 		veil.shader=dye.shader
 		veil.set_shader_parameter("room",5)
 		abyss.material=veil
-	air(battle,place,canvas,dye)
+	if reaccionar:
+		air(battle,place,canvas,dye)
+	else:
+		# En escenarios prestados se mueve la pintura sin buscar al actor original.
+		canvas.create_tween().tween_method(func(t: float): dye.set_shader_parameter("pulse",Vector3(t,0,0)),0.,86400.,86400.)
 
 static func air(battle,place:String,canvas:TextureRect,dye:ShaderMaterial) -> void:
 	var air_layer:=preload("res://scripts/ui/ritual/ecos.gd").new()

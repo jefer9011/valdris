@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/trigo/campo.png" id="2"]
+[resource]
+script = ExtResource("1")
+enemy_name = "Espigadora de Ecos"
+combat_role = "Espigadora"
+max_health = 58
+tactical_hint = "La espiga que se inclina primero anuncia el primer corte."
+art_texture = ExtResource("2")
+intentions = [{"name":"Primer surco","type":"ATTACK","value":12,"description":"Primero roza, después desgarra. Un Bloqueo perfecto en el primer corte deja pasar el segundo."},{"name":"Recoger","type":"BLOCK","value":4,"description":"Conserva las espigas. El próximo corte empieza por el golpe fuerte."},{"name":"Siega inversa","type":"ATTACK","value":12,"description":"Primero desgarra, después roza. Los dos cortes conservan el mismo daño total."},{"name":"Espigar","type":"BLOCK","value":4,"description":"Conserva las espigas. El próximo corte empieza por el golpe leve."}]

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/folio/quiebre.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "bv_quiebre"
+card_name = "Quiebre del Velo"
+art_texture = ExtResource("2")
+description = "Haz 6 de daño. Consume la marca de un Bloqueo perfecto para retirar 6 de Bloqueo, sumar 3 de daño y aplicar 1 Vulnerable después."
+card_type = 0
+targeting_mode = 1
+energy_cost = 1
+damage = 6
