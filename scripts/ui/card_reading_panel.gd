@@ -9,6 +9,7 @@ var escuela:=Label.new()
 var marco=preload("res://scripts/ui/orla_escuela.gd").new()
 var compacto:=false
 
+const Palanca = preload("res://scripts/ui/palanca_lectura.gd")
 var lectura_progresiva:=false
 var eje_lectura:=0.
 var lector:=-1
@@ -27,15 +28,15 @@ func _notification(what:int):
 func _input(e:InputEvent):
 	if not e is InputEventJoypadMotion or e.axis!=JOY_AXIS_RIGHT_Y:return
 	if not is_visible_in_tree() or not scroll.get_v_scroll_bar().visible:return
-	if absf(e.axis_value)<=.22:
+	if absf(e.axis_value)<=Palanca.UMBRAL:
 		if e.device==lector:detener_lectura()
 		return
 	var foco=get_viewport().gui_get_focus_owner()
 	if foco is Button and content.is_ancestor_of(foco):foco.release_focus()
-	var fuerza:=remap(absf(e.axis_value),.22,1.,0.,1.)
+	var fuerza:=remap(absf(e.axis_value),Palanca.UMBRAL,1.,0.,1.)
 	if lectura_progresiva:
 		# Movimiento fino cerca del centro, misma velocidad a fondo.
-		fuerza=lerpf(fuerza,fuerza*fuerza,.55)
+		fuerza=absf(Palanca.curva(e.axis_value))
 		if signf(e.axis_value)!=signf(eje_lectura):resto=0.
 	lector=e.device
 	eje_lectura=signf(e.axis_value)*fuerza
@@ -46,7 +47,7 @@ func _process(delta:float):
 	if not is_visible_in_tree() or not scroll.get_v_scroll_bar().visible:
 		detener_lectura()
 		return
-	resto+=eje_lectura*minf(delta,.05)*620.
+	resto+=eje_lectura*minf(delta,.05)*Palanca.VELOCIDAD
 	var paso:=int(resto)
 	resto-=paso
 	scroll.scroll_vertical+=paso

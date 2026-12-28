@@ -47,7 +47,11 @@ var escuela_activa := -1
 var filtros := HBoxContainer.new()
 var reparto: Control
 
+var palanca := preload("res://scripts/ui/palanca_lectura.gd").new()
+
 func _ready() -> void:
+	add_child(palanca)
+	visibility_changed.connect(palanca.parar)
 	main_layout.theme = RitualDesign.get_theme()
 	preload("res://scripts/ui/ritual/pulso.gd").prefijo(%DeckSummary,"cordura",22)
 	title_label.visible = true
@@ -103,6 +107,7 @@ func _enfocar(boton:=-1):
 
 func _input(event: InputEvent) -> void:
 	if not visible or _closing or inspeccionando:return
+	if not reparto and palanca.entrada(event, %GridScroll): return
 	var key:int=navegacion.entrada(event)
 	if reparto and (key==JOY_BUTTON_X or key in [JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]):
 		_finalizar_reparto()
@@ -201,6 +206,7 @@ func _finalizar_reparto():
 		_enfocar.call_deferred()
 
 func _update_grid(animar := false) -> void:
+	palanca.parar()
 	_finalizar_reparto()
 	if animar and MapRitualDesign.motion_enabled and DisplayServer.get_name() != "headless":
 		reparto = Reparto.new()
@@ -268,6 +274,7 @@ func _update_tab_labels() -> void:
 		btn.accessibility_name = nombre
 
 func close() -> void:
+	palanca.parar()
 	if _closing or not visible: return
 	_closing = true
 	_finalizar_reparto()
@@ -315,6 +322,7 @@ func _populate_grid(cards: Array[CardData]) -> void:
 		card_node.gui_input.connect(_on_card_gui_input.bind(card_node))
 
 func _inspect(card: CardVisual) -> void:
+	palanca.parar()
 	if _closing or reparto: return
 	_on_card_hovered(card)
 	AudioManager.folio("alzar")
@@ -322,6 +330,7 @@ func _inspect(card: CardVisual) -> void:
 
 func _on_card_hovered(card_node: CardVisual) -> void:
 	if _closing or reparto or lectura_actual == card_node: return
+	palanca.parar()
 	if is_instance_valid(lectura_actual): lectura_actual.queue_redraw()
 	lectura_actual = card_node
 	card_node.queue_redraw()
@@ -338,6 +347,7 @@ func _on_card_hovered(card_node: CardVisual) -> void:
 	inspection_type.text = "%s    ·    %02d / %02d" % [current_tab,card_node.get_index()+1,grid_container.get_child_count()]
 	_limpiar_lectura()
 	var reading := CardReadingPanel.new()
+	reading.lectura_progresiva = true
 	reading.custom_minimum_size = Vector2(426,758)
 	keyword_container.add_child(reading)
 	reading.display(inspection_card)

@@ -18,7 +18,11 @@ var _selected_relic: RelicData = null
 var _decision_taken := false
 var _hiding := false
 
+var palanca := preload("res://scripts/ui/palanca_lectura.gd").new()
+
 func _ready() -> void:
+	add_child(palanca)
+	visibility_changed.connect(palanca.parar)
 	layer = 110
 	visible = false
 	_background.color = Color("090705")
@@ -152,6 +156,7 @@ func _on_relic_selected(relic: RelicData) -> void:
 	hide_modal()
 
 func hide_modal() -> void:
+	palanca.parar()
 	if _hiding: return
 	_hiding = true
 	var tween = create_tween().set_parallel(true).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
@@ -161,6 +166,7 @@ func hide_modal() -> void:
 
 func _claim_decision() -> bool:
 	if _decision_taken or not visible: return false
+	palanca.parar()
 	_decision_taken = true
 	_skip_btn.disabled = true
 	for button in _relic_container.find_children("*","Button",true,false): button.disabled = true
@@ -173,6 +179,7 @@ func _on_skip_pressed() -> void:
 
 func _input(event:InputEvent)->void:
 	if not visible or _hiding or _decision_taken:return
+	if palanca.entrada(event, null, _relic_container): return
 	if not event is InputEventJoypadButton or not event.pressed:return
 	var buttons:Array=_relic_container.get_children().map(func(panel):return panel._select_btn)
 	if buttons.is_empty():return

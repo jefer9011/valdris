@@ -111,7 +111,11 @@ func enfocar(boton:=-1):
 	%Pie.text="%s / %s   Capítulos     ·     %s   Volver"%[t[4],t[5],t[1]]
 	if capitulo!=0 and cards_container.get_child_count():%Pie.text+="     ·     %s   Ampliar"%t[2]
 
+var palanca := preload("res://scripts/ui/palanca_lectura.gd").new()
+
 func _ready() -> void:
+	add_child(palanca)
+	visibility_changed.connect(palanca.parar)
 	pie_original=%Pie.text
 	theme = RitualDesign.get_theme()
 	for titulo in [%Title, %Leyenda, %AchievementsHeading, %CollectionSummary, %StatsLabel, %Pie]:
@@ -198,6 +202,7 @@ func _hoja():
 	return giro
 
 func _pasar(indice: int):
+	palanca.parar()
 	if _closing or detail_overlay.visible or indice == capitulo: return
 	var interrumpido: bool = is_instance_valid(giro) and not giro.is_queued_for_deletion()
 	if interrumpido: giro.terminar()
@@ -248,6 +253,7 @@ func _abierto():
 	%Pie.show()
 
 func _on_close_pressed() -> void:
+	palanca.parar()
 	if _closing or not visible: return
 	if is_instance_valid(giro): giro.terminar()
 	_closing = true
@@ -468,6 +474,7 @@ func _mostrar_cartas(sinergias: bool) -> void:
 	%CollectionSummary.text = "%s   ·   %d" % [titulo, cards_container.get_child_count()]
 
 func _show_card_detail(card_node: CardVisual) -> void:
+	palanca.parar()
 	if not is_instance_valid(card_node) or not is_instance_valid(card_node.card_data):
 		return
 
@@ -545,6 +552,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and event.relative.length()>2 and not detail_overlay.visible:
 		navegacion.mando=false
 		%Pie.text=pie_original
+	if not detail_overlay.visible and not is_instance_valid(giro):
+		if palanca.entrada(event, %AchievementsScroll if capitulo == 0 else %CardsScroll): return
 	var key:int=navegacion.entrada(event)
 	if key>=0 or key==-2:
 		get_viewport().set_input_as_handled()
