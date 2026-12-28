@@ -239,6 +239,10 @@ func _cerrado():
 			_previous_focus=cards[index]
 			archivo.navegacion.indices[archivo.current_tab]=index
 		archivo=null
+	elif not temporary and index>=0 and index<cards.size() and is_instance_valid(cards[index]):
+		var leida:=cards[index]
+		if leida.view_mode==CardVisual.ViewMode.REWARD and is_instance_valid(_previous_focus) and _previous_focus is CardVisual and _previous_focus in cards:
+			_previous_focus=leida
 	cards.clear()
 	index = -1
 	temporary = false

@@ -24,6 +24,7 @@ const Green=preload("res://scripts/map/verde.gd")
 const SELECTION_PAUSE := 0.9
 const RewardExit = preload("res://scripts/ui/reward_exit.gd")
 var compact_offer := false
+var ultima_opcion := 0
 var reward_hint: VBoxContainer
 var selected_card: CardData
 var _navigation_started: bool = false
@@ -195,6 +196,7 @@ func _reset(needed: int = 0) -> void:
 	_preparing = false
 	while _prepared.size() > needed:
 		_prepared.pop_back()
+	ultima_opcion = 0
 	selected_card = null
 	_navigation_started = false
 	for button in [continue_btn, skip_btn, restart_btn]:
@@ -213,6 +215,7 @@ func _on_card_gui_input(event: InputEvent, visual: CardVisual) -> void:
 		_select_card(visual)
 
 func _on_card_focus(visual: CardVisual, active: bool) -> void:
+	if active and compact_offer: ultima_opcion = visual.get_index()
 	if is_instance_valid(visual.glow_node): visual.glow_node.modulate.a = 1.0 if active else 0.0
 
 func _select_card(visual: CardVisual) -> void:

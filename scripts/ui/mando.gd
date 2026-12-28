@@ -7,6 +7,7 @@ const PREPARE=JOY_BUTTON_Y
 var scene
 var mode:String
 var hint:=RichTextLabel.new()
+var guia_oferta:=preload("res://scripts/ui/ritual/guia_recompensa.gd").new()
 var last_hint:=""
 var badges:Dictionary={}
 var shown_pad:=-2
@@ -145,6 +146,7 @@ func _ready():
 	hint.add_theme_color_override("default_color",Color("ffe5b2"))
 	hint.add_theme_stylebox_override("normal",RitualDesign.reading_panel(RitualDesign.GOLD,7))
 	add_child(hint)
+	add_child(guia_oferta)
 	hint.hide()
 	if mode=="combat" and not RunState.bestiario.is_empty():
 		var anterior:int=RunState.bestiario.get("mando",-1)
@@ -289,7 +291,14 @@ func _free()->bool:
 func _turn()->bool:
 	return scene.is_player_turn and not scene._action_in_progress and not scene._eye_action_pending
 
+var mostrando_oferta := false
+
 func _process(_dt):
+	mostrando_oferta = false
+	_actualizar_ayuda()
+	if not mostrando_oferta and guia_oferta.visible: guia_oferta.hide()
+
+func _actualizar_ayuda():
 	if mode=="combat" and is_instance_valid(scene) and scene.has_node("Augurio209"):return
 	if mode=="combat" and is_instance_valid(scene._rescue_summary_node) and scene._rescue_summary_node.visible:
 		hint.hide()
@@ -317,7 +326,13 @@ func _process(_dt):
 			var acceso:String="      %s / ↑  Luz y Heridas"%names[4] if _turn() and not scene.deck_viewer.visible and not scene.results_ui.visible else ""
 			scene.combat_ui.detail_overlay.get_node("CloseLabel").text="← →   Revisar cartas%s      %s  Arte / Carta      %s  Cerrar"%[acceso,names[0],names[1]]
 		elif scene.results_ui.visible:
-			text="%s  Elegir     %s  Inspeccionar"%[names[0],names[2]]
+			var oferta=scene.results_ui
+			if oferta.compact_offer and not oferta._navigation_started:
+				mostrando_oferta = true
+				guia_oferta.presentar(oferta.skip_btn.has_focus(),names,view.x)
+				hint.hide()
+				return
+			elif not oferta.compact_offer:text="%s  Elegir     %s  Inspeccionar"%[names[0],names[2]]
 		elif _free() or not aim.is_empty():
 			if not aim.is_empty():
 				text="← →   Objetivo     %s  Confirmar     %s  Cancelar"%[names[0],names[1]]
@@ -481,11 +496,19 @@ func _input(e:InputEvent):
 			var result=scene.results_ui
 			var choices:Array=result.cards_container.get_children().filter(func(n):return n is CardVisual and n.is_visible_in_tree() and not n.is_queued_for_deletion())
 			if not choices.is_empty() and result.skip_btn.is_visible_in_tree():
+				if result._navigation_started:
+					get_viewport().set_input_as_handled()
+					return
 				var pos:int=choices.find(focus)
+				var memoria:=clampi(result.ultima_opcion,0,choices.size()-1)
+				var origen:=pos if pos>=0 else memoria
 				if key in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
-					choices[posmod(maxi(0,pos)+(1 if key==JOY_BUTTON_DPAD_RIGHT else -1),choices.size())].grab_focus()
+					choices[posmod(origen+(1 if key==JOY_BUTTON_DPAD_RIGHT else -1),choices.size())].grab_focus()
 				elif key==JOY_BUTTON_DPAD_DOWN:result.skip_btn.grab_focus()
-				elif key==JOY_BUTTON_DPAD_UP:choices[maxi(0,pos)].grab_focus()
+				elif key==JOY_BUTTON_DPAD_UP:choices[origen].grab_focus()
+				elif key==INSPECT and pos<0 and result.compact_offer:
+					choices[memoria].grab_focus()
+					scene._show_card_detail(choices[memoria])
 				elif key==ACCEPT and pos>=0:result._select_card(focus)
 				elif key==INSPECT and pos>=0:scene._show_card_detail(focus)
 				else:return

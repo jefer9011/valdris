@@ -36,9 +36,9 @@ func mount(panel):
 	vista=preload("res://scripts/ui/ritual/carta_citada.gd").crear(self)
 	line.mouse_filter=Control.MOUSE_FILTER_STOP
 	line.meta_hover_started.connect(func(id):vista.mostrar(referencias.get(id),izquierda))
-	line.meta_hover_ended.connect(func(_id):vista.hide())
+	line.meta_hover_ended.connect(func(_id):vista.retirar())
 	line.meta_clicked.connect(func(id):vista.mostrar(referencias.get(id),izquierda))
-	line.mouse_exited.connect(vista.hide)
+	line.mouse_exited.connect(vista.retirar)
 	_watch(ui.skip_btn)
 
 func _watch(item: Control):
@@ -88,7 +88,7 @@ func _enter(item, mouse):
 
 func _leave(item, mouse):
 	if mouse and hovered == item:
-		vista.hide()
+		vista.retirar()
 		hovered = null
 		_highlight(null)
 		return # Mantener el enlace mientras el ratón baja al texto.
@@ -111,7 +111,7 @@ func _refresh():
 	if not visible or ui.selected_card or ui._navigation_started: return
 	var item = hovered if is_instance_valid(hovered) else focused
 	_highlight(item)
-	vista.hide()
+	vista.retirar()
 	referencias.clear()
 	if not is_instance_valid(item):
 		heading.text = "Tu mazo   ·   %d cartas" % deck.size()
@@ -153,13 +153,16 @@ func _explicar(texto:String,actual:String):
 			resultado+="[url=%s][color=#ffdc92]%s[/color][/url]"%[id,catalogo[id].card_name]
 			inicio=hit.get_end()
 	line.text=resultado+KeywordRegistry.rich(texto.substr(inicio))
-	if not referencias.is_empty():heading.text+="    ·    Ver carta   ⇧ / Y"
+	if not referencias.is_empty():
+		var pads:=Input.get_connected_joypads()
+		var tecla:String=preload("res://scripts/ui/foco_archivo.gd").nombres(pads[0])[3] if not pads.is_empty() else "Y"
+		heading.text+="    ·    Ver carta   ⇧ / "+tecla
 
 func _input(e:InputEvent):
 	if not is_visible_in_tree() or referencias.is_empty():return
 	if (e is InputEventKey and e.keycode==KEY_SHIFT and not e.echo) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_Y):
 		if e.pressed:vista.mostrar(referencias.values()[0],izquierda)
-		else:vista.hide()
+		else:vista.retirar()
 		get_viewport().set_input_as_handled()
 
 func pass_hint():
@@ -170,6 +173,8 @@ func hint(id, mind):
 		"bv_voto":
 			return "Voto gana Luz antes de curar la Cordura. Con tres cargas recuperas 6."
 		"bv_juicio":
+			if "bv_voto" in deck:
+				return "Voto del alba da Luz. Juicio inflige 5 de daño sin Luz y 20 con tres cargas."
 			return "Sin Luz inflige 5 de daño. Con tres cargas llega a 20."
 		"bv_cilicio":
 			return "Si solo te queda 1 de vida, Cilicio no da Bloqueo. Aún robas una carta."
@@ -191,7 +196,7 @@ func hint(id, mind):
 		"bv_absolucion", "bv_cera", "bv_plegaria":
 			return "La Luz se conserva entre turnos del combate. Puedes guardar hasta tres cargas."
 		"bv_bronce":
-			return "Una defensa previa eleva el Bloqueo de Bronce de 6 a 10."
+			return "Si ya tienes Bloqueo, ganas 10 en lugar de 6."
 		"bv_vigilia":
 			return "Hasta 8 de Bloqueo sobrante pueden protegerte al comienzo del siguiente turno."
 		"bv_mandamiento": return "Mira la intención del enemigo. Durante Atar o Tajo, el daño sube de 11 a 20."
