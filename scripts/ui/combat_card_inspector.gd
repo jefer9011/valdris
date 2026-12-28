@@ -146,6 +146,7 @@ func _render(conservar:=false) -> void:
 		if source.base_card_data and source.base_card_data.uses_folio():
 			preload("res://scripts/ui/ritual/astro41.gd").mount(detail,"detail").z_index=20
 		var reading := CardReadingPanel.new()
+		reading.lectura_progresiva=true
 		reading.custom_minimum_size = Vector2(580, clampf(ui.detail_overlay.size.y-300,700,800))
 		row.add_child(reading)
 		reading.display(detail,"%02d  /  %02d"%[index+1,cards.size()])
