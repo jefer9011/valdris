@@ -1,5 +1,6 @@
 extends "res://scripts/combat/anillo.gd"
 const MOVES = {"segar":[29,620,585,960,0],"atar":[7,1810,0,960,0],"cosechar":[49,1180,825,960,0],"campo":[33,1370,0,600,720],"reposo":[8,1960,0,600,720],"leve":[7,256,0,600,720],"grave":[11,444,0,600,720],"fin":[40,1660,0,600,720]}
+var movimiento244:=preload("res://scripts/ui/ritual/mov244.gd").new()
 const RETREAT:=210.0
 var bound := 0
 var exposed := false
@@ -83,9 +84,6 @@ func intent(model:EnemyVisual) -> Dictionary:
 			if model.current_intention_index>=4: move.value += 3
 		2:
 			if bound>0: move.value += 14 if exposed else 7
-	if model.enemy_data.max_health==74 and move.type=="ATTACK":
-		if model.current_intention_index%4==2 and bound>0 and exposed: move.value-=4
-		if model.current_health<=37: move.value+=5
 	return move
 
 func animate(key:String) -> void:
@@ -142,9 +140,9 @@ func act(model:EnemyVisual, move:Dictionary, mult:float) -> void:
 		HitFeedback.verse(battle.player_visual,"Atadura · 2",CombatPalette.VULNERABLE)
 		exposed = battle.player_block<9
 		battle._update_player_status_ui()
-		battle.log_event("Atar · Vulnerable 2"+((" · Cosechar +3" if model.enemy_data.max_health==74 else " · Cosechar +7") if exposed else ""),"ENEMY")
+		battle.log_event("Atar · Vulnerable 2"+(" · Cosechar +7" if exposed else ""),"ENEMY")
 	else:
-		battle.log_event("Preparar el Campo · Segar infligirá %d."%[(19 if model.current_health<=37 else 14) if model.enemy_data.max_health==74 else 18],"ENEMY")
+		battle.log_event("Preparar el Campo · Segar infligirá %d."%[18],"ENEMY")
 	await get_tree().create_timer(maxf(0.01,duration-age),false).timeout
 	rest()
 
@@ -170,35 +168,58 @@ func _process(delta:float) -> void:
 		var m := intent(model)
 		var phase := model.current_intention_index%4
 		var info:String = ["Desde el quinto turno, Segar suma 3 de daño.","Bloqueo   %d / 9\nEvita el daño adicional de Cosechar."%mini(9,battle.player_block),"Atadura sin cubrir   +7" if exposed else "Atadura cubierta","La próxima siega inflige 18."][phase]
-		if model.enemy_data.max_health==74:
-			info="Despierto · daño +5" if model.current_health<=37 else "Despierta con 37 de vida"
 		detail.position = panel(0).position+Vector2(19,14)
 		detail.text = "%s\n%s\n%s\n%s"%[model.enemy_data.enemy_name.to_upper(),"Aturdido" if model.stun_turns else m.name+("   %d"%model.get_intent_value(m) if phase%2==0 else ""),info,"Vulnerable   %d"%bound if bound else ""]
 	queue_redraw()
 
+func _tinte_siega() -> float:
+	return 0.
+
+func _pose_siega(paso:float,data:Array) -> float:
+	return preload("res://scripts/combat/compas.gd").pose(paso,data[1]*.001/duration,0.,.44 if clip=="segar" else .31)
+
+func _aura_siega(_ancla:Vector2) -> void:
+	pass
+
 func _draw() -> void:
 	if pages.is_empty(): return
 	var data:Array = MOVES[clip]
-	var f := mini(data[0]-1,int(age/duration*data[0]))
+	var paso:=age/duration
+	if clip in ["segar","cosechar"]:
+		paso=_pose_siega(paso,data)
+	var cursor:=minf(float(data[0]-1),paso*data[0])
+	if clip=="reposo":cursor=paso*data[0]
+	var f := int(cursor)
 	# El séptimo fotograma termina justo antes de que aparezca la cuerda.
 	var origin:=feet()
 	if clip=="atar":
 		var gesture:=smoothstep(.03,.42,age)-smoothstep(.74,1.55,age)
-		f=roundi(6.*gesture)
+		cursor=6.*gesture
+		f=int(cursor)
 		var press:=smoothstep(.36,.61,age)-smoothstep(.69,1.48,age)
 		origin+=Vector2(-14.*gesture,6.*press)
 	var tile := Vector2(data[3],432)
 	last_drawn=pages[f/20]
+	var siguiente:=mini(f+1,data[0]-1)
+	if clip=="reposo":siguiente=(f+1)%int(data[0])
+	var color:=_tinte_siega()
+	movimiento244.pose(self,"trigo_"+clip,last_drawn,pages[siguiente/20],f,siguiente,cursor-f,648,color)
 	var anchor:=feet()
 	if clip in ["segar","cosechar"]:
 		var x:=preload("res://scripts/combat/rastros.gd").center(last_drawn,f)
+		x=lerpf(x,preload("res://scripts/combat/rastros.gd").center(pages[siguiente/20],siguiente),cursor-f)
 		# Compensar el nuevo espacio solo durante el avance de la siega.
-		var advance:=RETREAT*smoothstep(.025,.29,.727-x)
+		var avance:=RETREAT*smoothstep(.025,.29,.727-x)
+		# El apoyo carga hacia atrás antes de la siega y se asienta al volver.
+		var peso:=smoothstep(.0,.13,paso)*(1.-smoothstep(.13,.33,paso))
+		var advance:=avance-13.*peso
+		origin.y+=5.*peso+6.*sin(PI*smoothstep(.76,.99,paso))
 		origin.x-=advance
 		anchor.x-=advance
 		anchor.x+=clampf((x-.727)*tile.x*1.81,-543,0)
 	set_meta("track0",anchor)
 	Stage.shadow(self,anchor,218,.94)
+	_aura_siega(anchor)
 	draw_texture_rect_region(last_drawn,Rect2(origin-Vector2(1335-data[4],796)*0.905,tile*1.81),Stage.source(last_drawn,Rect2(Vector2(f%4,(f%20)/4)*tile,tile)))
 	if not living(0): return
 	if battle.targeting_line.is_active and battle.targeting_line.current_target==members[0]:

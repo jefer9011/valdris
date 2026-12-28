@@ -7,7 +7,7 @@
 script = ExtResource("1_opt")
 option_text = "La Puerta del Sueño"
 consequence_text = "+20 Cordura. -5 Vida. Obtienes Vaticinio de Hali."
-hidden_twist = "El sueño te revela lo que la vigilia oculta. A un precio pequeño."
+hidden_twist = "Los comensales duermen con la frente apoyada en la mesa. Una mujer guarda el mantel para la próxima primavera."
 effects = {
 "sanity": 20,
 "hp": -5,
@@ -20,7 +20,7 @@ mini_game_outcome = "puerta_sueno"
 script = ExtResource("1_opt")
 option_text = "La Puerta del Recuerdo"
 consequence_text = "+15 Vida. -10 Cordura. Obtienes Hoz de la Sacerdotisa."
-hidden_twist = "Recuerdas algo que preferirías olvidar. Pero también lo que te hace fuerte."
+hidden_twist = "Entre dos tablas sigue la hoz que la familia perdió durante la crecida. El mango conserva la marca de cinco dedos."
 effects = {
 "hp": 15,
 "sanity": -10,
@@ -33,7 +33,7 @@ mini_game_outcome = "puerta_recuerdo"
 script = ExtResource("1_opt")
 option_text = "La Puerta del Olvido"
 consequence_text = "+20 Vida. -15 Cordura máxima. Maldición: Piel del Olvido."
-hidden_twist = "Lo que olvidaste ya no puede herirte. Ni recordarte. Ni salvarte."
+hidden_twist = "La familia deja la aceitera en el umbral. Al regresar a la orilla, nadie recuerda quién se quedó dentro."
 effects = {
 "hp": 20,
 "max_sanity": -15,
@@ -46,8 +46,8 @@ mini_game_outcome = "puerta_olvido"
 script = ExtResource("2_event")
 id = "tres_puertas_hali"
 title = "Las Tres Puertas de Hali"
-description = "Tres puertas idénticas en la orilla de un lago negro sin reflejo. Solo puedes abrir una. El lago no tiene fondo visible."
-madness_description = "Las tres puertas te llaman por tu nombre. Solo una es real. No lo sabrás hasta que sea tarde."
+description = "En la orilla de Hali quedan tres puertas de una casa que se llevó el lago. Cada primavera, una familia vuelve a engrasar las bisagras de la suya."
+madness_description = "Tras las tres puertas se ve el mismo comedor a distintas horas. En una mesa sirven la cena. En otra ya están retirando los platos del velorio."
 options = [SubResource("Resource_opt_sueno"), SubResource("Resource_opt_recuerdo"), SubResource("Resource_opt_olvido")]
 mini_game_type = "doors"
 mini_game_config = {

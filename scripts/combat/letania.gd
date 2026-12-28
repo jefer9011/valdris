@@ -1,5 +1,7 @@
 extends RefCounted
 ## Estado exclusivo del combate BV. El pronóstico nunca consume recursos.
+signal rescoldo_consumido
+
 var relic_uses:Dictionary = {}
 var carga := false
 var preparada := false
@@ -130,6 +132,9 @@ func aplicar(c, data: CardData, automatico: bool) -> void:
 			c.gain_block(6)
 	if data.id == "bv_juicio":
 		if luz >= 2 and mente >= 75: c.gain_block(3)
+		if luz > 0 and relic_uses.has("rescoldo") and not relic_uses.has("rescoldo_apagado"):
+			relic_uses["rescoldo_apagado"] = 1
+			rescoldo_consumido.emit()
 		luz = 0
 	if data.id in ["bv_rito","bv_contricion"]:
 		var mano: Array = c.combat_ui.hand_container.get_children()
@@ -138,8 +143,9 @@ func aplicar(c, data: CardData, automatico: bool) -> void:
 			if not (carta is CardVisual) or carta.is_leaving or carta.is_queued_for_deletion(): continue
 			if data.id=="bv_rito": c.deck_manager.exhaust_card(carta.base_card_data)
 			else: c.deck_manager.discard_card(carta.base_card_data)
-			carta.get_parent().remove_child(carta)
-			carta.queue_free()
+			var burn := data.id == "bv_rito"
+			var pile: Control = c.combat_ui.ritual_layout.spent if burn else c.combat_ui.discard_pile_container
+			preload("res://scripts/ui/ritual/folio_motion.gd").release_extra(carta, pile, burn)
 			if data.id=="bv_contricion": break
 			herejia=true
 			ascua = alianza(RunState.current_deck)

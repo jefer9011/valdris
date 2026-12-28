@@ -2,6 +2,7 @@ extends "res://scripts/combat/anillo.gd"
 var atlas:Texture2D
 var bank:={}
 var pool:Array[AudioStreamPlayer]=[]
+const FIN_CENIZA:=1.41
 var fallen:=false
 func setup(combat,_restored:bool):
 	battle=combat
@@ -184,6 +185,8 @@ func hurt(model:EnemyVisual,strong:bool):
 		cue("fin")
 		await glide(4,Vector2(37,0),.24,.19)
 		await glide(5,Vector2.ZERO,0.,.24)
+		if age<FIN_CENIZA:
+			await get_tree().create_timer(FIN_CENIZA-age,false).timeout
 		return
 	if clock-snap>.12:cue("hilo",-9)
 	await glide(4,Vector2(45 if strong else 24,-11),.11,.13)
@@ -267,14 +270,17 @@ func loose_ends(seam:Vector2,v:float):
 
 func _draw():
 	if not atlas:return
-	var fade:=1.-smoothstep(.73,1.41,age) if fallen else 1.
+	var fade:=1.-smoothstep(.73,FIN_CENIZA,age) if fallen else 1.
 	if fade<=0:return
 	var foot:=feet()
-	var base:=foot+offset+Vector2(5*sin(clock*2.),-31+8*sin(clock*2.9))*(0. if pose==5 else 1.)
+	var hilo:=clock-stab
+	var tiron:=sin(PI*smoothstep(.118,.265,hilo))
+	var recogida:=sin(PI*smoothstep(.27,.48,hilo))
+	var base:=foot+Vector2(-13.*tiron+8.*recogida,5.*recogida)+offset+Vector2(5*sin(clock*2.),-31+8*sin(clock*2.9))*(0. if pose==5 else 1.)
 	var frame:=pose
 	var phase:=fposmod(clock,4.2)
 	if pose==0 and stitches==2 and phase>3.48:frame=1
-	var rotation:=tilt+.023*sin(clock*2.3) if pose!=5 else 0.
+	var rotation:=tilt-.026*tiron+.013*recogida+.023*sin(clock*2.3) if pose!=5 else 0.
 	var xform:=Transform2D(rotation,Vector2.ONE*.824,0.,base)
 	shadow(foot+Vector2(offset.x*.8,0),fade*.87)
 	cloth.build(frame,REGIONS[frame],PIVOTS[frame],atlas.get_size(),clock,0. if frame==5 else 1.)

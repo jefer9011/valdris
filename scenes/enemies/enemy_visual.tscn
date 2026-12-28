@@ -1,7 +1,7 @@
 [gd_scene load_steps=10 format=3 uid="uid://cx6q8n6q8n6q8"]
 
 [ext_resource type="Script" path="res://scripts/enemies/enemy_visual.gd" id="1_script"]
-[ext_resource type="PackedScene" uid="uid://c8n6q8n6q8n6q" path="res://scenes/ui/health_bar.tscn" id="2_healthbar"]
+[ext_resource type="PackedScene" path="res://scenes/ui/health_bar.tscn" id="2_healthbar"]
 
 [sub_resource type="Animation" id="Animation_idle"]
 resource_name = "idle"

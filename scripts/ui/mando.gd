@@ -52,6 +52,67 @@ var index:=0
 var aim:Array=[]
 var target:=0
 var info:Control
+# El foco inicial sigue siendo Luz. La lista envuelve desde Pausa hacia Oro.
+const ORO:=6
+const CORDURA:=7
+const Verde=preload("res://scripts/map/verde.gd")
+var superior:=-1
+var marco:=Panel.new()
+
+func barra()->Array:
+	var ui=scene.combat_ui
+	var r=ui.ritual_layout
+	return [r.counters,r.counters,ui.toggle_log_btn,ui.deck_viewer_button,ui.codex_button,r.pause_button,r.gold_line,scene.player_visual.sanity_bar_ui]
+
+func mover_barra(delta:int):
+	var items:=barra()
+	var pos:=superior
+	_clear()
+	for i in items.size():
+		pos=posmod(pos+delta,items.size())
+		var n=items[pos]
+		if is_instance_valid(n) and n.is_visible_in_tree() and (not n is Button or not n.disabled):
+			TooltipManager.dismiss()
+			superior=pos
+			marco.show()
+			return
+
+func ayuda_barra()->String:
+	var n:Control=barra()[superior]
+	if not is_instance_valid(n) or not n.is_visible_in_tree():
+		_clear()
+		return ""
+	var caja:=n.get_global_rect()
+	if superior<2:
+		caja.position.x+=116*superior
+		caja.size.x=110 if superior==0 else 144
+	marco.position=caja.position-Vector2(2,2)
+	marco.size=caja.size+Vector2(4,4)
+	if superior==ORO:
+		return "[color=#ffda86][font_size=27]Oro %d[/font_size][/color]   ·   Monedas para la Botica y los augurios.\n[color=#a0e2ef]←  Pausa     →  Cordura     ↓  Mano[/color]"%Verde.gold()
+	if superior==CORDURA:
+		var mente:int=scene.sanity_manager.current_sanity
+		return "[color=#d5b2ff][font_size=24]Cordura %d/%d[/font_size][/color]   ·   %s\n[color=#a0e2ef]←  Oro     →  Luz     ↓  Mano[/color]"%[mente,scene.sanity_manager.max_sanity,Glosario.sanity_current(mente)]
+	if superior==0:
+		return "[color=#ffda86][font_size=27]Luz %d/3[/font_size][/color]   ·   Voto del alba enciende una carga.\nJuicio del sol consume la Luz y suma 5 de daño por carga.\n[color=#a0e2ef]←  Cordura     →  Heridas     ↓  Mano[/color]"%scene.bv.luz
+	if superior==1:
+		return "[color=#ffab99][font_size=27]Heridas %d/6[/font_size][/color]   ·   Cilicio entrega vida y acumula Heridas.\nDiezmo de sangre las consume y suma 1 de daño por Herida.\n[color=#a0e2ef]←  Luz     →  Registro     ↓  Mano[/color]"%scene.bv.dolor
+	return names[0]+"  Abrir "+n.text+"     ← →  Recorrer     ↓ / "+names[1]+"  Mano"
+
+func tecla_barra(key:int):
+	match key:
+		JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_LEFT_SHOULDER:mover_barra(-1)
+		JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_RIGHT_SHOULDER:mover_barra(1)
+		JOY_BUTTON_DPAD_DOWN,BACK:_pick()
+		ACCEPT:
+			if barra()[superior] is Button:
+				var boton:Button=barra()[superior]
+				_clear()
+				if is_instance_valid(boton) and not boton.disabled:boton.pressed.emit()
+		JOY_BUTTON_START:
+			_clear()
+			scene._show_pause_menu()
+
 var reading
 var names:=["A","B","X","Y","LB","RB","RT"]
 
@@ -64,6 +125,10 @@ static func attach(owner_node:Node,screen:String):
 
 func _ready():
 	layer=115
+	add_child(marco)
+	marco.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	marco.add_theme_stylebox_override("panel",RitualDesign.box(Color("ffdb731e"),Color("ffe296"),3,5))
+	marco.hide()
 	for pair in [["ui_accept",ACCEPT],["ui_cancel",BACK]]:
 		var ev:=InputEventJoypadButton.new()
 		ev.device=-1
@@ -128,6 +193,8 @@ func _reset():
 		_clear()
 
 func _clear():
+	superior=-1
+	marco.hide()
 	if not aim.is_empty():
 		scene.targeting_line.stop_targeting()
 		scene._preview_card=null
@@ -148,6 +215,8 @@ func _cards()->Array:
 
 func _pick(delta:=0):
 	var list:=_cards()
+	if scene.lesson and not scene.lesson.libre:
+		list=list.filter(func(v):return scene.lesson.accepts(v.card_data))
 	if list.size()==1 and card==list[0] and card.is_hovered and aim.is_empty() and not is_instance_valid(info):return
 	_clear()
 	if list.is_empty():return
@@ -221,6 +290,7 @@ func _turn()->bool:
 	return scene.is_player_turn and not scene._action_in_progress and not scene._eye_action_pending
 
 func _process(_dt):
+	if mode=="combat" and is_instance_valid(scene) and scene.has_node("Augurio209"):return
 	if mode=="combat" and is_instance_valid(scene._rescue_summary_node) and scene._rescue_summary_node.visible:
 		hint.hide()
 		return
@@ -242,26 +312,40 @@ func _process(_dt):
 			return
 		y=68
 		if (not scene._help_available() and aim.is_empty()) or not _turn():
-			if not aim.is_empty() or is_instance_valid(info) or is_instance_valid(card):_clear()
+			if superior>=0 or not aim.is_empty() or is_instance_valid(info) or is_instance_valid(card):_clear()
 		if scene.combat_ui.detail_overlay.visible:
-			scene.combat_ui.detail_overlay.get_node("CloseLabel").text="← →   Revisar cartas      %s  Arte / Carta      %s  Cerrar"%[names[0],names[1]]
+			var acceso:String="      %s / ↑  Luz y Heridas"%names[4] if _turn() and not scene.deck_viewer.visible and not scene.results_ui.visible else ""
+			scene.combat_ui.detail_overlay.get_node("CloseLabel").text="← →   Revisar cartas%s      %s  Arte / Carta      %s  Cerrar"%[acceso,names[0],names[1]]
 		elif scene.results_ui.visible:
 			text="%s  Elegir     %s  Inspeccionar"%[names[0],names[2]]
 		elif _free() or not aim.is_empty():
 			if not aim.is_empty():
 				text="← →   Objetivo     %s  Confirmar     %s  Cancelar"%[names[0],names[1]]
 			elif _turn():
-				if not is_instance_valid(card) and not is_instance_valid(info) and scene.combat_ui.hand_container.get_child_count()>0 and (not scene.lesson or scene.lesson.step>=8):_pick()
+				if superior<0 and not is_instance_valid(card) and not is_instance_valid(info) and scene.combat_ui.hand_container.get_child_count()>0 and (not scene.lesson or scene.lesson.can_play()):_pick()
 				if is_instance_valid(info):
 					y=119
-					text="%s / %s   Consultar     %s  Mano"%[names[4],names[5],names[1]]
+					text="%s / %s   Consultar     ↑  Menú     %s  Mano"%[names[4],names[5],names[1]]
 				else:
-					text="%s  Jugar     %s  Inspeccionar     %s / %s  Ayuda     %s  Fin de turno"%[names[0],names[2],names[4],names[5],names[6]]
+					text="%s  Jugar     %s  Ampliar     %s  Intención     %s  Pasar"%[names[0],names[2],names[5],names[6]]
 					if RunState.letania:text+="     "+names[3]+"  Convicción"
+	if mode=="combat" and scene.lesson and scene.lesson.panel.visible and not scene.lesson.libre and aim.is_empty() and not is_instance_valid(info):
+		text=names[0]+"  Jugar     "+names[2]+"  Inspeccionar" if scene.lesson.etapa!=3 else ""
+		if scene.lesson.puede_pasar():text+="     "+names[6]+"  Fin de turno"
+	if mode=="combat" and _turn() and _free() and aim.is_empty() and not is_instance_valid(info):
+		if superior>=0:
+			if is_instance_valid(TooltipManager.anchor):TooltipManager.dismiss()
+			text=ayuda_barra()
+			y=70
+		elif not text.is_empty():
+			text=names[4]+" / ↑  Recursos y menú     "+text
 	hint.visible=not text.is_empty()
 	if hint.visible:
 		if last_hint!=text:
 			last_hint=text
+			var ficha:=superior in [0,1,ORO,CORDURA]
+			hint.add_theme_font_size_override("normal_font_size",19 if superior==CORDURA else (23 if ficha else 19))
+			hint.add_theme_stylebox_override("normal",RitualDesign.reading_panel(Color("ffb39f") if superior==1 else RitualDesign.GOLD,9 if superior==CORDURA else (13 if ficha else 7)))
 			var parts:=text.split(" ")
 			var colors:=["89caff","ff9288","ffacd5","7ff2cb","ffe1a0","ffe1a0","ffbd79"]
 			if names[6]=="ZR":colors=["ffdb72","ff9288","79e6b1","8ddaff","ffe1a0","ffe1a0","ffbd79"]
@@ -277,6 +361,8 @@ func _process(_dt):
 		hint.position=Vector2(x,y)
 
 func _input(e:InputEvent):
+	if preload("res://scripts/ui/ritual/umbral.gd").busy():return
+	if mode=="combat" and is_instance_valid(scene) and scene.has_node("Augurio209"):return
 	if focus_lost:
 		# Impedir que la navegación nativa mueva el foco a espaldas del mando.
 		if e is InputEventJoypadButton or e is InputEventJoypadMotion:
@@ -303,6 +389,13 @@ func _input(e:InputEvent):
 			key=100
 		elif e.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
 			if absf(e.axis_value)<.32:held[e.axis]=0
+			if mode=="combat" and e.axis==JOY_AXIS_LEFT_X and scene.combat_ui.detail_overlay.visible:
+				get_viewport().set_input_as_handled()
+				if absf(e.axis_value)>=.58 and held[e.axis]==0:
+					if pad!=e.device:use_device(e.device)
+					held[e.axis]=1
+					scene.inspector.step(1 if e.axis_value>0 else -1)
+				return
 			# Al cruzar una diagonal, mantener la columna hasta soltar el primer eje.
 			var diagonal:bool=mode=="bestiario" and held[1-e.axis]!=0
 			if absf(e.axis_value)<.58 or held[e.axis]!=0 or diagonal:
@@ -372,17 +465,18 @@ func _input(e:InputEvent):
 				(salir if focus==resume else resume).grab_focus()
 			elif key==ACCEPT and focus in [resume,salir]:focus.pressed.emit()
 			return
-		if scene.lesson and scene.lesson.welcome and scene.lesson.panel.visible:
-			if key==ACCEPT:
-				scene.lesson.begin()
+		if scene.lesson and scene.lesson.panel.visible:
+			var guia=scene.lesson
+			if guia.welcome or guia.finished:
 				get_viewport().set_input_as_handled()
-			return
-		if scene.lesson and scene.lesson.finished:
-			if key==BACK:
-				scene.lesson.exit_lesson()
-				get_viewport().set_input_as_handled()
-			elif not focus:scene.lesson.leave.grab_focus()
-			return
+				if key==BACK:guia.exit_lesson()
+				elif guia.welcome:guia.navegar(key,focus)
+				elif key in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
+					(guia.leave if focus==guia.replay else guia.replay).grab_focus()
+				elif key==ACCEPT:
+					if focus==guia.replay:guia.restart()
+					else:guia.exit_lesson()
+				return
 		if scene.results_ui.visible and not scene.combat_ui.detail_overlay.visible and not scene.results_ui.selected_card:
 			var result=scene.results_ui
 			var choices:Array=result.cards_container.get_children().filter(func(n):return n is CardVisual and n.is_visible_in_tree() and not n.is_queued_for_deletion())
@@ -399,26 +493,31 @@ func _input(e:InputEvent):
 				return
 		if scene.targeting_line.is_active and aim.is_empty():return
 		if scene.combat_ui.detail_overlay.visible:
-			if key in [INSPECT,BACK]:scene._hide_card_detail()
+			if key in [JOY_BUTTON_DPAD_UP,JOY_BUTTON_LEFT_SHOULDER] and _turn() and not scene.deck_viewer.visible and not scene.results_ui.visible and not scene.inspector.cerrando:
+				scene.inspector.close(true)
+				mover_barra(1)
+			elif key in [INSPECT,BACK]:scene._hide_card_detail()
 			elif key==ACCEPT:scene.inspector.toggle_art()
 			else:return
-		elif scene.deck_viewer.visible and key in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
-			var tabs=["MAZO","DESCARTE","AGOTADAS"]
-			var offset:=1 if key==JOY_BUTTON_RIGHT_SHOULDER else -1
-			scene.deck_viewer._on_tab_pressed(tabs[posmod(tabs.find(scene.deck_viewer.current_tab)+offset,3)])
+		elif scene.deck_viewer.visible:
+			return # El archivo gestiona sus propias pilas también fuera del combate.
 		elif scene.combat_ui.log_panel.visible and key==BACK:scene._on_toggle_log_pressed()
 		elif not _free() and aim.is_empty():
-			if key==INSPECT and focus is CardVisual and (scene.deck_viewer.visible or (scene.results_ui.visible)):
+			if key==INSPECT and focus is CardVisual and scene.results_ui.visible:
 				scene._show_card_detail(focus)
 			else:return
 		else:
 			reading=scene.combat_ui.ritual_layout.reading
 			if reading:reading.cursor=Vector2(-1,-1)
-			if key==JOY_BUTTON_START or (key==BACK and aim.is_empty() and not is_instance_valid(info)):
+			if superior>=0:
+				tecla_barra(key)
+			elif (key==JOY_BUTTON_DPAD_UP or (key==JOY_BUTTON_LEFT_SHOULDER and not is_instance_valid(info))) and aim.is_empty() and _turn():
+				mover_barra(1)
+			elif key==JOY_BUTTON_START or (key==BACK and aim.is_empty() and not is_instance_valid(info)):
 				_clear()
 				scene._show_pause_menu()
 			elif not _turn():return
-			elif key==BACK:_pick()
+			elif key==BACK or (key==JOY_BUTTON_DPAD_DOWN and is_instance_valid(info) and aim.is_empty()):_pick()
 			elif key==ACCEPT and not is_instance_valid(info):_confirm()
 			elif key in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
 				var delta:=1 if key in [JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_DOWN] else -1
@@ -439,7 +538,7 @@ func _input(e:InputEvent):
 	get_viewport().set_input_as_handled()
 
 func _pausa_ensayo()->bool:
-	return mode=="combat" and is_instance_valid(scene._pause_menu) and not RunState.bestiario.is_empty()
+	return mode=="combat" and is_instance_valid(scene._pause_menu) and (scene.lesson!=null or not RunState.bestiario.is_empty())
 
 func _map_free()->bool:
 	if not scene.is_node_ready() or scene._transitioning or not is_instance_valid(scene.shell):return false
@@ -456,8 +555,5 @@ func use_device(id:int):
 	resume_guid = Input.get_joy_guid(id) if id in Input.get_connected_joypads() else ""
 	if id!=pad:pointer_at_switch=get_viewport().get_mouse_position()
 	pad=id
-	var device:=Input.get_joy_name(pad).to_lower()
-	if "dualsense" in device or "ps5" in device or "playstation" in device:names=["×","○","□","△","L1","R1","R2"]
-	elif "nintendo" in device or "switch" in device or "nyxi" in device:names=["B","A","Y","X","L","R","ZR"]
-	else:names=["×/A","○/B","□/X","△/Y","L1","R1","R2"]
+	names=preload("res://scripts/ui/foco_archivo.gd").nombres(pad)
 	if mode=="bestiario":scene.guia_mando(true,names)

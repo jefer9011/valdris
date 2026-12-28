@@ -47,6 +47,7 @@ func run() -> void:
 	check(RunState.save_run_to_slot(102) == OK and RunState.load_run_from_slot(102),"Removal persists through save and reload")
 	check(RunState.current_deck.size() == 2 and RunState.current_deck.count(golpe) == 1,"Reload retains the chosen removal")
 	ui.queue_free();await frames()
-	AudioManager.stop_all();Engine.time_scale = 1
+	Engine.time_scale = 1
+	await AudioManager.prepare_shutdown()
 	print("EVENT_REMOVAL_RESULT "+JSON.stringify({"checks":checks,"failures":failures}))
 	get_tree().quit(0 if failures.is_empty() else 1)

@@ -7,6 +7,7 @@ var loaded:Dictionary={}
 var wanted:Dictionary={}
 var common:Dictionary={}
 var closing:=false
+var scene_pending := false
 
 func prepare():
 	common[SCENE]=true
@@ -49,7 +50,20 @@ func focus(path:String):
 		"descosido":
 			for key in ["aguja","hilo","cose","abrir","fin"]:
 				wanted["res://sastre/"+key+".wav"]=true
-	if foe=="pesador":
+	if foe=="los_acolitos_divididos":
+		wanted["res://art/penitentes/gemelos.res"]=true
+		for sonido in ["daga","cuenco","cadena","eslabones","brasas","lino","manto","peso","hondo","velo","abismo","sello_filo","sello_brasa"]:
+			wanted["res://audio/peregrinos/"+sonido+".wav"]=true
+		for lamina in ["reposo","gestos","ofrenda","guardia","herida","quiebre","caida","rodillas"]:
+			wanted["res://art/peregrinos/"+lamina+".png"]=true
+		wanted["res://art/escenarios/capitan.png"]=true
+	elif foe in ["golpea","llora"]:
+		wanted["res://art/escenarios/"+("bailarin" if foe=="golpea" else "interprete")+".png"]=true
+		for sufijo in [".res","_pasos.res","_caida.res"]:
+			wanted["res://art/penitentes/"+foe+sufijo]=true
+		for item in ["audio/puno.wav","audio/aire.wav"]:
+			wanted["res://congregacion/"+item]=true
+	elif foe=="pesador":
 		wanted["res://peso/galgo.png"]=true
 		wanted["res://peso/perrera.png"]=true
 		wanted["res://art/anillo/tinta_0.png"]=true
@@ -65,7 +79,11 @@ func focus(path:String):
 		for shader in ["invernadero", "cristal"]:
 			wanted["res://glass/"+shader+".gdshader"]=true
 	elif foe=="espigadora":
-		for file in ["res://eco/eco.png","res://eco/gestos.png","res://art/trigo/campo.png"]:wanted[file]=true
+		wanted["res://art/trigo/campo.png"]=true
+		for part in ["miembros","hali","siega","delantal"]:
+			wanted["res://eco/"+part+".png"]=true
+		for sound in ["leve","grave","brota","herida","recoge","fin","succion","arrastre","quiebre","mordida"]:
+			wanted["res://eco/"+sound+".wav"]=true
 	elif foe=="descosido":
 		wanted["res://sastre/poses.png"]=true
 		wanted["res://art/escenarios/jauria.png"]=true
@@ -129,24 +147,64 @@ func finish():
 	closing=true
 	loaded.clear()
 	wanted.clear()
-	if pending.is_empty():queue_free()
+	if pending.is_empty() and not scene_pending:queue_free()
 	else:set_process(true)
 
-func _process(_dt):
+# Cada tarea conserva su resultado hasta recogerlo en el hilo principal.
+# Nunca consulta los nodos, la escena ni las tablas de otras tareas.
+class Request extends RefCounted:
+	var asset: Resource
+	var task: int
+
+	func read(path: String) -> void:
+		asset = ResourceLoader.load(path)
+
+func _collect(wait_all: bool) -> void:
 	for path in pending.keys():
-		var state:=ResourceLoader.load_threaded_get_status(path)
-		if state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
+		var request: Request = pending[path]
+		if not wait_all and not WorkerThreadPool.is_task_completed(request.task):
+			continue
+		WorkerThreadPool.wait_for_task_completion(request.task)
 		pending.erase(path)
-		if state==ResourceLoader.THREAD_LOAD_LOADED:
-			var asset:=ResourceLoader.load_threaded_get(path)
-			if wanted.has(path):loaded[path]=asset
-		else:wanted.erase(path)
+		if not closing and wanted.has(path):
+			if request.asset: loaded[path] = request.asset
+			else: wanted.erase(path)
+
+# La escena incluye scripts y shaders. Su carga la coordina Godot para
+# poder resolver dependencias del hilo principal incluso al salir.
+func _collect_scene(wait_all: bool) -> void:
+	if not scene_pending: return
+	if not wait_all and ResourceLoader.load_threaded_get_status(SCENE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return
+	var scene := ResourceLoader.load_threaded_get(SCENE)
+	scene_pending = false
+	if not closing and scene: loaded[SCENE] = scene
+	else: wanted.erase(SCENE)
+
+func _exit_tree() -> void:
+	closing = true
+	_collect_scene(true)
+	_collect(true)
+
+func _process(_dt):
+	_collect_scene(false)
+	_collect(false)
 	if closing:
-		if pending.is_empty():queue_free()
+		if pending.is_empty() and not scene_pending: queue_free()
 		return
 	for path in wanted.keys():
-		if pending.size()>=(3 if grupos.is_empty() else 2):break
-		if loaded.has(path) or pending.has(path):continue
-		if ResourceLoader.load_threaded_request(path)==OK:pending[path]=true
-		else:wanted.erase(path)
-	if pending.is_empty():set_process(false)
+		if loaded.has(path) or pending.has(path): continue
+		if path == SCENE and scene_pending: continue
+		var cached := ResourceLoader.get_cached_ref(path)
+		if cached:
+			loaded[path] = cached
+			continue
+		if path == SCENE:
+			scene_pending = ResourceLoader.load_threaded_request(SCENE, "PackedScene") == OK
+			if not scene_pending: wanted.erase(path)
+			continue
+		if pending.size() >= (3 if grupos.is_empty() else 2): break
+		var request := Request.new()
+		request.task = WorkerThreadPool.add_task(request.read.bind(path))
+		pending[path] = request
+	if pending.is_empty() and not scene_pending: set_process(false)

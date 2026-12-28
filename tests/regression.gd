@@ -174,11 +174,14 @@ func run() -> void:
 	combat.deck_manager.madness_card_blocked_this_turn = true
 	combat.save_combat_state()
 	var expected: Dictionary = RunState.combat_state.duplicate(true)
-	RunState.save_run_to_slot(92)
+	# Reservar 92 para la verificación en el segundo proceso. La derrota
+	# posterior debe borrar solo la copia jugable de la ranura 94.
+	check(RunState.save_run_to_slot(92) == OK, "save restart fixture")
+	check(RunState.save_run_to_slot(94) == OK, "save defeat fixture")
 	combat.queue_free()
 	await settle()
 	RunState.combat_state = {}
-	check(RunState.load_run_from_slot(92), "run reload from disk")
+	check(RunState.load_run_from_slot(94), "run reload from disk")
 	await spawn_combat()
 	check(combat.active_minions.size() == 2, "minions restored")
 	check(combat.active_minions[0].current_health == 7 and combat.active_minions[0].weak_turns == 2 and combat.active_minions[0].stun_turns == 1, "minion status restored")
@@ -310,10 +313,13 @@ func run() -> void:
 	combat.fsm.change_state(CombatStateMachine.State.PLAYER_TURN)
 	check(combat.fsm.current_state == CombatStateMachine.State.DEFEAT, "terminal FSM cannot revive")
 
+	check(not SaveManager.has_run_save(94) and SaveManager.has_run_save(92), "defeat deletes only the lost run")
+	check(RunState.run_metrics.get("outcome") == "defeat", "metrics finalized locally")
+	RunState.finish_metrics("test_defeat")
+	check(RunState.run_metrics.get("outcome") == "defeat", "final outcome cannot be overwritten")
+	await settle()
 	combat.queue_free()
 	await settle()
-	RunState.finish_metrics("test_defeat")
-	check(RunState.run_metrics.get("outcome") == "test_defeat", "metrics finalized locally")
 	check(not DirAccess.get_files_at("user://metrics").is_empty(), "metrics JSON written")
 	ProgressionManager.load_progression(95)
 	ProgressionManager.reset_all_progression()

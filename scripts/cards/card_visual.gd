@@ -158,7 +158,21 @@ func _ready() -> void:
 	if transforms_area:
 		transforms_area.mouse_filter = Control.MOUSE_FILTER_PASS
 
+var hand_face: TextureRect
+
+func _sync_hand_face() -> void:
+	var suspend := view_mode != ViewMode.HAND or dealing or is_locked or is_leaving or is_dragging or is_targeting_active or is_madness_blocked or not is_visible_in_tree() or not folio or not folio.visible
+	if not hand_face and not suspend and is_hovered and pick_right > pick_left and DisplayServer.get_name() != "headless":
+		hand_face = preload("res://scripts/ui/relic_hover.gd").new()
+		hand_face.mount(self, true)
+		if get_viewport().gui_get_hovered_control() == self:
+			hand_face.point(get_local_mouse_position())
+	if hand_face:
+		hand_face.sync_hand(is_hovered, suspend)
+
 func _process(delta: float) -> void:
+	if hand_face or (is_hovered and view_mode == ViewMode.HAND):
+		_sync_hand_face()
 	if view_mode == ViewMode.BACK and not is_madness_blocked: return
 	if is_locked: return
 	
@@ -400,7 +414,11 @@ func copy_for_inspection(detail: CardVisual) -> void:
 	detail.set_eye_forced(eye_forced)
 	detail.set_conviction_discount(_conviction_discount_active, _conviction_discount_cost)
 
+var _drag_moved := false
+
 func cancel_drag() -> void:
+	if is_dragging and _drag_moved and not is_leaving: AudioManager.folio("volver")
+	_drag_moved = false
 	_hold_timer = null
 	is_dragging = false
 	set_targeting_active(false)
@@ -409,8 +427,12 @@ func _wait_for_inspection(origin: Vector2) -> void:
 	_press_position = origin
 	var timer := get_tree().create_timer(INSPECT_HOLD, false, false, true)
 	_hold_timer = timer
-	await timer.timeout
-	if timer != _hold_timer or not is_dragging or is_leaving or not is_visible_in_tree(): return
+	timer.timeout.connect(_finish_inspection_hold.bind(timer.get_instance_id()), CONNECT_ONE_SHOT)
+
+func _finish_inspection_hold(timer_id: int) -> void:
+	if not _hold_timer or _hold_timer.get_instance_id() != timer_id: return
+	_hold_timer = null
+	if not is_dragging or is_leaving or not is_visible_in_tree(): return
 	inspection_requested.emit(self)
 
 var quick_play:=false
@@ -418,9 +440,16 @@ var release_point:=Vector2.INF
 
 func _gui_input(event: InputEvent) -> void:
 	if is_locked or is_leaving or not card_data or view_mode == ViewMode.DETAIL: return
-	if event is InputEventMouseMotion and _hold_timer:
-		if _press_position.distance_to(event.global_position) > DRAG_SLOP:
+	if event is InputEventMouseMotion and is_hovered and view_mode == ViewMode.HAND and not event.relative.is_zero_approx():
+		if not hand_face: _sync_hand_face()
+		if hand_face and not is_dragging and not is_targeting_active:
+			hand_face.point(event.position)
+	if event is InputEventMouseMotion and is_dragging:
+		if not _drag_moved and _press_position.distance_to(event.global_position) > DRAG_SLOP:
+			_drag_moved = true
 			_hold_timer = null
+			var speed := clampf(event.velocity.length() / 1700., 0., 1.)
+			AudioManager.folio("arrastre", lerpf(.89, 1.12, speed))
 		return
 	if not event is InputEventMouseButton: return
 	if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
@@ -444,6 +473,10 @@ func _gui_input(event: InputEvent) -> void:
 		shake()
 		return
 	is_dragging = true
+	_drag_moved = false
+	_press_position = event.global_position
+	if card_data.targeting_mode == CardData.TargetingMode.ALL_ENEMIES:
+		AudioManager.folio("alzar")
 	quick_play=event.double_click
 	tooltip_dismissed.emit()
 	if not inspection_requested.get_connections().is_empty():
@@ -489,6 +522,12 @@ func set_playable(value: bool) -> void:
 	is_playable = value
 	if not is_node_ready(): return
 
+	if view_mode == ViewMode.HAND and glow_node:
+		if not value:
+			if hover_light: hover_light.kill()
+			glow_node.modulate.a = 0.
+		elif is_hovered and not is_locked:
+			_hover_light(1.)
 	if is_playable:
 		# Restaurar visual normal
 		visual_root.self_modulate = Color.WHITE
@@ -516,8 +555,16 @@ func set_conviction_discount(active: bool, discounted_cost: int = 0) -> void:
 static var _currently_hovered_card: CardVisual = null
 
 var hover_light:Tween
+var _halo_plano:=false
 func _hover_light(alpha:float):
+	var plano:=view_mode==ViewMode.HAND and base_card_data!=null and (not base_card_data.uses_folio() or pick_right<=pick_left)
+	if plano!=_halo_plano:
+		_halo_plano=plano
+		CardHoverStyle.apply(glow_node,plano)
 	if hover_light:hover_light.kill()
+	if view_mode == ViewMode.HAND and not is_playable:
+		glow_node.modulate.a = 0.
+		return
 	hover_light=create_tween()
 	hover_light.tween_property(glow_node,"modulate:a",alpha,UITokens.CARD_HOVER_TWEEN)
 
@@ -525,7 +572,8 @@ func _on_mouse_entered() -> void:
 	if is_hovered and _currently_hovered_card==self and z_index==UITokens.CARD_HOVER_Z and not is_locked:return
 	if view_mode == ViewMode.DETAIL: return
 	if is_leaving:return
-	if not is_locked:AudioManager.play("card_hover")
+	if not is_locked and not is_dragging and not is_targeting_active and not has_node("GalleryHover") and not has_meta("reward_audio"):
+		AudioManager.folio("roce")
 	
 	is_hovered = true
 	
@@ -599,6 +647,7 @@ func _on_mouse_exited() -> void:
 	tooltip_dismissed.emit()
 
 func _animate_grid_hover(hover: bool) -> void:
+	if has_node("GalleryHover") and folio and folio.visible: return
 	var t = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	if hover:
 		t.tween_property(self, "rotation_degrees", 2.0, 0.1)
@@ -664,6 +713,7 @@ func _unlock_after_motion() -> void:
 
 var tutorial_hover:=false
 func _animate_hover() -> void:
+	if sello_escuela:sello_escuela.actualizar()
 	if dealing or is_leaving:return
 	if _twitch_tween:
 		_twitch_tween.kill()
@@ -771,7 +821,7 @@ func _update_visuals() -> void:
 	badge_container.add_theme_stylebox_override("panel", badge_style)
 	
 	var badge_text: String = TYPE_NAMES.get(c_type, "CARTA")
-	if card_data.has_tag("sagrado"): badge_text += " · SAGRADO"
+	if card_data.is_sacred(): badge_text += " · SAGRADA"
 	type_label.text = badge_text
 	type_label.add_theme_color_override("font_color", Color.WHITE)
 	type_label.add_theme_font_size_override("font_size", int(8 * internal_scale))
@@ -826,7 +876,12 @@ func preparar_folio():
 	folio.z_index=5
 	folio.visible=false
 
+var sello_escuela
 func _apply_ritual_face() -> void:
+	if not sello_escuela:
+		sello_escuela=preload("res://scripts/cards/sello_carta.gd").new()
+		sello_escuela.montar(self)
+	sello_escuela.actualizar()
 	var use_folio:=base_card_data.uses_folio()
 	if use_folio or folio:
 		preparar_folio()
@@ -1105,8 +1160,9 @@ func _on_tooltip_dismissed() -> void:
 var dealing:=false
 var preparar_frente:=false
 var cover:Control
-const DEAL_TIME:=.265
+const DEAL_TIME:=.52
 func _deal():
+	AudioManager.folio("sacar")
 	dealing=true
 	var origin:=position
 	cover=preload("res://scripts/ui/ritual/folio_motion.gd").back(self)
@@ -1114,20 +1170,26 @@ func _deal():
 	_tween=create_tween()
 	preload("res://scripts/ui/ritual/folio_motion.gd").trace(self,false,DEAL_TIME)
 	_tween.tween_method(func(p:float):
-		var phase:=smoothstep(0.,1.,p)
-		var arc:=sin(PI*p)
-		var y:=lerpf(.33,1.,phase)+arc*.15
-		# Se prepara la cara mientras aún está tapada por el reverso.
-		if preparar_frente and p>=.17:
-			preparar_frente=false
+		var phase := 1. - pow(1. - p, 2.8) * (1. + 2.8*p)
+		var arc := sin(PI * phase)
+		var flip := smoothstep(.34, .91, p)
+		var settle := sin(PI * smoothstep(.68, 1., p))
+		var rise := clampf(absf(target_pos.x - origin.x) * .16, 85., 175.)
+		var y := lerpf(.27, 1., phase) + .105 * arc + .018 * settle
+		if preparar_frente and p >= .12:
+			preparar_frente = false
 			folio.queue_redraw()
-		cover.visible=p<.5
-		scale=Vector2(maxf(.025,y*absf(cos(PI*p))),y)
-		position=origin.lerp(target_pos,phase)+Vector2.UP*arc*138
-		rotation=lerpf(-.07,target_rot,phase)-.21*arc
-		modulate.a=smoothstep(0,.08,p)
+		cover.visible = flip < .5
+		scale = Vector2(y * maxf(.023, absf(cos(PI * flip))), y)
+		position = origin.lerp(target_pos, phase) + Vector2.UP * (arc * rise - 7. * settle)
+		rotation = lerpf(-.08, target_rot, phase) - .24 * arc + .026 * settle
+		modulate.a = smoothstep(0., .07, p)
 	,0.0,1.0,DEAL_TIME)
+	_tween.parallel().tween_callback(AudioManager.folio.bind("giro")).set_delay(DEAL_TIME*.52)
 	_tween.tween_callback(func():
+		position = target_pos
+		rotation = target_rot
+		scale = Vector2.ONE
 		cover.queue_free()
 		dealing=false
 		_unlock_after_motion()

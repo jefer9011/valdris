@@ -36,6 +36,9 @@ func bonus(c, card:CardData, resolving:bool) -> int:
 	return extra
 
 func play(c,card:CardData,amount:int):
+	if card.card_type==CardData.CardType.ATTACK and c.bv.ataques==0 and RelicManager.has_relic("verde_espuela"):
+		if (c.turn_count==1 or perfect==c.turn_count-1) and c.has_signal("legado_activado"):
+			c.emit_signal("legado_activado","espuela")
 	match card.id:
 		"bv_retorno": response=c.turn_count
 		"bv_segunda": second=c.turn_count
@@ -49,6 +52,7 @@ func play(c,card:CardData,amount:int):
 
 static func split(c,source,move:Dictionary) -> int:
 	if not RunState.letania or move.type!="ATTACK": return 1
+	if move.has("cortes_segador"):return clampi(move.cortes_segador,1,3)
 	match move.get("name",""):
 		"Primer surco","Siega inversa": return 2
 		"Contradanza": return 3 if c.dancer else 1
@@ -81,6 +85,7 @@ func hit(c,source,damage:int,absorbed:int,index:int,hits:int) -> bool:
 		var reply:=5 if response==perfect else 0
 		if RelicManager.has_relic("verde_campana"):
 			reply+=3
+			if c.has_signal("legado_activado"): c.emit_signal("legado_activado","campana")
 			c.sanity_manager.change_sanity(-4)
 		if reply>0 and source.current_health>0:
 			if c.coro52 and source==c.enemy: reply=c.coro52.nucleo56(reply)

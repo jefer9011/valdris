@@ -50,7 +50,7 @@ func _add_line(value: String, variation: String) -> void:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(label)
 
-static func verse(actor:Control,copy:String,col:Color) -> void:
+static func verse(actor:Control,copy:String,col:Color,recurso:="") -> void:
 	var layer:=actor.get_node_or_null("Voz162") as CanvasLayer
 	if not layer:
 		layer=CanvasLayer.new()
@@ -83,6 +83,19 @@ static func verse(actor:Control,copy:String,col:Color) -> void:
 	label.text=copy
 	label.modulate.a=0
 	layer.add_child(label)
+	if recurso!="":
+		var icono=preload("res://scripts/ui/ritual/pulso.gd").montar(label,recurso,33.)
+		icono.position=Vector2((label.size.x-font.get_string_size(copy,HORIZONTAL_ALIGNMENT_LEFT,-1,37).x)*.5-41,13)
+	if preload("res://scripts/map/verde.gd").green():
+		# El modelo lógico se retira a los 800 ms. La cifra debe salir antes.
+		var lethal:bool=actor is EnemyVisual and actor.current_health<=0
+		var length:=.74 if lethal else 1.08
+		var rise:=label.create_tween().set_parallel()
+		rise.tween_property(label,"position:y",y-(82. if lethal else 116.),length).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		rise.tween_property(label,"modulate:a",1.,.06)
+		rise.tween_property(label,"modulate:a",0.,length*.48).set_delay(length*.52).from(1.).set_trans(Tween.TRANS_SINE)
+		rise.chain().tween_callback(label.queue_free)
+		return
 	var tween:=label.create_tween()
 	tween.tween_property(label,"position:y",y-125,1.0)
 	tween.parallel().tween_property(label,"modulate:a",1.,.15)

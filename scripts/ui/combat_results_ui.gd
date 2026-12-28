@@ -22,8 +22,28 @@ const Epilogue=preload("res://scripts/ui/ritual/epilogo.gd")
 const Journal=preload("res://scripts/ui/ritual/journal.gd")
 const Green=preload("res://scripts/map/verde.gd")
 const SELECTION_PAUSE := 0.9
+const RewardExit = preload("res://scripts/ui/reward_exit.gd")
+var compact_offer := false
+var reward_hint: VBoxContainer
 var selected_card: CardData
 var _navigation_started: bool = false
+
+func enlazar_codice(abrir:Callable):
+	var acceso=MapRitualDesign.button("Códice",preload("res://art/ui/map/codex.svg"))
+	acceso.name="CodicePendiente"
+	add_child(acceso)
+	acceso.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	acceso.offset_left=-292
+	acceso.offset_right=-132
+	acceso.offset_top=13
+	acceso.offset_bottom=59
+	acceso.pressed.connect(abrir)
+	preload("res://scripts/ui/ritual/sello_codice.gd").montar(acceso)
+	ProgressionManager.unread_changed.connect(_pendientes)
+	_pendientes()
+
+func _pendientes():
+	$CodicePendiente.visible=not ProgressionManager.unread_achievements.is_empty()
 
 func _ready() -> void:
 	hide()
@@ -73,9 +93,9 @@ func show_victory(rewards: Array[CardData], _sanity: int, _threshold: int, _stre
 		preload("res://scripts/ui/ritual/firmamento.gd").mount(results_panel)
 		message_label.add_theme_font_override("font",ThemeDB.fallback_font)
 		message_label.add_theme_color_override("font_color",Color("e9dcca"))
-		color=Color("08051183")
+		color=Color("080511")
 		title_label.text="Elige una carta"
-		title_label.add_theme_font_size_override("font_size",48)
+		title_label.add_theme_font_size_override("font_size",37)
 		title_label.add_theme_color_override("font_color",Color("ffe3af"))
 		$ResultsContainer/Panel/Margin/VBox/Kicker.text="✧     A N I L L O   V E R D E     ·     V I C T O R I A     ✧"
 		rewards_vbox.get_node("RewardHeading").hide()
@@ -96,6 +116,10 @@ func show_victory(rewards: Array[CardData], _sanity: int, _threshold: int, _stre
 		visual.view_mode = CardVisual.ViewMode.REWARD
 		# Una recompensa es la carta base; no hereda estados del combate terminado.
 		visual.update_sanity_values(100, 0)
+		if Green.green() and data.uses_folio():
+			var width := 381.0 if rewards.size() >= 4 else 412.0
+			visual.custom_minimum_size = Vector2(width, roundf(width * 438.0 / 316.0))
+			visual.size = visual.custom_minimum_size
 		visual.mouse_filter=Control.MOUSE_FILTER_STOP
 		visual.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		for decoration in visual.find_children("*","Control",true,false):
@@ -104,6 +128,19 @@ func show_victory(rewards: Array[CardData], _sanity: int, _threshold: int, _stre
 		visual.gui_input.connect(_on_card_gui_input.bind(visual))
 		visual.focus_entered.connect(_on_card_focus.bind(visual, true))
 		visual.focus_exited.connect(_on_card_focus.bind(visual, false))
+	if Green.green() and not rewards.is_empty():
+		compact_offer = true
+		$ResultsContainer/Panel/Margin/VBox.add_theme_constant_override("separation", 26)
+		summary_label.custom_minimum_size.y = 56
+		summary_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		rewards_vbox.add_theme_constant_override("separation", 33)
+		message_label.hide()
+		$ResultsContainer/Panel/Margin/VBox/Kicker.hide()
+		if reward_hint == null:
+			reward_hint = preload("res://scripts/ui/reward_hint.gd").new()
+			reward_hint.mount(self)
+		reward_hint.offer()
+
 	if rewards.is_empty():
 		rewards_vbox.hide()
 		continue_btn.text = "VOLVER AL MAPA"
@@ -112,6 +149,9 @@ func show_victory(rewards: Array[CardData], _sanity: int, _threshold: int, _stre
 	_show()
 
 func set_summary(text: String) -> void:
+	if compact_offer:
+		var stats = text.split("·")
+		text = stats[0].strip_edges() + "     ·     " + stats[1].get_slice("(",0).strip_edges() if stats.size() >= 2 else ""
 	summary_label.text = text
 	summary_label.visible = not text.is_empty()
 
@@ -137,6 +177,21 @@ func show_defeat(message: String = "La expedición ha terminado.") -> void:
 	_show()
 
 func _reset(needed: int = 0) -> void:
+	if _deal and _deal.is_valid():_deal.kill()
+	Epilogue.clear_page(self)
+	if compact_offer:
+		compact_offer = false
+		results_panel.self_modulate.a = 1.
+		if results_panel.has_node("Firmamento"): results_panel.get_node("Firmamento").modulate.a = 1.
+		color.a = .68
+		for item in [skip_btn, reward_hint, title_label, summary_label]:
+			if item: item.modulate.a = 1.
+		$ResultsContainer/Panel/Margin/VBox.add_theme_constant_override("separation", 18)
+		summary_label.custom_minimum_size.y = 0
+		rewards_vbox.add_theme_constant_override("separation", 14)
+		message_label.show()
+		$ResultsContainer/Panel/Margin/VBox/Kicker.show()
+	if reward_hint: reward_hint.hide()
 	_preparing = false
 	while _prepared.size() > needed:
 		_prepared.pop_back()
@@ -169,13 +224,25 @@ func _select_card(visual: CardVisual) -> void:
 		while combat and not combat.has_method("save_combat_state"): combat = combat.get_parent()
 		if not combat: return
 		price = 8 if visual.get_index() == 3 else 0
+		if compact_offer and visual.modulate.a<.35:return
 		if price > combat.sanity_manager.current_sanity:
 			reward_status.show()
 			reward_status.text = "Eco · Necesitas 8 de cordura para elegir la cuarta carta."
 			return
+	if compact_offer:
+		if not _begin_navigation(): return
+		if price: combat.sanity_manager.change_sanity(-price)
+		selected_card = visual.base_card_data
+		AudioManager.folio("alzar")
+		reward_selected.emit(selected_card)
+		await _settle_offer()
+		await RewardExit.play(self, visual, combat.combat_ui.draw_pile_container)
+		if is_inside_tree(): continue_pressed.emit()
+		return
 	if price: combat.sanity_manager.change_sanity(-price)
+	if reward_hint: reward_hint.hide()
 	selected_card = visual.base_card_data
-	AudioManager.cue_162("robo")
+	AudioManager.folio("alzar")
 	reward_selected.emit(selected_card)
 	for other in cards_container.get_children():
 		other.modulate.a = 1.0 if other == visual else 0.4
@@ -188,21 +255,53 @@ func _select_card(visual: CardVisual) -> void:
 	await get_tree().create_timer(SELECTION_PAUSE).timeout
 	if is_inside_tree(): _on_continue_button_pressed()
 
+var _deal:Tween
+
+func _deal_cards() -> void:
+	if not MapRitualDesign.motion_enabled:
+		AudioManager.folio("oferta")
+		return
+	_deal=create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_deal.tween_callback(AudioManager.folio.bind("oferta",.94)).set_delay(.21)
+	for card in cards_container.get_children():
+		card.modulate.a=0.
+		var delay:=.21+.125*card.get_index()
+		_deal.tween_property(card,"modulate:a",1.,.39).set_delay(delay)
+		_deal.tween_method(func(amount:float):
+			card.pivot_offset=card.size*Vector2(.5,.72)
+			card.scale=Vector2.ONE*amount
+		,.91,1.,.51).set_delay(delay)
+	for item in [summary_label,reward_hint,skip_btn]:
+		item.modulate.a=0.
+		_deal.tween_property(item,"modulate:a",1.,.36).set_delay(.54 if item!=skip_btn else .73)
+
 func _show() -> void:
 	show()
 	modulate.a = 0.0
-	create_tween().tween_property(self, "modulate:a", 1.0, 0.2)
+	var ending:=results_container.has_node("Desenlace")
+	var fade:=.62 if ending else (.46 if compact_offer else .2)
+	create_tween().tween_property(self, "modulate:a", 1.0, fade if MapRitualDesign.motion_enabled else .2)
+	if compact_offer:_deal_cards()
 	await get_tree().process_frame
 	if not is_inside_tree() or not is_visible_in_tree() or _navigation_started: return
 	if continue_btn.visible: continue_btn.grab_focus()
 	elif restart_btn.visible: restart_btn.grab_focus()
 	elif skip_btn.visible:
 		var choices:=cards_container.get_children().filter(func(n):return n is CardVisual and not n.is_queued_for_deletion())
-		if choices.is_empty():skip_btn.grab_focus()
-		else:choices[0].grab_focus()
+		if choices.is_empty():preload("res://scripts/ui/ritual/foco_eleccion.gd").preparar(skip_btn)
+		else:preload("res://scripts/ui/ritual/foco_eleccion.gd").preparar(choices[0])
+
+# Con una elección temprana, cerrar el reparto sin saltar de escala o de opacidad.
+func _settle_offer() -> void:
+	if _deal and _deal.is_running():
+		_deal.set_speed_scale(5.)
+		await _deal.finished
 
 func _begin_navigation() -> bool:
 	if _navigation_started: return false
+	if results_container.has_node("Desenlace"):
+		var action:=continue_btn if continue_btn.visible else restart_btn
+		if action.modulate.a<.1:return false
 	_navigation_started = true
 	for button in [continue_btn, skip_btn, restart_btn]: button.disabled = true
 	return true
@@ -210,6 +309,11 @@ func _begin_navigation() -> bool:
 func _on_continue_button_pressed() -> void:
 	if _begin_navigation(): continue_pressed.emit()
 func _on_skip_button_pressed() -> void:
-	if _begin_navigation(): skip_pressed.emit()
+	if compact_offer and skip_btn.modulate.a<.35:return
+	if not _begin_navigation(): return
+	if compact_offer:
+		await _settle_offer()
+		await RewardExit.play(self, null, null)
+	if is_inside_tree(): skip_pressed.emit()
 func _on_restart_button_pressed() -> void:
 	if _begin_navigation(): restart_pressed.emit()

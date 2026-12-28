@@ -42,6 +42,7 @@ func run() -> void:
 	var combat = await spawn_combat()
 	await frames(80)
 	var ui: CombatUI = combat.combat_ui
+	check(combat.enemy.intent_container.visible and combat.enemy.get_node("IntentPlate").visible,"Classic enemies retain their intent")
 	check(ui.ritual_layout != null and ui.ritual_layout.pause_button.visible,"Battle has shared ritual layout and explicit pause")
 	check(ui.turn_button.text == "TERMINAR TURNO","Turn action is separate from counter")
 	var health: HealthBarUI = combat.player_visual.health_bar_ui
@@ -69,9 +70,11 @@ func run() -> void:
 	await capture("batalla-sin-escudo")
 	health.update_block(12)
 	var hit := HitFeedback.spawn(combat.player_visual,7,3)
+	# La posición se fija al crear el aviso. El tween puede liberarlo en
+	# el mismo fotograma si la prueba llega con la escala de tiempo a 40.
+	check(hit.position.y >= 120,"Damage feedback stays below the header")
 	Engine.time_scale = 0
 	await frames(4)
-	check(hit.position.y >= 120,"Damage feedback stays below the header")
 	await capture("batalla-impacto")
 	Engine.time_scale = 40
 	combat._on_enemy_intent_tooltip(combat.enemy.get_intent_description(combat.enemy.enemy_data.get_intention(0)))
@@ -99,6 +102,14 @@ func run() -> void:
 	await frames(30)
 	check(ui.log_panel.visible and ui.log_panel.mouse_filter == Control.MOUSE_FILTER_STOP,"Log is readable and captures panel interactions")
 	await capture("batalla-registro")
+	var scroll := ui.combat_log.get_parent() as ScrollContainer
+	var count := ui.combat_log.get_child_count()
+	for i in 48:
+		ui.log_event("Entrada de prueba %d" % i)
+	await frames(4)
+	check(ui.combat_log.get_child_count() == count + 48, "Log preserves simultaneous messages")
+	var bar := scroll.get_v_scroll_bar()
+	check(bar.max_value > bar.page and bar.value >= bar.max_value - bar.page - 1, "Log scrolls to the latest message")
 	ui.toggle_log()
 	combat.sanity_manager.current_sanity = 0
 	await frames(100)
@@ -113,6 +124,8 @@ func run() -> void:
 			var rect: Rect2 = card.get_global_rect()
 			check(rect.position.x > 340 and rect.end.x < get_viewport().get_visible_rect().size.x-290,"Hand fits between action rails")
 	await capture("batalla-mano-amplia")
+	# Cerrar en el mismo fotograma con desplazamiento pendiente.
+	for i in 3: ui.log_event("Fin del combate")
 	combat.queue_free()
 	await frames()
 	RunState.reset_run_state()
@@ -129,6 +142,35 @@ func run() -> void:
 	await capture("batalla-tres-enemigos")
 	combat.queue_free()
 	await frames()
+	# La entrada directa monta el fondo antes que Lectura. Al restaurar, el
+	# modelo vuelve a refrescar su interfaz aunque la intención ya tenga medallón.
+	RunState.reset_run_state()
+	RunState.iniciar_letania()
+	RunState.run_metrics.listener_roll = 6
+	RunState.current_map = preload("res://scripts/map/verde.gd").generate(3)
+	RunState.run_metrics.shadow209 = {"id":"bv_rito","name":"Rito de ceniza","damage":0,"block":0,"phase":"duel","room":4}
+	RunState.current_enemy_path = preload("res://sombra209.gd").PATH
+	combat = await spawn_combat()
+	await frames(10)
+	var ritual = combat.combat_ui.ritual_layout
+	var model = combat.enemy
+	model.current_intention_index = 1
+	model.refresh_display()
+	check(not model.intent_container.visible and not model.get_node("IntentPlate").visible,"Refreshing the shadow keeps the old intent hidden")
+	await frames(5)
+	check(ritual.reading.chips.size() == 1 and ritual.reading.chips[0].visible,"Shadow has a single intent medallion")
+	if ritual.reading.chips.size() == 1:
+		var entry: Dictionary = ritual.reading.chips[0].get_meta("entry",{})
+		check(entry.get("icon") == "sword" and entry.get("value") == 9,"Shadow announces nine damage")
+	var fixtures := 0
+	for layer in ritual.backdrop.get_children():
+		if layer.get_script() and layer.get_script().resource_path.get_file() in ["vigilia.gd","claroscuro.gd"]:
+			fixtures += 1
+	check(fixtures == 0,"Shadow background excludes chapel fixtures")
+	await capture("batalla-sombra")
+	combat.queue_free()
+	await frames()
+	RunState.reset_run_state()
 	AudioManager.stop_all()
 	for player in AudioManager._players: player.stream = null
 	AudioManager._sounds.clear()

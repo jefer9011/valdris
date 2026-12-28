@@ -10,6 +10,11 @@ func verificar(ok: bool, nota: String) -> void:
 func esperar(n: int) -> void:
 	for i in n: await get_tree().process_frame
 
+func esperar_rescate(libro) -> void:
+	for i in 240:
+		if libro.rescatada and libro.clea.action == "rescate": return
+		await esperar(1)
+
 func foto(nombre: String) -> void:
 	if salida.is_empty(): return
 	RenderingServer.force_draw(false)
@@ -34,8 +39,14 @@ func probar() -> void:
 	entrada.pressed.emit()
 	var libro = menu.get_child(-1)
 	for i in 12:
-		await esperar(roundi(.88 * Engine.physics_ticks_per_second) if i == 11 else 19)
-		verificar(libro.pagina == i and libro.opciones[0].has_focus(),"Foco en hoja "+str(i))
+		if i == 11: await esperar_rescate(libro)
+		else: await esperar(19)
+		verificar(libro.pagina == i and not libro.opciones[0].has_focus(),"Sin preselección en hoja "+str(i))
+		var tab:=InputEventAction.new()
+		tab.action="ui_focus_next"
+		tab.pressed=true
+		get_viewport().push_input(tab)
+		verificar(libro.opciones[0].has_focus(),"Foco al navegar en hoja "+str(i))
 		verificar(libro.texto.size.y <= 850 and libro.texto.size.x <= 880,"Lectura sin recorte "+str(i))
 		for b in libro.opciones:
 			verificar(b.get_child(0).size.y <= b.size.y, "Precio legible")
@@ -48,7 +59,7 @@ func probar() -> void:
 			libro.opciones[0].pressed.emit()
 	verificar(libro.clea.action == "rescate", "Clea responde al tirón")
 	libro.opciones[0].pressed.emit()
-	await esperar(14)
+	await esperar_rescate(libro)
 	verificar(libro.clea.action == "rescate", "Repetir")
 	libro.accesos[0].pressed.emit()
 	await esperar(2)

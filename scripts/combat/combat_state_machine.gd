@@ -48,9 +48,9 @@ func _enter_state(state: State) -> void:
 		State.ENEMY_START:
 			manager.is_player_turn = false
 			manager.combat_ui.set_turn_button_enabled(false)
-			await manager._start_enemy_turn_logic()
-			if current_state == State.ENEMY_START:
-				change_state(State.ENEMY_TURN)
+			# La conexión se libera con la máquina si se cierra durante la pausa.
+			var listo:Signal=manager._start_enemy_turn_logic()
+			listo.connect(_enemy_ready,CONNECT_ONE_SHOT)
 			
 		State.ENEMY_TURN:
 			await manager._execute_enemy_turn_logic()
@@ -64,6 +64,10 @@ func _enter_state(state: State) -> void:
 		State.DEFEAT:
 			manager.is_player_turn = false
 			await manager._on_defeat_logic()
+
+func _enemy_ready() -> void:
+	if current_state == State.ENEMY_START:
+		change_state(State.ENEMY_TURN)
 
 func _exit_state(state: State) -> void:
 	match state:

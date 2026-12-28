@@ -90,6 +90,7 @@ func iniciar_letania() -> void:
 	letania = true
 	record_metric("expedition_started")
 	run_metrics["green_seed"] = RandomNumberGenerator.new().randi()
+	run_metrics["giramecia"] = 1
 	run_metrics["gold"] = 0
 	run_metrics["listener_roll"] = RandomNumberGenerator.new().randi_range(1,6)
 	run_metrics["listener_uid"] = Crypto.new().generate_random_bytes(12).hex_encode()

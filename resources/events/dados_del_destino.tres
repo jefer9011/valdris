@@ -7,7 +7,7 @@
 script = ExtResource("1_opt")
 option_text = "Victoria"
 consequence_text = "+10 Vida. Obtienes Letanía de Cassilda."
-hidden_twist = "Los dados recordaban este resultado desde antes de que nacieras."
+hidden_twist = "El más viejo se quita los guantes. Por esta noche podrá cantar la letanía desde el banco de la iglesia."
 effects = {
 "hp": 10,
 "add_card": "res://resources/cards/letania_de_cassilda.tres"
@@ -19,7 +19,7 @@ mini_game_outcome = "win"
 script = ExtResource("1_opt")
 option_text = "Empate"
 consequence_text = "+5 Vida."
-hidden_twist = "Un empate con el destino. No existe el empate."
+hidden_twist = "Los dos cavan hasta medianoche. Se reparten el caldo en el mismo tazón."
 effects = {
 "hp": 5
 }
@@ -30,7 +30,7 @@ mini_game_outcome = "neutral"
 script = ExtResource("1_opt")
 option_text = "Derrota"
 consequence_text = "-10 Cordura. Maldición: Deuda del Destino."
-hidden_twist = "El destino cobra lo que se le debe. Con intereses."
+hidden_twist = "El capataz anota otro turno a crédito. Guarda el lápiz detrás de la oreja de un muerto."
 effects = {
 "sanity": -10,
 "add_curse": "res://resources/cards/deuda_del_destino.tres"
@@ -42,8 +42,8 @@ mini_game_outcome = "lose"
 script = ExtResource("2_event")
 id = "dados_del_destino"
 title = "Los Dados del Destino"
-description = "Tres dados de hueso tallados con el signo amarillo en el seis. Vibran cuando los tocas. El destino espera."
-madness_description = "Los dados ya están lanzados. Solo estás viendo el resultado que fue decidido hace siglos."
+description = "Los sepultureros se juegan con dos dados de hueso el turno de la fosa común. Uno lleva tres noches sin dormir. Le queda una tirada."
+madness_description = "En los dados se ven las marcas de un empaste. La viuda del dentista pide que se repita la tirada."
 options = [SubResource("Resource_opt_win"), SubResource("Resource_opt_neutral"), SubResource("Resource_opt_lose")]
 mini_game_type = "dice"
 mini_game_config = {

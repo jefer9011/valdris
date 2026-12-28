@@ -39,12 +39,20 @@ func _impact(lost:int,blocked:int):
 			return
 		path="oro"
 	elif combat.witness or combat.interpreter:path="umbral"
+	elif combat.ring and combat.ring.has_method("penitente"):path="umbral" if combat.ring.llora else "acero"
 	elif combat.ring and combat.ring.pack:path="tinta"
 	elif combat.ring and not combat.ring.has_method("hilvan") and not combat.ring.has_method("glass_play") and combat.enemy.current_intention_index%3==2:path="rayo"
 	var clea=combat.player_visual.clea
 	hits.append([0.0,clea.to_global(clea.follow)+Vector2(97 if blocked else 28,-93 if path=="tinta" else -175),path,blocked>0,lost+blocked])
 
+const Pulso=preload("res://scripts/ui/ritual/pulso.gd")
+var reloj_barra:=0.
+var defensas:={}
+var cambios:={}
+var vidas:={}
+var impactos:={}
 func _process(dt:float):
+	reloj_barra+=dt
 	var clea=combat.player_visual.clea
 	var foot:Vector2=clea.to_global(clea.follow)
 	var left:=clampf(foot.x,198,1310)
@@ -52,7 +60,7 @@ func _process(dt:float):
 	# El retrato clásico ya contiene su propia vida y sus estados.
 	if not RunState.bestiario.is_empty() and is_instance_valid(combat.enemy) and combat.enemy.visible:
 		marks.clear()
-	elif combat.ring and combat.ring.pack:
+	elif combat.ring and (combat.ring.pack or combat.ring.has_method("golpe_gemelo")):
 		var ordered:=[]
 		for i in 3:
 			if combat.ring.living(i): ordered.append(i)
@@ -173,8 +181,10 @@ func _meter(id:int,p:Vector2,title:String,hp:int,limit:int,shield:int):
 	draw_rect(part,Color("f4b96f91"))
 	part.size.x=218*ratio
 	draw_rect(part,Color("8e2233db"))
-	part.size.y=6
-	draw_rect(part,Color("e05845a9"))
+	if vidas.get(id,hp)!=hp:impactos[id]=reloj_barra
+	vidas[id]=hp
+	var impacto:=maxf(0.,1.-(reloj_barra-float(impactos.get(id,-2.)))*2.6)
+	Pulso.caudal(self,part,reloj_barra,Color("fd7259"),impacto)
 	draw_line(rect.position+Vector2(7,0),rect.end-Vector2(7,29),Color(gold,.75),1.,true)
 	for dx in [6,230]:
 		var a:=p+Vector2(dx,41)
@@ -183,11 +193,20 @@ func _meter(id:int,p:Vector2,title:String,hp:int,limit:int,shield:int):
 	var label:="%d / %d"%[hp,limit]
 	draw_string_outline(font,p+Vector2(0,49),label,HORIZONTAL_ALIGNMENT_CENTER,236,20,2,Color("190b0c"))
 	draw_string(font,p+Vector2(0,49),label,HORIZONTAL_ALIGNMENT_CENTER,236,20,Color("fff2d7"))
+	if defensas.get(id,0)!=shield:cambios[id]=reloj_barra
+	defensas[id]=shield
+	var destello:=maxf(0.,1.-(reloj_barra-float(cambios.get(id,-2.)))*2.4)
+	var a:=p+Vector2(183,41)
 	if shield>0:
-		var a:=p+Vector2(19,41)
 		draw_style_box(guard_panel,Rect2(a-Vector2(14,15),Vector2(57,30)))
-		preload("res://scripts/ui/ritual/insignia.gd").symbol(self,a,"guard",CombatPalette.BLOCK,.68)
-		draw_string(font,a+Vector2(12,7),str(shield),0,-1,18,CombatPalette.BLOCK)
+		Pulso.caudal(self,Rect2(a-Vector2(12,13),Vector2(53,26)),reloj_barra,Color("80cdff"),destello)
+		Pulso.pintar(self,a,18,"escudo",reloj_barra,destello)
+		draw_string(font,a+Vector2(12,7),str(shield),0,-1,15 if shield>99 else 18,Color("ddf7ff"))
+	elif destello>0:
+		for j in 6:
+			var v:=Vector2.from_angle(j*TAU/6.)
+			var q:=a+v*(1.-destello)*27.
+			draw_line(q,q+v*5.,Color(CombatPalette.BLOCK,destello),2.,true)
 
 func _draw():
 	_meter(-1,plate.position,"Clea",combat.player_current_health,combat.player_max_health,combat.player_block)
@@ -198,6 +217,7 @@ func _draw():
 		var maxhp:int=model.enemy_data.max_health
 		var fill:float=float(model.current_health)/maxhp
 		var tag:String="Ojo abisal" if combat.witness else model.enemy_data.enemy_name
+		if combat.ring and combat.ring.has_method("golpe_gemelo") and i==0:tag="El Filo"
 		if combat.coro52:tag+="  ·  II" if combat.coro52.dark else "  ·  I"
 		if combat.captain and combat.captain.anger:tag+=" · Furia"
 		if combat.dancer and combat.dancer.coda:tag+=" · Coda"

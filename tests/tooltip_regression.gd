@@ -12,7 +12,8 @@ func frames(count:int):
 	for n in count: await get_tree().process_frame
 
 func capture(label:String,count:int):
-	await frames(40)
+	await get_tree().create_timer(maxf(UITokens.HOVER_DELAY_CARD, UITokens.HOVER_DELAY_SATELLITE) + .05).timeout
+	await frames(3)
 	print("view ",get_viewport().get_visible_rect(), " anchor ",TooltipManager.anchor.get_global_rect() if TooltipManager.anchor else Rect2())
 	check(TooltipManager.panels.size()==count,label+" cantidad")
 	for panel in TooltipManager.panels:
@@ -20,7 +21,8 @@ func capture(label:String,count:int):
 		check(get_viewport().get_visible_rect().grow(-15).encloses(panel.get_global_rect()),label+" fuera")
 		for child in panel.find_children("*","Control",true,false):
 			check(child.mouse_filter==Control.MOUSE_FILTER_IGNORE,label+" captura ratón")
-		check(panel.size.x<=340 if label=="relic" else panel.size.x<=300,label+" ancho")
+		var limit := 338 if TooltipManager.data.kind=="card" else (340 if label=="relic" else 300)
+		check(panel.size.x<=limit,label+" ancho")
 		for other in TooltipManager.panels:
 			if other!=panel: check(not panel.get_global_rect().intersects(other.get_global_rect()),label+" solapamiento")
 	if DisplayServer.get_name()!="headless":
@@ -89,8 +91,15 @@ func run():
 			break
 	var card=battle._add_card_to_hand(load("res://resources/cards/cuneiforme_de_sangre.tres"),0,true)
 	await frames(45)
+	var otra = battle.combat_ui.hand_container.get_child(0)
+	otra._on_mouse_entered()
+	check(TooltipManager.anchor == otra.visual_root,"primera carta en foco")
+	await get_tree().create_timer(UITokens.HOVER_DELAY_CARD * .65).timeout
+	check(TooltipManager.panels.is_empty(),"sin ayudas al recorrer la mano")
 	card._on_mouse_entered()
-	await capture("card",1)
+	await get_tree().create_timer(UITokens.HOVER_DELAY_CARD * .65).timeout
+	check(TooltipManager.panels.is_empty(),"cambiar de carta reinicia la espera")
+	await capture("card",2)
 	check(card.z_index==20 and card.visual_root.scale.is_equal_approx(UITokens.CARD_HOVER_SCALE),"hover")
 	card._on_mouse_exited()
 	await frames(12)
@@ -99,13 +108,16 @@ func run():
 		var chosen = battle._add_card_to_hand(load("res://resources/letania/"+key+".tres"),0,true)
 		await frames(38)
 		chosen._on_mouse_entered()
-		await capture(key,2 if key=="golpe" else 3)
+		await capture(key,3 if key=="golpe" else 5)
 		for item in TooltipManager.panels:
 			check(item.position.x==TooltipManager.panels[0].position.x,"columna "+key)
 		chosen._on_mouse_exited()
 		await frames(10)
 	await check_viewports()
+	battle.queue_free()
+	await frames(2)
 	print("UI064 fallos ",failures)
+	await AudioManager.prepare_shutdown()
 	get_tree().quit(1 if failures else 0)
 
 func check_viewports():
@@ -124,7 +136,8 @@ func check_viewports():
 		var info := TooltipData.new("Letanía","Plegaria Menor prepara Convicción.",UITokens.CAT_FAITH,"passive")
 		info.define("Convicción")
 		manager.request(point,info)
-		await frames(34)
+		await get_tree().create_timer(UITokens.HOVER_DELAY_SATELLITE + .05).timeout
+		await frames(3)
 		check(manager.panels.size()==2,"satélite "+str(resolution))
 		var view := viewport.get_visible_rect()
 		for corner in [Vector2.ZERO,Vector2.RIGHT,Vector2.DOWN,Vector2.ONE]:

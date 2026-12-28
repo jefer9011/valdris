@@ -41,11 +41,54 @@ var active:=-1
 var speech:=-1
 var layered:=true
 var previous_voice:AudioStreamPlayer
-var previous_echo:AudioStreamPlayer
+# Una pista por identidad, compartida entre los ataques y la despedida.
+var memorias_audio:Array[AudioStreamPlayer]=[]
+var envolventes:Array[Tween]=[]
+const MATIZ=[-3.,1.5,3.,-1.,3.5,-3.,.5]
+
+func apagar_memorias():
+	for i in memorias_audio.size():
+		var pista:=memorias_audio[i]
+		if envolventes[i] and envolventes[i].is_valid():envolventes[i].kill()
+		if pista.playing:
+			var salida:=create_tween()
+			envolventes[i]=salida
+			salida.tween_property(pista,"volume_db",-60.,.075)
+			salida.tween_callback(pista.stop)
+
+func respuesta_coral(i:int,retardo:float,nivel:float,tono:float,final:bool):
+	var pista:=memorias_audio[i]
+	if envolventes[i] and envolventes[i].is_valid():envolventes[i].kill()
+	var curva:=create_tween()
+	envolventes[i]=curva
+	if pista.playing:
+		curva.tween_property(pista,"volume_db",-60.,.045)
+		curva.tween_callback(pista.stop)
+		retardo=maxf(0.,retardo-.045)
+	curva.tween_interval(retardo)
+	curva.tween_callback(func():
+		pista.pitch_scale=tono
+		pista.volume_db=-48.
+		pista.play())
+	curva.tween_property(pista,"volume_db",nivel+MATIZ[i],.055)
+	curva.tween_interval(.83 if final else .75)
+	curva.tween_property(pista,"volume_db",nivel+MATIZ[i]-7.,.38)
+	curva.tween_property(pista,"volume_db",-60.,.61 if final else .34)
+	curva.tween_callback(pista.stop)
 var voice_take:=[0,0,0,0,0,0,0]
 var hint_until:=-1.
 var cooldown:=0.
 var turn:=-1
+const ENTRADAS=[
+	[Vector2(14,85),Vector2(28,89),Vector2(45,145),Vector2(69,81),Vector2(144,91),Vector2(64,158)],
+	[Vector2(158,75),Vector2(146,92),Vector2(130,105),Vector2(105,115),Vector2(72,96),Vector2(52,95)],
+	[Vector2(48,127),Vector2(60,116),Vector2(48,127),Vector2(81,153),Vector2(117,161),Vector2(66,96)],
+	[Vector2(48,75),Vector2(54,95),Vector2(58,123),Vector2(126,71),Vector2(139,93),Vector2(126,71)],
+	[Vector2(63,77),Vector2(61,95),Vector2(55,137),Vector2(136,78),Vector2(141,95),Vector2(127,127)],
+	[Vector2(52,68),Vector2(67,77),Vector2(73,99),Vector2(119,62),Vector2(134,78),Vector2(122,140)],
+	[Vector2(52,81),Vector2(43,111),Vector2(58,135),Vector2(52,81),Vector2(42,67),Vector2(84,163)]
+]
+const LLEGADA:=.76
 var strokes=[]
 var thrust:=[0.,0.]
 var entry:=[0.,0.]
@@ -99,19 +142,46 @@ func pulso_oro():
 	var gota=gotas[indice]
 	if not gota.playing:gota.play()
 
+var roturas:Array[AudioStreamPlayer]=[]
 var pistas58:Dictionary={}
+var sellos:Array[AudioStreamPlayer]=[]
 func preparar_audio():
+	for pista in [preload("res://audio/v162/escudo0.wav"),preload("res://glass/crack1.wav")]:
+		var sello:=AudioStreamPlayer.new()
+		sello.stream=pista
+		sello.bus=AudioManager.mix162.FX
+		sello.volume_db=-9. if sellos.is_empty() else -6.
+		sello.max_polyphony=2
+		add_child(sello)
+		sellos.append(sello)
 	# Las referencias pertenecen al encuentro, no a las voces temporales.
-	var claves=["entrada","grito","salida","Coro","Desesperacion"]
+	var claves=["hilo185","umbral185","grito","salida","Coro","Desesperacion"]
 	if summons:claves.append_array(["puno","aire"])
 	for i in 9:claves.append("voz54_"+str(i))
 	for i in 7:claves.append("voz"+str(i))
-	for clave in claves:pistas58[clave]=load("res://congregacion/audio/"+clave+".wav")
+	for clave in claves:
+		if clave in ["voz0","voz54_0"]:pistas58[clave]=preload("res://congregacion/audio/jubilo200.wav")
+		else:pistas58[clave]=load("res://congregacion/audio/"+clave+".wav")
+	pistas58["acero201"]=preload("res://congregacion/audio/acero201.wav")
+	# Una voz por máscara. No cortar la cola de la anterior en una rotura doble.
+	for i in R.EMOCIONES.size():
+		var rotura:=AudioStreamPlayer.new()
+		rotura.stream=load("res://congregacion/audio/rotura185_%d.wav"%i)
+		rotura.bus=AudioManager.mix162.FX
+		rotura.volume_db=[-3.2,-6.,-4.,-5.,-5.4,-4.8,-5.][i]
+		add_child(rotura)
+		roturas.append(rotura)
+		var pista:=AudioStreamPlayer.new()
+		pista.stream=pistas58["voz54_"+str(i)]
+		pista.bus=AudioManager.mix162.FX
+		add_child(pista)
+		memorias_audio.append(pista)
+		envolventes.append(null)
 	AudioManager.preparar_combate58()
 	if canon:
 		for i in 2:
 			var gota=AudioStreamPlayer.new()
-			gota.stream=preload("res://congregacion/audio/hilo.wav")
+			gota.stream=preload("res://congregacion/audio/hilo185.wav")
 			gota.pitch_scale=1.21 if i else .98
 			gota.volume_db=-8. if i else -10.
 			add_child(gota)
@@ -161,7 +231,7 @@ func setup(b):
 	add_child(fx)
 	fx.draw.connect(paint)
 	font=RitualDesign.heading_font()
-	AudioManager.set_context("verde_coro")
+	var desde_agua:=AudioManager.enter_choir()
 	piano=AudioStreamPlayer.new()
 	piano.bus=AudioManager.mix162.SCORE
 	add_child(piano)
@@ -174,8 +244,8 @@ func setup(b):
 	score("Coro")
 	musica56=preload("res://congregacion/musica56.gd").new()
 	add_child(musica56)
-	musica56.iniciar()
-	sound("entrada",-13.)
+	musica56.iniciar(desde_agua)
+	sound("umbral185",-9.)
 	update_rig()
 func alive():
 	return c._is_valid_enemy_target(c.enemy)
@@ -270,18 +340,25 @@ func fracture(damage):
 	var dest=r.receptora(i)
 	if damage<=0:return 0
 	if i<0 or i>=7 or r.rotas[i]:return 0
-	if canon and fissures[i] and i!=canon.fila.front():
+	if canon and (canon.fila.is_empty() or i!=canon.fila.front()):
+		if not fast:masks.reaccionar(i,false)
 		notice="A destiempo   ·   La máscara resiste"
 		until=t+1.64
-		var hueco=sound("voz54_8",-11.)
-		if hueco:hueco.pitch_scale=.69
+		if not fast:
+			sellos[0].pitch_scale=.88+.014*i
+			sellos[0].play()
 		return 0
 	if hard and fissures[i]==0:
 		fissures[i]=1
-		var escama=sound("voz54_7",-13.)
-		if escama:escama.pitch_scale=1.45
+		if not fast:masks.reaccionar(i,true)
+		if not fast:
+			sellos[1].pitch_scale=1.04+.012*i
+			sellos[1].play()
 		return 0
 	var answer=price(i)
+	var recuerdos:Array=r.memorias[i].duplicate() if dest<0 and not fast else []
+	var voces:int=1+r.memorias[i].size()
+	var veta:int=r.memorias[dest].size() if dest>=0 else 0
 	if not r.romper(i):return 0
 	if canon:canon.romper(i)
 	if answer>0:retaliate(answer,i)
@@ -291,9 +368,11 @@ func fracture(damage):
 	c.enemy._update_intention_ui()
 	if not fast:
 		masks.silenced[i]=t
-		strokes.append([i,dest,t,false])
-		var quiebra=sound("voz54_7",-7.)
-		if quiebra:quiebra.pitch_scale=.86+.05*i
+		var boca:Vector2=golpe_fx.boca(self,i)
+		strokes.append([i,dest,t,false,voces,boca,veta])
+		if dest>=0:masks.en_vuelo[dest]+=voces
+		roturas[i].play()
+		if dest<0:liberar(i,recuerdos,boca)
 		notice=R.EMOCIONES[i]+"   →   "+R.EMOCIONES[dest]+"    +%d"%(4*r.memorias[dest].size()) if dest>=0 else "La última voz se apaga"
 		until=t+1.35
 	return c.enemy.take_damage(R.GRIETA if dest>=0 else c.enemy.current_health,true,false)
@@ -320,8 +399,72 @@ func apertura():
 			notice="Último aliento   ·   Recuperas un Golpe"
 			until=t+2.
 			break
+# La regla ya se resolvió. Solo se conserva el estado visual hasta el encaje.
+const RETIRADA:=.46
+const ARMADO:=.94
+var donante:=-1
+var renace:=-1
+var inicio_retorno:=-10.
+var veta_devuelta:=0
+var encajes:=0
+
+func iniciar_retorno(origen:int,rostro:int):
+	if origen<0:return
+	donante=origen
+	renace=rostro
+	inicio_retorno=t
+	veta_devuelta=r.memorias[origen].size()
+	encajes=0
+
+func cancelar_retorno():
+	donante=-1
+	renace=-1
+	encajes=0
+
+func actualizar_retorno():
+	if renace<0:return
+	if not alive() or r.rotas[renace] or r.rotas[donante]:
+		cancelar_retorno()
+		return
+	var edad:=t-inicio_retorno
+	var u:=edad-RETIRADA-LLEGADA
+	if u<0.:
+		masks.oro_vivo[donante]=veta_devuelta+1.-smoothstep(.0,RETIRADA,edad)
+		return
+	masks.oro_vivo[donante]=float(veta_devuelta)
+	while encajes<4 and u>=.32+.18*encajes:
+		var pieza=sound("hilo185",-16.+encajes)
+		if pieza:
+			pieza.pitch_scale=1.2-.09*encajes
+			pieza.seek(.19)
+		encajes+=1
+	if u>=ARMADO:
+		var cara:=renace
+		cancelar_retorno()
+		speak(cara,true)
+
+func dibujar_retorno():
+	var edad:=t-inicio_retorno
+	var guia:Vector2=ENTRADAS[donante][veta_devuelta]
+	var sale:Vector2=masks.to_global(masks.rostros[donante]*((guia-Vector2(100,100))*2.2175))
+	var llega:Vector2=at(renace)+Vector2.DOWN*(BOCAS[renace]-100)*.5
+	if edad<RETIRADA:
+		var a:=smoothstep(.08,RETIRADA,edad)
+		golpe_fx.humo(fx,sale,29.,GOLD,.54*a)
+		golpe_fx.estrella(fx,sale,11.*a,GOLD,a)
+	elif edad<RETIRADA+LLEGADA+.31:
+		hilo_voz(sale,llega,edad-RETIRADA,1)
+	else:
+		var u:=edad-RETIRADA-LLEGADA
+		var pulso:=smoothstep(.73,.87,u)*(1.-smoothstep(.87,ARMADO,u))
+		golpe_fx.humo(fx,at(renace),74.,GOLD,.44*pulso)
+
 func perform(cmd):
 	if canon:canon.resolver(self)
+	var hubo_retorno:=renace>=0
+	while renace>=0 and not fast and alive():
+		await get_tree().process_frame
+	if hubo_retorno and alive():await get_tree().create_timer(.28).timeout
 	if cmd.type=="SILENCIO":
 		muted+=1
 		if not fast:
@@ -332,25 +475,29 @@ func perform(cmd):
 	golpe_fx.lanzar(self,cmd)
 	active=cmd.face
 	call_at=t
-	speak(active,true)
+	speak(active,true,-1,true)
 	# La transiente principal llega unos 200 ms después de arrancar el archivo.
 	golpe_sonoro(cmd)
 	await get_tree().create_timer(.84).timeout
 
 func golpe_sonoro(cmd):
-	var espera=[.64,.75,.82,.81,.70,.83,.78][active]
+	# Fijar la máscara al lanzar. El máximo del golpe llega a 190/230 ms a tono natural.
+	var cara:int=cmd.face
+	var mental:bool=cmd.type=="SANITY_ATTACK"
+	var timbre:float=[1.19,.88,1.08,.92,.74,1.16,1.29][cara]
+	var contacto:float=1.04 if mental else .99
+	var espera:=contacto-(.19 if mental else .23)/timbre
 	await get_tree().create_timer(espera).timeout
-	if not is_inside_tree():return
-	var timbre=[1.19,.88,1.08,.92,.74,1.16,1.29][active]
-	var mental=cmd.type=="SANITY_ATTACK"
-	var golpe=sound("voz54_8" if mental else "voz54_7",-10. if mental else -12.)
+	if not is_inside_tree() or muerte>=0.:return
+	var nivel:float=[-15.,-10.5,-9.,-10.,-12.,-9.5,-13.][cara]
+	var golpe=sound("voz54_8" if mental else "voz54_7",nivel)
 	if golpe:golpe.pitch_scale=timbre
 	if cmd.type=="ATTACK_MULTI":segunda_hoja()
 
 func segunda_hoja():
-	await get_tree().create_timer(.15).timeout
-	if is_inside_tree():
-		var hoja=sound("voz54_7",-13.)
+	await get_tree().create_timer(.113).timeout
+	if is_inside_tree() and muerte<0.:
+		var hoja=sound("voz54_7",-14.)
 		if hoja:hoja.pitch_scale=1.07
 
 func lunge(unit):
@@ -366,6 +513,13 @@ func snapshot() -> Dictionary:
 	}
 
 func restaurar(datos:Dictionary):
+	golpe_fx.ecos.clear()
+	apagar_memorias()
+	cancelar_retorno()
+	strokes.clear()
+	masks.en_vuelo.fill(0)
+	masks.respuesta.fill(0.)
+	masks.primera_lectura=true
 	dark=c.enemy.phase_two_active
 	if dark:
 		rise=t-4.
@@ -392,7 +546,163 @@ func restaurar(datos:Dictionary):
 	c.enemy._update_intention_ui()
 	update_rig()
 
+# Instante y reparto de la última rotura. No depender del enemigo tras su muerte.
+const FIN_CORO:=3.65
+const PAUSA_FINAL:=.72
+var liberadas:Array[int]=[]
+var muerte:=-1.
+var origen_final:=Vector2.ZERO
+var cantadas:=0
+
+func liberar(i:int,recuerdos:Array,boca:Vector2):
+	cancelar_retorno()
+	golpe_fx.ecos.clear()
+	liberadas.assign(recuerdos)
+	liberadas.append(i)
+	origen_final=boca
+	muerte=t
+	parent_alive=false
+	fade_voice(previous_voice)
+	apagar_memorias()
+	if musica56.fundido and musica56.fundido.is_valid():musica56.fundido.kill()
+	var silencio=create_tween().set_parallel()
+	for player in musica56.canales+[song,piano]:
+		silencio.tween_property(player,"volume_linear",0.,1.65).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	sound("salida",-14.)
+
+func _exit_tree():
+	if muerte>=0. and is_instance_valid(AudioManager.mix162):
+		AudioManager.mix162.ambiente_coro=1.
+
+func desenlace(edad:float):
+	AudioManager.mix162.ambiente_coro=1.-smoothstep(2.94,FIN_CORO,edad)
+	c.player_visual.clea.ultimo_grito(edad)
+	# El último grito ya suena en la rotura. Las memorias contestan una sola vez.
+	while cantadas<liberadas.size() and edad>=entrada_final(cantadas):
+		var i:=liberadas[cantadas]
+		cantadas+=1
+		if cantadas==liberadas.size():break
+		# Abrir el registro hacia el final sin duplicar el grito de la última máscara.
+		respuesta_coral(i,0.,-12.8+.21*cantadas,.79+.045*cantadas,true)
+	var avance:=smoothstep(.42,3.12,edad)
+	for tela in masks.mantos:
+		tela.material.set_shader_parameter("t",t)
+		tela.material.set_shader_parameter("ceniza",avance)
+	masks.t=t
+	masks.gesto=move_toward(masks.gesto,0.,get_process_delta_time()*2.6)
+	masks.self_modulate.a=1.-smoothstep(.41,1.24,edad)
+	masks.sima.material.set_shader_parameter("reloj",t)
+	masks.sima.material.set_shader_parameter("umbral",masks.fase*(1.-smoothstep(1.06,2.42,edad)))
+	masks.velo.hide()
+	masks.queue_redraw()
+	portal.material.set_shader_parameter("t",t)
+	portal.modulate.a=1.-smoothstep(1.62,3.25,edad)
+	if edad>=FIN_CORO:
+		masks.hide()
+		portal.hide()
+
+# La última máscara grita al romperse. Las otras seis le contestan.
+func entrada_final(n:int)->float:
+	return .46+.215*n
+
+func canto_final(n:int)->float:
+	return 0. if n==liberadas.size()-1 else entrada_final(n)
+
+func partida(n:int)->float:
+	return 1.59 if n==liberadas.size()-1 else entrada_final(n)+1.4
+
+func presencia(n:int,edad:float)->float:
+	var inicio:=.04 if n==liberadas.size()-1 else .14+.064*n
+	return smoothstep(inicio,inicio+.32,edad)*(1.-smoothstep(partida(n),partida(n)+.66,edad))
+
+func rumbo(n:int,edad:float,centro:Vector2)->Vector2:
+	var ang:=TAU*(n+1)/7.-PI*.5
+	var inicio:=0. if n==liberadas.size()-1 else .1+.064*n
+	var u:=smoothstep(inicio,inicio+.72,edad)
+	var fuga:=smoothstep(partida(n)-.07,partida(n)+.77,edad)
+	var orbita:=centro+Vector2.from_angle(ang+.32*(1.-u)+.052*sin(edad*2.))*Vector2(244,196)
+	var punto:=origen_final.lerp(orbita,u)
+	punto+=golpe_fx.acento(liberadas[n],u)*.55
+	punto+=Vector2(sin(ang)*74.+cos(ang)*48.,-minf(211.,maxf(12.,punto.y-156.)))*fuga
+	punto.y+=8.*sin(edad*4.+ang)*u
+	return punto
+
+func exodo(edad:float):
+	var centro:Vector2=masks.to_global(masks.origen)
+	for n in liberadas.size():
+		var a:=presencia(n,edad)
+		if a<.002:continue
+		var i:=liberadas[n]
+		var p:=rumbo(n,edad,centro)
+		var canto:=edad-canto_final(n)
+		var pulso:=smoothstep(0.,.105,canto)*(1.-smoothstep(.18,.61,canto))
+		var fuga:=smoothstep(partida(n),partida(n)+.66,edad)
+		var tono:=Color("a3ccdf").lerp(golpe_fx.PAL[i],.22).lerp(Color("ffda86"),pulso)
+		var anterior:=p
+		for j in range(1,19):
+			var f:=j/18.
+			var q:=rumbo(n,maxf(0.,edad-.42*f),centro)
+			q.x+=sin(f*7.+i+edad*5.)*f*11.
+			golpe_fx.humo(fx,q,18.*(1.-f)+5.,Color("1f102b"),a*(1.-f)*.58)
+			fx.draw_line(anterior,q,Color(tono,a*(1.-f)*.74),2.6-f*2.,true)
+			if j%3==1:
+				golpe_fx.estrella(fx,q+Vector2.from_angle(i+j*2.1+edad)*f*26.,3.5,GOLD,a*(1.-f))
+			anterior=q
+		golpe_fx.humo(fx,p,106.,Color("100d1b"),a*.93)
+		golpe_fx.humo(fx,p,79.,tono,a*(.25+.38*pulso))
+		var giro:=.105*sin(i+edad*3.)+.16*fuga
+		var tam:=.292+.026*pulso
+		var celda:=Vector2((i%4)*443.5,443.5*floori(i/4.))
+		fx.draw_set_transform(p,giro,Vector2.ONE*tam)
+		fx.draw_texture_rect_region(masks.FACES,Rect2(-221,-220,442,440),Rect2(celda,Vector2(442,440)),Color(tono*(1.73+.34*pulso),a*(.83+.17*pulso)))
+		fx.draw_set_transform(Vector2.ZERO)
+		var boca:=p+Vector2(0.,(BOCAS[i]-100)*2.2175*tam).rotated(giro)
+		golpe_fx.estrella(fx,boca,5.+14.*pulso,GOLD,a*(.24+.76*pulso))
+		for j in 12:
+			var v:=fposmod(j*.618+edad*.85,1.)
+			var q:=boca+Vector2(35.*sin(j*7.+v*4.),-113.*v)*fuga
+			golpe_fx.esquirla(fx,q,Vector2.UP*(2.+j%7),1.3,tono,a*fuga*sin(PI*v))
+	# Hebras tostadas y rescoldos del frente de desintegración.
+	for n in 235:
+		var ang:=2.39996*n
+		var radio:=140.+float((n*79)%414)
+		var origen:=Vector2(310.,494.)+Vector2.from_angle(ang)*radio
+		if origen.x<30. or origen.y<160. or origen.y>819.:continue
+		var u:=(edad-.73-radio*.0022-.28*sin(n*4.1))/1.36
+		if u<=0. or u>=1.:continue
+		var a:=sin(PI*u)
+		var p:Vector2=masks.to_global(origen)+Vector2(82.*sin(ang+u*3.)+76.*u,-u*(132.+n%137))*u
+		var dir:=Vector2.from_angle(ang+u*(3.+n%7))
+		golpe_fx.esquirla(fx,p,dir*(4.+n%13)*a,(1.+n%3)*a,Color("301525"),a)
+		golpe_fx.esquirla(fx,p+dir.orthogonal(),dir*(3.+n%9)*a,1.15*a,GOLD,a)
+		if n%6==0:golpe_fx.estrella(fx,p,6.*a,GOLD,a)
+
+# El núcleo puede caer con máscaras aún intactas. Recoger también las voces
+# repartidas entre ellas sin aplicar más golpes, herencias ni represalias.
+func liberar_nucleo():
+	if fast or muerte>=0. or not canon or canon.fila.is_empty():return
+	var ultima:int=canon.fila.front()
+	var recuerdos:Array[int]=[]
+	for cara in canon.fila:
+		recuerdos.append_array(r.memorias[cara])
+		if cara!=ultima:recuerdos.append(cara)
+	roturas[ultima].play()
+	liberar(ultima,recuerdos,masks.to_global(masks.origen))
+
 func cerrar(victoria:bool):
+	if victoria:liberar_nucleo()
+	if not victoria:apagar_memorias()
+	if victoria and muerte>=0.:
+		while t-muerte<FIN_CORO:
+			await get_tree().process_frame
+		set_process(false)
+		for player in musica56.canales+[song,piano]:player.stop()
+		hide()
+		await get_tree().create_timer(PAUSA_FINAL).timeout
+		await sellar()
+		AudioManager.mix162.fade=0.
+		AudioManager.mix162.ambiente_coro=1.
+		return
 	set_process(false)
 	if musica56.fundido and musica56.fundido.is_valid():musica56.fundido.kill()
 	var fade=create_tween().set_parallel()
@@ -447,27 +757,31 @@ func toggle_mix():
 	cooldown=0.
 	if alive():speak(focus if focus>=0 else c.enemy.active_intention().face,true)
 
-func speak(i,force=false,origen=-1):
+func speak(i,force=false,origen=-1,ataque=false):
+	if fast or muerte>=0.:return
 	if i<0 or r.rotas[i] or (not force and cooldown>t):return
 	if speech==i and cooldown>t and not force:return
 	speech=i
 	cooldown=t+1.94
 	fade_voice(previous_voice)
-	fade_voice(previous_echo)
+	apagar_memorias()
 	if not layered:
 		previous_voice=sound("voz"+str(i),(-7. if force else -10.)+[4.,-2.,14.,.5,-1.,-1.5,2.][i])
 		return
 	var weight=r.memorias[i].size()
 	var index=voice_take[i]%3
 	voice_take[i]+=1
-	previous_voice=sound("voz54_"+str(i),(-6.5 if force else -13.)+[.0,-.8,1.,.0,1.,-1.,2.][i])
+	previous_voice=sound("voz54_"+str(i),(-6.5 if force else -13.)+[-1.6,1.7,2.2,-1.,3.,-2.5,.2][i])
 	if is_instance_valid(previous_voice):
 		previous_voice.pitch_scale=[1.,.969,1.027][index]-(.024 if dark else 0.)-.012*weight
 	if weight>0:
-		# Una sola sombra audible, incluso con seis recuerdos.
-		var lost=origen if origen in r.memorias[i] else r.memorias[i][0]
-		previous_echo=sound("voz54_"+str(lost),-16. if force else -21.)
-		if is_instance_valid(previous_echo):previous_echo.pitch_scale=.87-.022*weight
+		# En combate entra primero la memoria más reciente. Al apuntar sólo susurra una.
+		var cantidad:int=weight if ataque else 1
+		for n in cantidad:
+			var perdida:int=r.memorias[i][n] if ataque or origen not in r.memorias[i] else origen
+			var nivel:float=-11.5-.42*(cantidad-1) if ataque else (-19. if force else -23.)
+			respuesta_coral(perdida,golpe_fx.entrada(n),nivel,.91-.023*n+.014*(perdida%3),false)
+
 func update_rig():
 	var rise_amount=smoothstep(.0,1.,phase)
 	var release=sin(PI*rise_amount)
@@ -502,11 +816,14 @@ func update_rig():
 func _process(dt):
 	if fast or not c:return
 	t+=dt
+	actualizar_retorno()
 	golpe_fx.avanzar(self)
 	phase=clampf((t-rise-.1)/1.62,0.,1.) if dark else 0.
 	motion=move_toward(motion,0.,dt*3.)
 	for i in 2:thrust[i]=move_toward(thrust[i],0.,dt*2.5)
-	if alive():
+	if muerte>=0.:
+		desenlace(t-muerte)
+	elif alive():
 		update_rig()
 		pulso_oro()
 		var actor=c.targeting_line.current_target if c.targeting_line.is_active else pick(get_global_mouse_position())
@@ -517,15 +834,23 @@ func _process(dt):
 		if focus>=0 and dwell>.25 and dwell<.7 and c.is_player_turn and (not presagio or presagio.destino<0):speak(focus)
 		if turn!=c.turn_count and c.is_player_turn:
 			turn=c.turn_count
-			speak(c.enemy.active_intention().face)
-	elif parent_alive:
+			# El primer anuncio lo hacen las siete piezas de porcelana.
+			if turn>1:speak(c.enemy.active_intention().face)
+	elif parent_alive and c.enemy.current_health>0:
 		parent_alive=false
 		create_tween().tween_property(portal,"modulate:a",0.,.7)
 		create_tween().tween_property(masks,"modulate:a",0.,.65)
 	for s in strokes.duplicate():
-		if t-s[2]>.96:strokes.erase(s)
-		elif s.size()==4 and s[1]>=0 and not s[3] and t-s[2]>.55:
+		if s.size()==3:
+			if t-s[2]>.96:strokes.erase(s)
+			continue
+		if t-s[2]>LLEGADA+.32:strokes.erase(s)
+		if s[1]>=0 and not s[3] and (t-s[2]>=LLEGADA or r.rotas[s[1]] or not r.rotas[s[0]]):
 			s[3]=true
+			masks.en_vuelo[s[1]]=maxi(0,masks.en_vuelo[s[1]]-s[4])
+			if r.rotas[s[1]] or not r.rotas[s[0]]:
+				strokes.erase(s)
+				continue
 			if presagio:
 				presagio.recibir(self,s[0],s[1])
 				continue
@@ -674,7 +999,8 @@ func _draw():
 			txt(header+Vector2(0,140 if canon else 119),warning,18,Color("ffc29b") if cost>0 else IVORY,550.)
 
 func paint():
-	golpe_fx.pintar(self)
+	if muerte>=0.:exodo(t-muerte)
+	else:golpe_fx.pintar(self)
 	if t-recoil_at<.55:
 		var end=c.player_visual.clea.to_global(c.player_visual.clea.follow)-Vector2(0,178)
 		for j in 3:
@@ -704,15 +1030,13 @@ func paint():
 			if ahead and not sequence.pending.is_empty():
 				var p=at(i)-Vector2(0,65+phase*6+3*sin(t*4))
 				fx.draw_colored_polygon([p-Vector2(9,0),p+Vector2(0,12),p+Vector2(9,0),p-Vector2(0,5)],IVORY)
-		for j in 7:
-			if fissures[j] and not r.rotas[j]:
-				fx.draw_polyline([at(j)+Vector2(-7,-25),at(j)+Vector2(4,-7),at(j)+Vector2(-4,3),at(j)+Vector2(7,21)],GOLD,2.)
 		if presagio:presagio.pintar(self)
 		elif focus>=0 and r.receptora(focus)>=0:
 			var dest=r.receptora(focus)
 			var v=(at(dest)-at(focus)).normalized()
 			fx.draw_dashed_line(at(focus)+v*33,at(dest)-v*30,Color(GOLD,.87),2.,5.)
 			fx.draw_arc(at(dest),37.,0,TAU,52,Color(IVORY,.76),1.8,true)
+	if renace>=0:dibujar_retorno()
 	for s in strokes:
 		var u=t-s[2]
 		if s.size()==3:
@@ -734,16 +1058,122 @@ func paint():
 				fx.draw_set_transform(q,h+u*(h%7-3)*3.)
 				fx.draw_texture_rect_region(masks.FACES,Rect2(-size,-size,size*2,size*2),chip)
 				fx.draw_set_transform(Vector2.ZERO)
-		if s[1]<0:continue
-		if presagio:
-			if not r.rotas[s[1]]:
-				presagio.trazo(self,s[0],s[1],presagio.ORO,1.-smoothstep(.48,.72,u),clampf(u/.55,0.,1.))
-			continue
-		var to=at(s[1])
-		var v=(to-from).normalized().orthogonal()
-		for h in 42:
-			var j=smoothstep(.02,.66,u-h*.004)
-			var q=from.lerp(to,j)+v*sin(j*PI)*(54.+13*cos(h*.7+u*10))
-			fx.draw_circle(q,13.*sin(PI*j),Color(.02,.008,.017,.65))
-			fx.draw_circle(q,(2.+h%3)*sin(PI*j),Color(GOLD,.87))
-		if u>.57:fx.draw_arc(to,19+100*(u-.57),0,TAU,48,Color(GOLD,(.96-u)*2.),3.,true)
+		if s[1]>=0 and not r.rotas[s[1]] and r.rotas[s[0]]:
+			viaje_voz(s,u)
+
+# Posición de entrada de cada veta en el mapa de orfebrería 187.
+const BOCAS=[130,134,129,143,136,126,130]
+func viaje_voz(s,edad:float):
+	var i:int=s[0]
+	var j:int=s[1]
+	var inicio:Vector2=s[5]
+	var guia:Vector2=ENTRADAS[j][s[6]]
+	var fin:Vector2=masks.to_global(masks.rostros[j]*((guia-Vector2(100,100))*2.2175))
+	hilo_voz(inicio,fin,edad,s[4],i)
+
+func hilo_voz(inicio:Vector2,fin:Vector2,edad:float,cantidad:int,voz:int=-1):
+	var delta:=fin-inicio
+	var normal:=delta.normalized().orthogonal()
+	if normal.dot((inicio+fin)*.5-center(c.enemy))<0.:normal=-normal
+	var altura:=clampf(delta.length()*.31,46.,108.)
+	var avance:=smoothstep(.07,LLEGADA,edad)
+	var luz:=smoothstep(0.,.09,edad)*(1.-smoothstep(LLEGADA,LLEGADA+.19,edad))
+	var sitio:=inicio.lerp(fin,avance)+normal*(sin(PI*avance)*altura)+golpe_fx.acento(voz,avance)
+	var fuego:=Color("ffc15c")
+	if voz>=0:fuego=fuego.lerp(golpe_fx.PAL[voz],.56)
+	var marfil:=Color("fff1c1")
+	if luz>.003:
+		# Una estela de tinta y filamentos trenzados que se cierran sobre la veta.
+		for capa in 3:
+			var anterior:=sitio
+			for n in range(1,25):
+				var cola:=n/24.
+				var u:=smoothstep(.07,LLEGADA,edad-cola*.36)
+				var onda:=sin(PI*u)
+				var punto:=inicio.lerp(fin,u)+normal*(onda*altura)+golpe_fx.acento(voz,u)
+				var amplitud:float=(5.+capa*4.+cantidad) * sin(PI*cola)*onda
+				punto+=normal*amplitud*sin(u*11.+capa*2.1-edad*7.)
+				var a:=luz*(1.-cola)
+				if punto.distance_squared_to(anterior)>.05:
+					if capa==0:
+						golpe_fx.humo(fx,punto,19.*(1.-cola)+7.,Color("1d091b"),a*.69)
+					fx.draw_line(anterior,punto,Color(Color("291020"),a*.74),5.8-2.*cola,true)
+					fx.draw_line(anterior,punto,Color(marfil if capa==0 else fuego,a),(.9 if capa else 2.3)*(1.-.6*cola),true)
+				if n%4==1:
+					var mota:=punto+normal*sin(n*4.+capa*3.+edad*9.)*cola*26.
+					golpe_fx.estrella(fx,mota,2.+float((n+capa)%5),fuego,a*.86)
+				anterior=punto
+		golpe_fx.humo(fx,sitio,35.+cantidad*2.,fuego,.74*luz)
+		golpe_fx.estrella(fx,sitio,15.+3.*sin(21.*edad),marfil,luz)
+		fx.draw_circle(sitio,4.3*luz,Color(marfil,luz))
+	var impacto:=smoothstep(LLEGADA-.04,LLEGADA+.045,edad)*(1.-smoothstep(LLEGADA+.045,LLEGADA+.31,edad))
+	if impacto>.001:
+		golpe_fx.humo(fx,fin,50.,fuego,.62*impacto)
+		golpe_fx.estrella(fx,fin,22.*impacto,marfil,impacto)
+
+const CIERRE:=3.38
+const TANIDO:=.836
+var victoria_propia:=false
+var reloj_sello:=0.
+
+func sellar():
+	victoria_propia=true
+	var capa:=CanvasLayer.new()
+	capa.layer=80
+	add_child(capa)
+	var lienzo:=Node2D.new()
+	capa.add_child(lienzo)
+	lienzo.draw.connect(dibujar_sello.bind(lienzo))
+	sound("acero201",-5.)
+	var curso:=create_tween()
+	curso.tween_method(func(s:float):
+		reloj_sello=s
+		lienzo.queue_redraw(),0.,CIERRE,CIERRE)
+	await curso.finished
+	capa.queue_free()
+
+func dibujar_sello(f:Node2D):
+	var s:=reloj_sello
+	var a:=smoothstep(0.,.48,s)*(1.-smoothstep(2.76,CIERRE,s))
+	var tinta:=Color("0c070f")
+	var centro:=Vector2(960,428)
+	var oro:=Color(GOLD,a)
+	f.draw_rect(Rect2(-240,-120,2400,1320),Color(tinta,.77*a))
+	var pulso:=exp(-absf(s-TANIDO)*6.)
+	golpe_fx.humo(f,centro,368.,Color("68311b"),a*(.29+.43*pulso))
+	# Los siete fragmentos forman las pestañas del párpado inferior.
+	for i in 7:
+		var k:=float(i-3)
+		var ang:=TAU*i/7.-PI*.5
+		var u:=smoothstep(.04+.035*i,TANIDO,s)
+		var eje:=Vector2(k*36.,34.-k*k*4.)
+		var p:=centro+Vector2.from_angle(ang+.84*u)*Vector2(660,395)*(1.-u)+eje*u
+		var dir:=Vector2.DOWN.rotated(-k*.24+(1.-u)*3.7)
+		var largo:=43.-absf(k)*8.
+		var costado:=dir.orthogonal()*(8.-absf(k))
+		f.draw_colored_polygon([p-costado,p+dir*largo,p+costado,p-dir*4.],Color(IVORY,a))
+		f.draw_colored_polygon([p-costado,p+dir*largo,p],Color(Color("916335"),a))
+		golpe_fx.estrella(f,p,8.+13.*pulso,oro,a)
+	var apertura:=smoothstep(.21,.72,s)
+	for lado in [-1.,1.]:
+		var anterior:=centro+Vector2(0.,34.)
+		for j in range(1,41):
+			var v:=j/40.*apertura
+			var q:=centro+Vector2(lado*154.*v,34.-64.*v*v)
+			if v>0.:f.draw_line(anterior,q,oro,5.-3.*v,true)
+			anterior=q
+		var cola:=smoothstep(.78,1.36,s)
+		if cola>0.:
+			var borde:=Vector2(960.+lado*140.,703.)
+			f.draw_line(borde,borde+Vector2(lado*199.*cola,0),oro,1.,true)
+			golpe_fx.esquirla(f,borde+Vector2(lado*199.*cola,0),Vector2(10,0),3.,GOLD,a)
+	var luz:=a*smoothstep(.78,1.29,s)
+	for i in 98:
+		var u:=fposmod(i*.618+s*.28,1.)
+		var p:=centro+Vector2(sin(37.*i)*(.28+u)*455.,150.-u*512.)
+		golpe_fx.esquirla(f,p,Vector2(1,-3-i%5),1.,GOLD,luz*sin(PI*u)*.7)
+	golpe_fx.estrella(f,centro+Vector2(0,34),88.*pulso,GOLD,pulso*a)
+	if luz>.001:
+		var y:=roundf(622.+19.*(1.-luz))
+		f.draw_string(font,Vector2(360,y),"La Congregación calla",HORIZONTAL_ALIGNMENT_CENTER,1200,76,Color(IVORY,luz))
+		f.draw_string(font,Vector2(660,714),"V I C T O R I A",HORIZONTAL_ALIGNMENT_CENTER,600,30,Color(GOLD,luz))

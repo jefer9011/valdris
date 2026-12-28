@@ -6,6 +6,8 @@ const GOLD := Color("#eec984")
 const TRACKS = [[[6,510],[5,740],[6,320],[5,390]],[[10,490],[9,170],[8,610],[9,260]],[[7,600],[0,355],[1,210],[0,460]]]
 var battle
 var pack := false
+var foco_sabueso := -1
+var luz_sabuesos := Vector3.ZERO
 var members := [null,null,null]
 var clock := 0.0
 var active := -1
@@ -148,6 +150,10 @@ func hurt(model: EnemyVisual,strong:bool) -> void:
 	await get_tree().create_timer(duration,false).timeout
 	rest()
 
+const TEAR_GAP:=.22
+const SLASH_GAP:=.21
+const PACK_TEMPO:=[1.,1.07,.94]
+
 func act(model: EnemyVisual, move:Dictionary, mult:float) -> void:
 	var i := members.find(model)
 	if move.type == "BLOCK":
@@ -162,8 +168,9 @@ func act(model: EnemyVisual, move:Dictionary, mult:float) -> void:
 	var pre:float
 	if pack:
 		heavy = move.value >= 10
-		pre = 0.56*[1,1.07,0.94][i]
-		start(i,"bite",pre+0.07+0.54*[1,1.07,0.94][i])
+		desgarro165=preload("res://scripts/combat/precision.gd").split(battle,model,move)>1
+		pre=.63*PACK_TEMPO[i]
+		start(i,"bite",pre+(.30 if desgarro165 else .10)+.54*PACK_TEMPO[i])
 		sound("salto")
 	else:
 		var key:String = ["estocada","tajo","sentencia"][phase]+str(int(guarded))
@@ -174,7 +181,7 @@ func act(model: EnemyVisual, move:Dictionary, mult:float) -> void:
 	var hp:int = battle.player_current_health
 	await get_tree().create_timer(pre-0.15,false).timeout
 	if not pack and phase == 2: sound("acero2")
-	await battle._execute_enemy_action(model,move,mult)
+	await battle._execute_enemy_action(model,move,mult,self,pre,TEAR_GAP if pack else SLASH_GAP)
 	if pack:
 		if hp > battle.player_current_health: sound("presa")
 	elif phase != 2: sound("acero"+str(phase))
@@ -183,6 +190,11 @@ func act(model: EnemyVisual, move:Dictionary, mult:float) -> void:
 
 func _process(delta:float) -> void:
 	clock += delta
+	if pack:
+		var objetivo := Vector3.ZERO
+		if foco_sabueso >= 0 and living(foco_sabueso):
+			objetivo[foco_sabueso] = 1.
+		luz_sabuesos = luz_sabuesos.lerp(objetivo, 1. - exp(-17. * delta)) if MapRitualDesign.motion_enabled else objetivo
 	if vigilia: vigilia.avanzar(delta)
 	age += delta
 	var incoming := 0
@@ -219,6 +231,54 @@ func shadow(pos:Vector2,alpha:float) -> void:
 	for j in 5: draw_circle(Vector2.ZERO,122-j*14,Color(0.025,0.014,0.025,alpha*0.15))
 	draw_set_transform(Vector2.ZERO)
 
+# Cada sabueso conserva su apoyo y su silueta mientras escucha.
+# Reutiliza las zonas pintadas del visor, en coordenadas de la celda.
+const POSTURAS={
+	"sabueso_i":[2.9,Vector4(.47,.56,.24,.22),Vector4(.19,.59,.21,.21),Vector4(.86,.71,.12,.22),Vector2(-5,-14),Vector2(-14,25),Vector2(12,-6)],
+	"sabueso_ii":[2.4,Vector4(.48,.7,.24,.18),Vector4(.23,.73,.22,.16),Vector4(.83,.76,.11,.16),Vector2(-7,-12),Vector2(-19,-12),Vector2(10,-8)],
+	"sabueso_iii":[3.5,Vector4(.46,.55,.22,.23),Vector4(.25,.37,.24,.25),Vector4(.85,.71,.13,.23),Vector2(1,-12),Vector2(12,-23),Vector2(-8,11)]
+}
+var mallas165:={}
+var desgarro165:=false
+
+func _piel(i:int,f:int,side:float,carga:float) -> void:
+	var clave:String=["sabueso_i","sabueso_ii","sabueso_iii"][i]
+	var p:Array=POSTURAS[clave]
+	if not mallas165.has(i):
+		var indices:=PackedInt32Array()
+		var uv:=PackedVector2Array()
+		var plano:=PackedVector2Array()
+		var pesos:=PackedVector3Array()
+		var pagina:=pages[0].get_size()
+		for y in 17:
+			for x in 21:
+				var u:=Vector2(x/20.,y/16.)
+				var w:=Vector3.ZERO
+				for j in 3:
+					var z:Vector4=p[j+1]
+					var d:=(u-Vector2(z.x,z.y))/Vector2(z.z,z.w)
+					w[j]=(1.-smoothstep(.09,1.,d.length_squared()))*(1.-smoothstep(.82,.94,u.y))
+				pesos.append(w)
+				plano.append((u-Vector2(.5,329./340.))*side)
+				uv.append((Vector2(f%4,f/4)+u)*510./pagina)
+				if x<20 and y<16:
+					var k:=y*21+x
+					indices.append_array(PackedInt32Array([k,k+1,k+21,k+1,k+22,k+21]))
+		mallas165[i]=[indices,uv,plano,pesos]
+	var m:Array=mallas165[i]
+	var puntos:PackedVector2Array=m[2].duplicate()
+	var a:float=clock*TAU/p[0]+i*2.1
+	var pecho:Vector2=p[4]*(.78*sin(a)+.22*sin(2.*a-.6))*.001*side+Vector2(6,18)*carga
+	var cuello:Vector2=p[5]*(smoothstep(-.56,.94,sin(a*.61-.84))-.45)*.001*side+Vector2(12,23)*carga
+	var cola:Vector2=p[6]*(.73*sin(a-1.2)+.27*sin(a*1.63))*.001*side
+	for j in puntos.size():
+		var w:Vector3=m[3][j]
+		puntos[j]+=pecho*w.x+cuello*w.y+cola*w.z
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),m[0],puntos,PackedColorArray([_luz_sabueso(i)]),m[1],PackedInt32Array(),PackedFloat32Array(),pages[0].get_rid())
+
+func _luz_sabueso(i: int) -> Color:
+	return Color.WHITE.lerp(Color(1.21, 1.145, 1.066), luz_sabuesos[i])
+
 func dog(i:int) -> void:
 	var pos := feet(i)
 	var f := 5
@@ -226,30 +286,38 @@ func dog(i:int) -> void:
 	var lift := 0.0
 	var fade := 0.0
 	var size:float = [345,380,320][i]
-	if active != i:
-		var value:int = intent(members[i]).value
-		var track := 2 if value == 4 else (1 if value>=10 else 0)
-		var cycle:Array = TRACKS[track]
-		var at := fmod(clock*1000*(1+i*0.046)+i*673,[1960,1530,1625][track])
-		for beat in cycle:
-			f = beat[0]
-			at -= beat[1]
-			if at <= 0: break
-	elif clip == "bite":
-		var rate:float = [1,1.07,0.94][i]
-		var back := age >= 0.56*rate+0.07
-		var t := clampf((age-0.56*rate-0.07)/(0.54*rate) if back else age/(0.56*rate),0,1)
-		var p := smoothstep(0.095,0.89,t) if back else smoothstep(0.19,0.96,t)
-		var travel := 1-p if back else p
-		pos.x = lerpf(pos.x, (435 if guarded else 374)+size*0.39,travel)
-		lift = 4*p*(1-p)*(51 if back else (102 if heavy else 61)+6*i)+travel*(77 if guarded else (118 if heavy else 88))
-		angle = -0.11*sin(t*6) if back else 0.13*sin(t*5)-0.035*i
-		f = (14 if t<0.105 else 16+mini(7,int(t*8))) if back else 8+mini(5,int(t*7))
+	var quieto:int=[5,8,7][i]
+	var carga:=0.
+	f=quieto
+	if active==i and clip=="guard":
+		carga=.68*pow(sin(PI*clampf(age/duration,0.,1.)),2.)
+	elif active==i and clip=="bite":
+		var contacto:float=.63*PACK_TEMPO[i]
+		var despues:=age-contacto
+		var salida:=TEAR_GAP+.06 if desgarro165 else .095
+		var ida:=smoothstep(.095,contacto,age)
+		var vuelta:=smoothstep(salida,duration-contacto-.055,despues)
+		var viaje:=ida-vuelta
+		var segundo:=sin(PI*clampf(despues/TEAR_GAP,0.,1.)) if desgarro165 else 0.
+		var arco:=4.*viaje*(1.-viaje)
+		var presa:float=to_local(battle.player_visual.clea.global_position).x+(150. if guarded else 94.)+size*.39
+		pos.x=lerpf(pos.x,presa,viaje)+31.*segundo
+		lift=arco*(43. if despues>0 else (88. if heavy else 57.))+viaje*(77. if guarded else (109. if heavy else 88.))-12.*segundo
+		angle=arco*(-.085 if despues>0 else .105)+.053*segundo
+		carga=smoothstep(0.,.115,age)*(1.-smoothstep(.115,.21,age))
+		carga+=smoothstep(.85,.98,vuelta)*(1.-smoothstep(duration-.062,duration,age))
+		if age>.14 and vuelta<.96:
+			if despues<0.:
+				f=[9,10,11,12,13][mini(4,int(ida*5.))]
+			elif despues<salida:
+				f=14 if segundo>.45 else 13
+			else:
+				f=[13,12,11,10,9,8][mini(5,int(vuelta*6.))]
 		if lift > 15:
 			for j in 9:
-				var v := fmod(t*2+j*0.381,1)
+				var v := fmod(age*3.5+j*0.381,1)
 				draw_circle(pos+Vector2(58+78*v,-lift-60+18*sin(j*9)+41*v*v),3.6-3*v,Color("211821"))
-	elif clip != "guard":
+	elif active==i:
 		f = 24+(mini(4 if clip=="ash" else 7,int(age/0.084)) if heavy else [0,1,2,1,0][mini(4,int(age/0.058))])
 		if clip == "ash": fade = clampf((age-0.42)/1.25,0,1)
 	shadow(pos,(1-fade)*(1-lift/230))
@@ -258,7 +326,10 @@ func dog(i:int) -> void:
 	var side := 340*size/305
 	var region := Rect2(Vector2(f%4,(f%20)/4)*340,Vector2(340,340))
 	draw_set_transform(pos,angle)
-	draw_texture_rect_region(pages[f/20],Rect2(-side/2,-side*329/340,side,side),Stage.source(pages[f/20],region),Color(1,1,1,1-fade))
+	if f==quieto:
+		_piel(i,f,side,carga)
+	else:
+		draw_texture_rect_region(pages[f/20],Rect2(-side/2,-side*329/340,side,side),Stage.source(pages[f/20],region),Color(_luz_sabueso(i),1-fade))
 	draw_set_transform(Vector2.ZERO)
 	if fade>0:
 		for j in 76:
@@ -349,8 +420,8 @@ func _tiempo_filo(segundos:float,pre:float,total:float,ultimo:int,doble:bool)->f
 	if doble:
 		# Tajo hiere dos veces. El pie se despega después del segundo corte.
 		if segundos<pre:return 26.*segundos/pre
-		if segundos<pre+.21:return 26.+3.*(segundos-pre)/.21
-		return lerpf(29.,ultimo,clampf((segundos-pre-.21)/(total-pre-.21),0.,1.))
+		if segundos<pre+SLASH_GAP:return 26.+3.*(segundos-pre)/SLASH_GAP
+		return lerpf(29.,ultimo,clampf((segundos-pre-SLASH_GAP)/(total-pre-SLASH_GAP),0.,1.))
 	return minf(ultimo,segundos/total*(ultimo+1))
 
 func _armar(cursor:float):
@@ -380,7 +451,8 @@ func _onda(impacto:float,clea_x:float):
 	if t< -VIAJE-.13 or t>.31:return
 	var inicio:=feet()+Vector2(-356,-242)
 	var fin:=Vector2(clea_x+(116. if guarded else 42.),feet().y-194.)
-	var u:=_frente(age,impacto)
+	var frente:=_frente(age,impacto)
+	var u:=frente*(.72+.28*frente)
 	var punto:=inicio.lerp(fin,u)
 	var fuerza:=smoothstep(-VIAJE-.13,-VIAJE,t)*(1.-smoothstep(.0,.19,t))
 	var radio:=16.+184.*pow(u,.76)+165.*maxf(0.,t)

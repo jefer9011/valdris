@@ -166,8 +166,9 @@ func act(move: Dictionary, multiplier: float) -> void:
 	play(key + ("guard" if block > 0 else ""))
 	var cue := "%d%d" % [int(coda),phase]
 	sound("gesto"+cue)
-	await wait(CLIPS[clip][4]*0.001-0.15)
-	await battle._execute_enemy_action(battle.enemy,move,multiplier)
+	var contact:=float(CLIPS[clip][4])*.001
+	await wait(contact-.15)
+	await battle._execute_enemy_action(battle.enemy,move,multiplier,self,contact)
 	sound("sangre"+cue+str(variants[phase]))
 	variants[phase] = (variants[phase]+1)%3
 	if phase == 2 and block-battle.player_block < 9:
@@ -185,8 +186,14 @@ func pick(at: Vector2) -> Node:
 		return battle.enemy
 	return null
 
-func dissolve() -> void:
+func dissolve(to_water:bool=false) -> void:
 	play("fall")
+	if to_water:
+		AudioManager.begin_cistern()
+		var fade:=create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		for i in music.size():
+			# La segunda capa de la coda cede antes que el cuerpo del vals.
+			fade.tween_property(music[i],"volume_linear",0.,duration*(.74 if i==1 else .98))
 	sound("ceniza")
 	await wait(duration)
 	hide()
@@ -220,7 +227,11 @@ var vals:=preload("res://scripts/combat/vals.gd").new()
 func _draw() -> void:
 	if clip.is_empty(): return
 	var data: Array = CLIPS[clip]
-	var frame := mini(data[0]-1,int(age/duration*data[0]))
+	var paso:=clampf(age/duration,0.,1.)
+	if data[4]>0:
+		var cortes:=.34 if clip.begins_with("giro") else (.17 if clip.begins_with("filo") else 0.)
+		paso=preload("res://scripts/combat/compas.gd").pose(paso,data[4]*.001/duration,cortes/duration,.29)
+	var frame := mini(data[0]-1,int(paso*data[0]))
 	var tile := Vector2(data[2],384)
 	var region := Rect2(Vector2(frame%4,(frame%20)/4)*tile,tile)
 	var scale_factor := 1.90
@@ -230,7 +241,7 @@ func _draw() -> void:
 		for i in 5: draw_circle(Vector2.ZERO,104-i*15,Color(0.04,0.01,0.01,0.16))
 		draw_set_transform(Vector2.ZERO)
 	if data[4]>0:
-		pos+=vals.ataque(sheets,clip,data,clampf(age/duration,0.,1.),tile.x*scale_factor)
+		pos+=vals.ataque(sheets,clip,data,paso,tile.x*scale_factor)
 	var fraction:=preload("res://scripts/combat/rastros.gd").center(sheets[frame/20],frame)
 	set_meta("track0",Vector2(pos.x+tile.x*scale_factor*fraction,feet().y))
 	if not loop: Stage.shadow(self,get_meta("track0"),125,.69)

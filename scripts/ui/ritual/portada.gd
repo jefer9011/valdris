@@ -1,97 +1,71 @@
 extends Control
-## Tres láminas del reino. La presentación no usa el generador aleatorio del combate.
-const ART = ["res://art/trigo/campo.png","res://art/escenarios/capitan.png","res://art/escenarios/testigo.png"]
-const CHAPTER = ["Las afueras","Salón del Velo","Tribunal Sumergido"]
-const GOLD = [Color("ffcd86"),Color("f5da92"),Color("a1e8dd")]
-const Journal=preload("res://scripts/ui/ritual/journal.gd")
-var plate:TextureRect
-var menu:VBoxContainer
-var selection:VBoxContainer
-var title:Label
-var picker:HBoxContainer
-var variant:=0
-var clock:=0.
-var fading:Tween
-var dust:Control
-var seal:Label
-var options:VBoxContainer
+## La piedra. Los botones del juego conservan el foco, las señales y la accesibilidad.
+const Journal = preload("res://scripts/ui/ritual/journal.gd")
+const Escenario = preload("res://scripts/ui/ritual/piedra/escenario.gd")
+var escena := Escenario.new()
+var menu: VBoxContainer
+var selection: VBoxContainer
+var entradas: VBoxContainer
+var title: Label
+var options: VBoxContainer
+var variant := 0
+var palabra := ""
+var botones: Array[Button] = []
 
-func setup(host):
-	mouse_filter=MOUSE_FILTER_IGNORE
+func setup(host) -> void:
+	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	menu=host.get_node("VBoxContainer")
-	selection=host.slot_container
-	title=menu.get_node("Logo")
-	menu.add_theme_constant_override("separation",26)
-	menu.mouse_filter=MOUSE_FILTER_IGNORE
+	add_child(escena)
+	menu = host.get_node("VBoxContainer")
+	menu.mouse_filter = MOUSE_FILTER_IGNORE
+	selection = host.slot_container
+	entradas = host.main_container
+	title = menu.get_node("Logo")
+	title.text = "Expediciones"
 	title.add_theme_font_override("font",RitualDesign.heading_font())
-	title.add_theme_constant_override("shadow_offset_y",5)
-	title.add_theme_color_override("font_shadow_color",Color("05040abb"))
-	plate=TextureRect.new()
-	plate.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	plate.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	add_child(plate)
-	plate.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	plate.mouse_filter=MOUSE_FILTER_IGNORE
-	dust=Control.new()
-	add_child(dust)
-	dust.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	dust.mouse_filter=MOUSE_FILTER_IGNORE
-	dust.draw.connect(_sky)
-	preload("res://scripts/ui/ritual/firmamento.gd").mount(dust,104.,22.)
-	_make_wisps()
-	seal=RitualDesign.label("",19,RitualDesign.GOLD,true)
-	seal.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	menu.add_child(seal)
-	menu.move_child(seal,0)
+	title.add_theme_font_size_override("font_size",54)
+	title.add_theme_color_override("font_color",Color("eed8a3"))
+	menu.add_theme_constant_override("separation",26)
+	entradas.add_theme_constant_override("separation",0)
+	entradas.get_node("EnterButton").text = "Adentrarse"
+	entradas.get_node("ExitButton").text = "Salir"
 	var tutorial:=Button.new()
 	tutorial.name="Tutorial"
 	tutorial.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
-	tutorial.text="Tutorial de Clea"
+	tutorial.text="El primer juramento · Tutorial"
 	tutorial.pressed.connect(host._practice)
 	host.main_container.add_child(tutorial)
 	host.main_container.move_child(tutorial,1)
 	var ensayo := Button.new()
 	ensayo.name = "EnsayoEscucha"
-	ensayo.text = "La Escucha · ensayo"
+	ensayo.text = "La Escucha"
 	ensayo.tooltip_text = "Recuerdos, vínculos, testimonios y rescate. No modifica tus partidas."
 	ensayo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	ensayo.pressed.connect(func(): preload("res://scripts/combat/escucha.gd").ensayo(host, ensayo))
+	ensayo.pressed.connect(_escuchar.bind(host, ensayo))
 	host.main_container.add_child(ensayo)
 	host.main_container.move_child(ensayo, 2)
 	var libro := Button.new()
 	libro.name = "Bestiario"
-	libro.text = "Bestiario de ensayo"
+	libro.text = "Bestiario"
 	libro.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	libro.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/ui/bestiario.tscn"))
 	host.main_container.add_child(libro)
 	host.main_container.move_child(libro, 3)
-	for b in host.main_container.get_children():
-		Journal.link(b)
-		b.custom_minimum_size=Vector2(330,56)
-		b.add_theme_font_size_override("font_size",26)
-		preload("res://scripts/ui/ritual/firmamento.gd").mount(b,24.)
-	host.main_container.get_node("EnterButton").text="Adentrarse"
-	host.main_container.get_node("ExitButton").text="Salir"
-	picker=HBoxContainer.new()
-	add_child(picker)
-	picker.set_anchors_preset(PRESET_CENTER_BOTTOM)
-	picker.grow_horizontal=GROW_DIRECTION_BOTH
-	picker.offset_left=-330
-	picker.offset_right=330
-	picker.offset_top=-94
-	picker.offset_bottom=-36
-	picker.alignment=BoxContainer.ALIGNMENT_CENTER
-	for i in 3:
-		var b:=Button.new()
-		picker.add_child(b)
-		b.text=["I","II","III"][i]
-		b.accessibility_name=CHAPTER[i]
-		b.tooltip_text=CHAPTER[i]
-		Journal.link(b)
-		b.custom_minimum_size=Vector2(86,54)
-		b.add_theme_font_size_override("font_size",24)
-		b.pressed.connect(choose.bind(i))
+	for b: Button in entradas.get_children():
+		var i := botones.size()
+		botones.append(b)
+		b.accessibility_name = b.text
+		b.self_modulate.a = 0.
+		b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		b.focus_mode = FOCUS_ALL
+		b.add_theme_font_size_override("font_size",18)
+		b.mouse_entered.connect(_apuntar.bind(b))
+		b.focus_entered.connect(escena.elegir.bind(i))
+		b.button_down.connect(escena.confirmar)
+	for i in 5:
+		var b := botones[i]
+		b.focus_neighbor_top = b.get_path_to(botones[posmod(i-1,5)])
+		b.focus_neighbor_bottom = b.get_path_to(botones[(i+1)%5])
 	var config:=Button.new()
 	config.text="Preparar expedición   +"
 	Journal.link(config)
@@ -122,7 +96,17 @@ func setup(host):
 	selection.get_node("BackButton").text="Volver"
 	selection.visibility_changed.connect(_layout)
 	resized.connect(_layout)
-	choose(0)
+	_layout()
+	botones[0].grab_focus()
+
+func _apuntar(b: Button) -> void:
+	if entradas.visible and not escena.lectura:
+		b.grab_focus()
+
+func _escuchar(host: Node, origen: Button) -> void:
+	escena.lectura = true
+	preload("res://scripts/combat/escucha.gd").ensayo(host, origen)
+	host.get_child(-1).tree_exited.connect(func(): escena.lectura = false, CONNECT_ONE_SHOT)
 
 func polish(b:Button):
 	Journal.link(b)
@@ -134,144 +118,62 @@ func polish(b:Button):
 		box.border_color=Color("bf965b19") if state=="normal" else Color("ffe2a660")
 		b.add_theme_stylebox_override(state,box)
 
-func choose(i:int):
-	variant=i
-	plate.texture=load(ART[i])
-	if fading:fading.kill()
-	plate.modulate.a=0
-	fading=create_tween()
-	fading.tween_property(plate,"modulate:a",1.,.68)
-	for j in 3:
-		var tab:=picker.get_child(j) as Button
-		tab.modulate.a=1. if i==j else .78
-		var tab_style:=RitualDesign.reading_panel(GOLD[i],0)
-		tab_style.bg_color=Color("100b1491")
-		if j!=i:tab_style.set_border_width_all(0)
-		tab.add_theme_stylebox_override("normal",tab_style)
-	_layout()
+# Los gatillos de portada modifican la densidad de la bruma sin añadir rótulos.
+func choose(i: int) -> void:
+	variant = posmod(i,3)
+	escena.bruma.set_shader_parameter("densidad",[1.,1.6,.48][variant])
 
-func _layout():
-	if not is_instance_valid(picker):return
-	var archive:=selection.visible
-	picker.visible=not archive
-	_place_sky(archive)
-	title.text="Expediciones" if archive else "V A L D R I S"
-	title.add_theme_font_size_override("font_size",54 if archive else 96)
-	title.add_theme_color_override("font_color",GOLD[variant].lightened(.24))
-	seal.text="✧     ARCHIVO DEL REINO     ✧" if archive else "───    "+CHAPTER[variant].to_upper()+"    ───"
-	seal.add_theme_color_override("font_color",GOLD[variant])
-	var center:float=.5 if archive else [.50,.275,.725][variant]
-	menu.anchor_left=center
-	menu.anchor_right=center
-	menu.offset_left=-365
-	menu.offset_right=365
-	menu.offset_top=-240 if archive else -225
-	menu.offset_bottom=240 if archive else 175
+func _layout() -> void:
+	if not is_instance_valid(selection): return
+	var factor := minf(size.x/Escenario.TAM.x,size.y/Escenario.TAM.y)
+	escena.scale = Vector2.ONE*factor
+	escena.position = (size-Escenario.TAM*factor)*.5
+	escena.archivo = selection.visible
+	title.visible = selection.visible
+	if selection.visible:
+		menu.set_anchors_preset(PRESET_CENTER)
+		menu.offset_left = -365
+		menu.offset_right = 365
+		menu.offset_top = -240
+		menu.offset_bottom = 240
+		preload("res://scripts/ui/ritual/foco_eleccion.gd").preparar(selection.get_node("Slot0/SelectButton"))
+	else:
+		var origen := escena.position+Vector2(109.,405.)*factor
+		menu.set_anchors_preset(PRESET_TOP_LEFT)
+		menu.offset_left = origen.x
+		menu.offset_top = origen.y
+		menu.offset_right = origen.x+402.*factor
+		menu.offset_bottom = origen.y+281.*factor
+		for i in 5:
+			botones[i].custom_minimum_size = Vector2(401.,[60.,57.,54.,54.,56.][i])*factor
+		if get_viewport().gui_get_focus_owner() not in botones:
+			botones[0].grab_focus()
+	escena.tinta.queue_redraw()
 
-func _process(dt):
-	clock+=dt
-	if menu and clock<1.4:
-		menu.modulate.a=smoothstep(.02,.82,clock)
-	if dust:dust.queue_redraw()
+func _process(_dt: float) -> void:
+	if entradas:
+		escena.opacidad = entradas.modulate.a
 
-func _sky():
-	var focus:=menu.get_rect().get_center()
-	dust.draw_rect(Rect2(Vector2.ZERO,size),Color("08051066" if selection.visible else "08051036"))
-	for n in 32:
-		dust.draw_circle(focus,210+n*17,Color(.024,.014,.04,.044),true,-1,true)
-	var tint:Color=GOLD[variant]
-	if not selection.visible:
-		var center:=menu.position+seal.position+Vector2(seal.size.x*.5,-64)
-		var ink:=Color(tint,.67+.12*sin(clock*1.4))
-		for radius in [27,33]:
-			dust.draw_arc(center,radius,.16,PI-.16,48,ink,1.4,true)
-			dust.draw_arc(center,radius,PI+.16,TAU-.16,48,ink,1.4,true)
-		for k in 12:
-			var axis:=Vector2.from_angle(TAU*k/12.)
-			dust.draw_line(center+axis*34,center+axis*(49 if k%3==0 else 39),ink,1.6,true)
-		for side in [-1,1]:
-			var edge:=center+Vector2(55*side,0)
-			dust.draw_line(edge,edge+Vector2(72*side,0),Color(tint,.4),1,true)
-		var pulse:=5.+sin(clock*1.4)
-		dust.draw_colored_polygon([center+Vector2.UP*24,center+Vector2.RIGHT*pulse,center+Vector2.DOWN*24,center+Vector2.LEFT*pulse],ink)
-	if not selection.visible:_constellations()
-	for i in 154:
-		var t:float=clock*(.018+.004*(i%8))
-		var y:=fposmod(i*.618-t,1.)
-		var x:=fposmod(i*.317+sin(t*7+i)*.024+t*[.64,-.07,-.26][variant],1.)
-		var point:=Vector2(x,y)*size
-		var r:=1.1+(i%5)*.42
-		var alpha:=sin(y*PI)*(.48+.32*sin(i+clock*1.5))
-		dust.draw_circle(point,r*3.5,Color(tint,alpha*.11),true,-1,true)
-		dust.draw_circle(point,r,Color(tint,alpha),true,-1,true)
-
-# Coordenadas de las estrellas en la pintura de referencia (1920 × 1080).
-# Espigas al viento, pliegues del dosel y arcos del astrolabio.
-const FIGURES=[
-	[[[8,198],[92,126],[155,142],[217,82],[320,65],[383,25],[497,40]],
-	 [[1515,1035],[1624,978],[1699,1003],[1810,940],[1868,858],[1912,873]]],
-	[[[1502,19],[1614,74],[1710,46],[1828,124],[1805,217],[1875,277],[1899,412]],
-	 [[18,741],[78,838],[51,918],[160,980],[267,958],[327,1061]]],
-	[[[16,284],[45,182],[132,116],[251,78],[360,109],[427,63],[560,44]],
-	 [[1344,1066],[1488,996],[1570,1009],[1692,944],[1786,865],[1839,754],[1903,726]]]
-]
-var wisps:Array[ColorRect]=[]
-
-func _make_wisps():
-	for i in 2:
-		var w:=ColorRect.new()
-		w.mouse_filter=MOUSE_FILTER_IGNORE
-		var mat:=ShaderMaterial.new()
-		mat.shader=preload("res://scripts/ui/ritual/bruma.gdshader")
-		mat.set_shader_parameter("clouds",preload("res://scripts/ui/ritual/firmamento.gd").cloud)
-		mat.set_shader_parameter("seed_offset",.47*i)
-		w.material=mat
-		dust.add_child(w)
-		wisps.append(w)
-
-func _place_sky(archive:bool):
-	dust.get_node("Firmamento").visible=archive
-	for i in wisps.size():
-		var w:=wisps[i]
-		w.visible=not archive
-		var path:Array=FIGURES[variant][i]
-		var start:=_star_at(path.front())
-		var end:=_star_at(path.back())
-		w.size=Vector2(start.distance_to(end)*1.72,410 if variant==2 else 346)
-		w.pivot_offset=w.size*.5
-		var centroid:=Vector2.ZERO
-		for pair in path:centroid+=_star_at(pair)
-		w.position=centroid/path.size()-w.pivot_offset
-		w.rotation=start.angle_to_point(end)
-
-func _star_at(pair:Array)->Vector2:
-	return Vector2(pair[0],pair[1])*size/Vector2(1920,1080)
-
-func _constellations():
-	var gold:=Color("ffda91")
-	for side in 2:
-		var path:Array=FIGURES[variant][side]
-		var previous:=Vector2.ZERO
-		for k in path.size():
-			var t:=clock*.54+k*1.71+side*3.5
-			var p:=_star_at(path[k])+Vector2(sin(t),cos(.78*t))*5.
-			if k:
-				var alpha:=.51+.16*sin(t)
-				_draw_link(previous,p,Color(gold,alpha),side,k)
-			var r:=(3.1 if k%3==1 else 1.85)+.48*cos(t*2.)
-			dust.draw_circle(p,r*4.,Color(gold,.085),true,-1,true)
-			dust.draw_circle(p,r,gold,true,-1,true)
-			if k%3==1:
-				for axis in [Vector2.RIGHT,Vector2.DOWN]:
-					dust.draw_line(p-axis*r*3.,p+axis*r*3.,Color(gold,.83),1.3,true)
-			previous=p
-
-func _draw_link(a:Vector2,b:Vector2,tint:Color,side:int,index:int):
-	var bend:Vector2=Vector2.from_angle(a.angle_to_point(b)+PI*.5)*[6.,-3.,10.][variant]*cos(index*.94+side)
-	var last:=a
-	for n in range(1,13):
-		var u:=n/12.
-		var point:=a.lerp(b,u)+bend*(4.*u*(1.-u))
-		var beam:=maxf(0.,1.-abs(fposmod(clock*.52+side*2.-index-u+4.,8.)-4.)*2.)
-		dust.draw_line(last,point,Color(tint,tint.a+.34*beam),1.4,true)
-		last=point
+func _input(event: InputEvent) -> void:
+	if not entradas or not entradas.visible or escena.lectura: return
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		var p := escena.to_local(event.position)
+		if p.distance_to(escena.amuleto())<46.:
+			escena.llamar()
+		elif p.distance_to(Vector2(1617,889))<31.:
+			escena.sonido.silenciar()
+		else: return
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.ctrl_pressed or event.meta_pressed or event.alt_pressed: return
+		palabra = (palabra+OS.get_keycode_string(event.keycode)).right(3)
+		match event.keycode:
+			KEY_M: escena.sonido.silenciar()
+			KEY_P: escena.pausa = not escena.pausa
+			KEY_W, KEY_S: botones[posmod(escena.activa+(1 if event.keycode==KEY_S else -1),5)].grab_focus()
+			KEY_ESCAPE: botones[0].grab_focus()
+			_:
+				if palabra != "REY": return
+				palabra = ""
+				escena.llamar(true)
+	else: return
+	get_viewport().set_input_as_handled()

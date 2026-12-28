@@ -39,7 +39,7 @@ func update_energy(current: int, max_val: int) -> void:
 	if not is_instance_valid(energy_label): return
 	energy_container.set_meta("current",current)
 	energy_container.set_meta("capacity",max_val)
-	energy_label.text = ("%d / %d\nEnergía" if RunState.letania else "Energía: %d / %d") % [current,max_val]
+	energy_label.text = ("%d / %d" if RunState.letania else "Energía: %d / %d") % [current,max_val]
 
 func update_pile_counts(draw_size: int, discard_size: int) -> void:
 	if not is_instance_valid(draw_count_label) or not is_instance_valid(discard_count_label): return
@@ -88,11 +88,18 @@ func log_event(text: String, type: String = "INFO") -> void:
 	label.text = "[color=%s][font_size=16]• %s[/font_size][/color]" % [color, text]
 	combat_log.add_child(label)
 	
-	# Auto-scroll
-	var scroll = combat_log.get_parent()
-	if scroll is ScrollContainer:
-		await get_tree().process_frame
+	# Esperar la composición del registro una sola vez por fotograma.
+	if is_inside_tree() and not get_tree().process_frame.is_connected(_scroll_log):
+		get_tree().process_frame.connect(_scroll_log, CONNECT_ONE_SHOT)
+
+func _scroll_log() -> void:
+	var scroll := combat_log.get_parent() as ScrollContainer
+	if scroll:
 		scroll.scroll_vertical = int(combat_log.size.y)
+
+func _exit_tree() -> void:
+	if get_tree().process_frame.is_connected(_scroll_log):
+		get_tree().process_frame.disconnect(_scroll_log)
 
 func clear_log() -> void:
 	for child in combat_log.get_children():

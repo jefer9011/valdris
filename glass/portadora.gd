@@ -3,6 +3,7 @@ var atlas:Texture2D
 var bank:={}
 var pool:Array[AudioStreamPlayer]=[]
 var fallen:=false
+var derrumbe:=AudioStreamPlayer.new()
 var veil:=Node2D.new()
 
 # Probar ambos materiales bajo el velo con las mismas primitivas del
@@ -56,7 +57,7 @@ func setup(combat,_restored:bool):
 	atlas=texture("poses")
 	build_rig(bg.texture)
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	for key in ["crack0","crack1","crack2","cut","dust","sweep","fall","hurt","hum"]:
+	for key in ["crack0","crack1","crack2","cut","dust","sweep","hurt","hum"]:
 		bank[key]=_sample("res://glass/"+key+".wav")
 	bank["breath"]=_sample("res://audio/escucha48/aliento.wav")
 	bank["void"]=_sample("res://audio/capitan/void.wav")
@@ -65,6 +66,10 @@ func setup(combat,_restored:bool):
 		p.bus=AudioManager.mix162.route("impacto")
 		add_child(p)
 		pool.append(p)
+	# Reservada para que un último golpe con esquirlas no agote las voces.
+	derrumbe.stream=preload("res://glass/derrumbe185.wav")
+	derrumbe.volume_db=-3.0
+	add_child(derrumbe)
 	cue("hum",-9)
 
 func _sample(path:String)->AudioStream:
@@ -100,6 +105,7 @@ var lean:=0.
 var travel:=Vector2.ZERO
 var alpha:=1.
 var projectile:=-1.
+var suelta:=-2.
 var dust:=false
 var from:=Vector2.ZERO
 var toward:=Vector2.ZERO
@@ -365,6 +371,11 @@ func _process(dt:float):
 func arm(shoulder:Vector2,j:int,shade:Color)->Vector2:
 	var upper:=deg_to_rad(joints[j]+3.*sin(clock*1.7+j))
 	var lower:=upper+follow_through*(1. if j==2 else .45)+deg_to_rad(joints[j+1]+3.*cos(clock*1.7+j))
+	if j==2:
+		var t:=clock-suelta
+		var pulso:=smoothstep(0.,.068,t)-smoothstep(.068,.244,t)
+		upper-=.048*pulso
+		lower+=.105*pulso
 	var elbow:=shoulder+Vector2(0,87).rotated(upper)*SIZE_FACTOR
 	paint("upper",shoulder+Vector2(0,12).rotated(upper)*SIZE_FACTOR,upper-.265,shade)
 	paint("sleeve",shoulder,upper-.19,shade)
@@ -424,7 +435,8 @@ func hurt(m:EnemyVisual,strong:bool):
 		warning=clock
 		cue("crack2",-4)
 		await step(4,Vector2(14,0),.055,.19)
-		cue("fall")
+		derrumbe.bus=AudioManager.mix162.route("impacto")
+		derrumbe.play()
 		spray(feet()+Vector2(0,-260),55,285)
 		create_tween().tween_property(self,"alpha",0.,.72)
 		breaking=0.
@@ -479,12 +491,16 @@ func cast_hit(i:int,key:Dictionary):
 		return
 	if i==0:
 		await step(2,Vector2(-33,0),-.043,.235)
+	elif key.get("glass",false) and preload("res://scripts/map/verde.gd").green():
+		# La esquirla que sigue permanece en órbita hasta que se lea el impacto.
+		await hold(.11)
 	charging=0.
 	var cristal:bool=key.get("glass",false)
 	handed=i
 	fired=i+1 if cristal else 0
 	from=perch(i) if cristal else emitter
 	toward=to_local(battle.player_visual.clea.to_global(battle.player_visual.clea.follow))+Vector2(55,-212+i*27)
+	if cristal:suelta=clock
 	if cristal:cue("crack"+str(mini(i,2)),-8,1.12 if i==3 else 1.)
 	projectile=0.
 	await create_tween().tween_property(self,"projectile",1.,.225 if cristal else .345).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).finished

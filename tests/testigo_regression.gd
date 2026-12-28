@@ -97,6 +97,17 @@ func run():
 	await attack()
 	await frames(120)
 	check(w.clip == "free" and c.fsm.current_state == CombatStateMachine.State.VICTORY,"Liberación")
+	check(is_instance_valid(c.epilogue),"Epílogo abierto")
+	if is_instance_valid(c.epilogue):
+		c.epilogue.choose(0)
+		for i in 600:
+			if c.epilogue.done: break
+			await frames(1)
+		c.epilogue.finish()
+		for i in 600:
+			if c.results_ui.visible: break
+			await frames(1)
+		check(c.results_ui.visible,"Epílogo resuelto")
 	c.queue_free()
 	Engine.time_scale = 1
 	AudioManager.stop_all()

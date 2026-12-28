@@ -29,6 +29,8 @@ func _ready() -> void:
 			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Asegurarnos de que el pivot esté bien para la animación de escala del escudo
 	block_container.pivot_offset = block_container.size / 2
+	var capa=preload("res://scripts/ui/ritual/pulso.gd").montar(background,"barra")
+	background.move_child(capa,health_text.get_index())
 	_update_visuals(true) # Forzar actualización inmediata al inicio
 
 ## Inicializa la barra con valores máximos y actuales.
@@ -168,7 +170,7 @@ func apply_ritual_style() -> void:
 	shield_label.add_theme_color_override("font_outline_color",Color("#10242C"))
 	shield_label.add_theme_constant_override("outline_size",2)
 	block_bar.add_child(shield_label)
-	if RunState.letania:
+	if not mark:
 		shield_label.self_modulate.a=0
 		mark=preload("res://scripts/ui/ritual/sigil.gd").new()
 		mark.kind="block"

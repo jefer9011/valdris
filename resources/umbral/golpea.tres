@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+enemy_name = "El Que Golpea"
+combat_role = "Minijefe"
+tactical_hint = "Cuando levante el puño para romper la losa, reúne 8 de Bloqueo. Su golpe baja de 23 a 8."
+max_health = 76
+intentions = [{"name": "Llamar a la cripta", "type": "ATTACK", "value": 12, "description": "El primer presagio."}, {"name": "Alzar el puño", "type": "BLOCK", "value": 7, "description": "Gana Bloqueo. En el próximo turno romperá la losa."}, {"name": "Romper la losa", "type": "ATTACK", "value": 23, "description": "Cuando levante el puño para romper la losa, reúne 8 de Bloqueo. Su golpe baja de 23 a 8."}]

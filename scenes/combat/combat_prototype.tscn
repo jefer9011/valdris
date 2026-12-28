@@ -8,7 +8,7 @@
 [ext_resource type="Script" path="res://scripts/combat/hand_manager.gd" id="5_hand"]
 [ext_resource type="PackedScene" uid="uid://b1v2x3y4z5w6" path="res://scenes/ui/player_visual.tscn" id="6_player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/deck_viewer.tscn" id="7_deck_viewer"]
-[ext_resource type="PackedScene" uid="uid://dg8n6q8n6q8n6" path="res://scenes/ui/combat_results_ui.tscn" id="8_results"]
+[ext_resource type="PackedScene" path="res://scenes/ui/combat_results_ui.tscn" id="8_results"]
 [ext_resource type="PackedScene" uid="uid://df7n8q8n6q8n7" path="res://scenes/ui/debug_menu.tscn" id="9_debug"]
 [ext_resource type="Script" path="res://scripts/ui/combat_ui.gd" id="10_ui"]
 [ext_resource type="Script" path="res://scripts/combat/card_effect_handler.gd" id="11_handler"]

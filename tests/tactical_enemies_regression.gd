@@ -98,6 +98,8 @@ func run() -> void:
 	check(combat.enemy.current_health == 11 and not combat.enemy.is_downed,"Unfinished solo enemy revives on its action")
 	combat.enemy.take_damage(999,true,false)
 	check(combat.enemy.current_health == 0,"Solo return can occur only once")
+	await combat.enemy.death
+	await frames()
 	combat.queue_free();await frames()
 	combat = await spawn("penitente_del_bronce")
 	var penitent: EnemyVisual = combat.enemy
@@ -130,6 +132,10 @@ func run() -> void:
 	penitent.current_health = 3;penitent.weak_turns = 0;combat.player_block = 20
 	await combat._execute_enemy_turn_logic()
 	check(combat.fsm.current_state == CombatStateMachine.State.VICTORY,"Last enemy can die to shield recoil during its turn")
+	for i in 600:
+		if combat.results_ui.visible: break
+		await frames(1)
+	check(combat.results_ui.visible,"Recoil victory reaches results")
 	combat.queue_free();await frames()
 	for id in ["teatro_hali","el_pozo_de_voces","mercader_susurros","el_oraculo_de_hueso"]:
 		var event: EventData = load("res://resources/events/"+id+".tres")

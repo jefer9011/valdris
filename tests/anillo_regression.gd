@@ -89,8 +89,24 @@ func run():
 	check("palido.tres" in classes and "jauria.tres" in classes,"Ambos en el mapa")
 	check(c._encounter_targets().size()==3 and k.pressure(),"Tres cuerpos")
 	check(k.intent(c.enemy).value==11 and k.intent(k.members[1]).value==19,"Manada +3")
+	var lectura = c.combat_ui.ritual_layout.reading
+	lectura.cursor = Vector2(-1,-1)
 	for i in 3:
 		check(k.pick(k.panel(i).get_center())==k.members[i],"Etiqueta %d"%i)
+		var ficha: Control = lectura.chips[i]
+		ficha.grab_focus()
+		await frames(10)
+		var ayuda = TooltipManager.columna
+		check(ayuda != null and TooltipManager.anchor == ficha, "Intención del sabueso %d"%i)
+		if ayuda:
+			check(not ayuda.hilo.is_empty(), "Filamento del sabueso %d"%i)
+			for otra in lectura.chips:
+				check(not ayuda.get_global_rect().intersects(otra.get_global_rect()), "Medallones despejados")
+		for j in 3:
+			check(absf(k.luz_sabuesos[j] - float(i == j)) < .02, "Iluminación individual %d / %d"%[i,j])
+	lectura.chips[2].release_focus()
+	await frames(10)
+	check(k.luz_sabuesos.length() < .02 and not TooltipManager.columna, "Se apaga la Jauría al salir")
 	await play("golpe")
 	await play("golpe")
 	check(not k.living(0) and k.pick(k.feet(0))==null,"Cae el primero")

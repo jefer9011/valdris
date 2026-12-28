@@ -67,6 +67,8 @@ func _ready() -> void:
 	check(AudioManager.current_context == "quiet_event" and AudioManager.is_loop_active(AudioManager.MUSIC_REST),"Contemplative event uses piano")
 	for i in 4: await get_tree().process_frame
 	check(is_equal_approx(AudioManager._active_loops[AudioManager.MUSIC_REST].volume_db,-20),"Piano has the intended quiet volume after its fade")
+	event_ui._skip_typing()
+	check(not event_ui._is_typing and event_ui.options_container.get_child_count() > 0, "Skipping text opens choices")
 	event_ui._can_continue = true
 	await event_ui._close_event()
 	await get_tree().create_timer(1.1).timeout
@@ -86,6 +88,19 @@ func _ready() -> void:
 	Engine.time_scale = 1
 	AudioManager.stop_all()
 	check(AudioManager._players.all(func(p): return not p.playing), "Context cleanup stops effects")
+	AudioManager.cambios(0,0,-12)
+	check(AudioManager._players.all(func(p):return not p.playing),"Sin cambios ni ganancias no hay pulso")
+	AudioManager.cambios(-4,8,15)
+	AudioManager.cambios(3,-5)
+	AudioManager.pulso("rotura")
+	AudioManager.pulso("carga")
+	AudioManager.pulso("carga")
+	for clave in ["herida","cura","quiebre","calma","oro","rotura","carga"]:
+		var toma:AudioStreamWAV=AudioManager.PULSOS[clave][0]
+		var activas=AudioManager._players.filter(func(p):return p.playing and p.stream==toma)
+		check(activas.size()==1 and activas[0].bus==&"SFX" and activas[0].volume_db<0,"Pulso único en efectos "+clave)
+		check(toma.loop_mode==AudioStreamWAV.LOOP_DISABLED and toma.get_length()<1.6,"Toma breve "+clave)
+	AudioManager.stop_all()
 	for player in AudioManager._players: player.stream = null
 	AudioManager._sounds.clear()
 	AudioManager._sfx_variants.clear()

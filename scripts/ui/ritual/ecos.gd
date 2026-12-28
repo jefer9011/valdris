@@ -9,8 +9,20 @@ var intensity:=0.0
 var accent:=0.0
 var glimmer:GradientTexture2D
 
+const Umbral = preload("res://scripts/ui/ritual/umbral.gd")
+const Aparicion = preload("res://scripts/ui/ritual/entre_espigas.gdshader")
+var espera := -1.
+var visita:TextureRect
+var edad := 0.
+var duracion := 0.
+var opacidad := 0.
+var lugar := Vector2.ZERO
+var alto := 0.
+
 func _ready() -> void:
 	name="Ecos"
+	if place in ["segador","jauria","bailarin","capitan"] and not RunState.practice and DisplayServer.get_name()!="headless" and MapRitualDesign.motion_enabled:
+		espera=Umbral.visitas_de_sesion().azar.randf_range(8.,21.)
 	glimmer=GradientTexture2D.new()
 	glimmer.width=96
 	glimmer.height=96
@@ -23,6 +35,7 @@ func _ready() -> void:
 
 func _process(delta:float) -> void:
 	seconds+=delta
+	if espera>=0. or visita:_visitar(delta)
 	var target:=0.0
 	var strike:=false
 	match place:
@@ -177,3 +190,92 @@ func harvest() -> void:
 		var p:=Vector2(1804-1740*u,514-175*sin(u*PI)+98*sin(i*7.3+u*2.4))
 		var d:=Vector2.from_angle(sin(i+u*14))* (2.+i%4)
 		draw_line(p-d,p+d,Color(.99,.76,.38,sin(PI*u)*(.34+accent*.54)),2,true)
+
+func _visitar(delta:float):
+	if not MapRitualDesign.motion_enabled:
+		espera=-1.
+		_retirar()
+		return
+	if not is_visible_in_tree() or not battle.is_node_ready() or get_tree().paused or Umbral.busy():return
+	if battle.results_ui.visible or battle.player_current_health<=0:
+		_retirar()
+		return
+	if not visita:
+		if not battle._help_available():return
+		espera=maxf(0.,espera-delta)
+		if espera>0. or not battle.is_player_turn or battle._action_in_progress:return
+		espera=-1.
+		var calendario:=Umbral.visitas_de_sesion()
+		if not calendario.fondo(place,Time.get_ticks_msec()):return
+		_mostrar(calendario.azar)
+	edad+=delta
+	if edad>=duracion:
+		_retirar()
+		return
+	var t:=edad/duracion
+	var pulso:=smoothstep(0.,.36,t)*(1.-smoothstep(.56,1.,t))
+	var viento:=0.
+	var noche:=0.
+	var vista:Vector2=get_parent().size
+	var punto:=lugar*vista/Vector2(1920.,1080.)
+	var altura:=alto*vista.y/1080.
+	if place=="segador":
+		# Las dos capas de mies usan coordenadas locales, incluso en formato ancho.
+		punto=lugar
+		altura=alto
+		var reloj:float=battle.ring.clock
+		viento=sin(reloj*2.1-lugar.x*.006)+.42*sin(reloj*3.4-lugar.x*.012)
+		noche=battle.ring.dark
+	elif place=="capitan":
+		pulso*=1.-.72*intensity
+	visita.size=Vector2(altura*.453,altura)
+	visita.position=punto-Vector2(visita.size.x*.5,0.)
+	visita.material.set_shader_parameter("aire",Vector4(seconds,pulso*opacidad,viento,noche))
+
+func _mostrar(azar:RandomNumberGenerator):
+	var corte:=Vector2(.93,.22)
+	var ocre:=Vector3(.84,.68,.246)
+	match place:
+		"segador":
+			# Huecos entre los haces 14, 192 y 38. El trigo se dibuja por delante.
+			lugar=[Vector2(693,403),Vector2(754,409),Vector2(1018,395)][azar.randi_range(0,2)]
+			alto=144.
+			opacidad=.38
+			duracion=3.15
+			corte=Vector2(.705,.295)
+			ocre=Vector3(1.,.796,.247)
+		"jauria":
+			lugar=Vector2(974,352)
+			alto=141.
+			opacidad=.43
+			duracion=2.42
+		"bailarin":
+			lugar=Vector2(1727,130)
+			alto=138.
+			opacidad=.33
+			duracion=2.8
+			corte=Vector2(.67,.065)
+		"capitan":
+			lugar=Vector2(961,174)
+			alto=218.
+			opacidad=.36
+			duracion=2.33
+	visita=TextureRect.new()
+	visita.name="EntreLaBruma"
+	visita.texture=Umbral.MANTO
+	visita.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	visita.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	visita.show_behind_parent=true
+	var mat:=ShaderMaterial.new()
+	mat.shader=Aparicion
+	mat.set_shader_parameter("bruma",Umbral.MIST)
+	mat.set_shader_parameter("mies",float(place=="segador"))
+	mat.set_shader_parameter("corte",corte)
+	mat.set_shader_parameter("ocre",ocre)
+	visita.material=mat
+	add_child(visita)
+
+func _retirar():
+	if visita:
+		visita.queue_free()
+		visita=null

@@ -1,7 +1,8 @@
 extends PanelContainer
+const Laton=preload("res://scripts/ui/laton_carta.gd")
 const T = preload("res://scripts/ui/theme/ui_tokens.gd")
 
-func configure(data:TooltipData) -> void:
+func configure(data:TooltipData, en_columna := false) -> void:
 	var box:StyleBoxFlat = get_theme_stylebox("panel").duplicate()
 	box.bg_color = T.BG_TOOLTIP
 	box.border_color = T.BORDER_SUBTLE
@@ -26,9 +27,38 @@ func configure(data:TooltipData) -> void:
 	%Body.add_theme_constant_override("separation",T.LINE_GAP)
 	var relic := data.kind=="relic"
 	var limit := T.MAX_WIDTH_RELIC if relic else (280 if data.kind in ["card","keyword"] else T.MAX_WIDTH_COMPACT)
+	if en_columna:
+		if data.kind=="card": limit=338
+		if data.lado_acolito > 0: limit=216
+		if data.sabueso >= 0: limit=374
+		box.draw_center = false
+		box.shadow_size = 0
+		box.border_color = Color.TRANSPARENT
+		%AccentBar.hide()
+		if not data.title.is_empty():
+			var fila:=HBoxContainer.new()
+			fila.add_theme_constant_override("separation",8)
+			%Body.add_child(fila)
+			%Body.move_child(fila,0)
+			var icono:=Control.new()
+			icono.custom_minimum_size=Vector2(26,26)
+			if data.insignia.is_empty():
+				icono.draw.connect(Laton.glifo.bind(icono,data.title,data.accent))
+			else:
+				var simbolo = preload("res://scripts/ui/ritual/insignia.gd")
+				icono.draw.connect(simbolo.symbol.bind(icono, Vector2(13,13), data.insignia, data.accent, .68))
+			fila.add_child(icono)
+			var encabezado:Label=%HeaderLabel
+			encabezado.reparent(fila)
+			encabezado.owner=self
+			encabezado.unique_name_in_owner=true
+			encabezado.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			encabezado.size_flags_horizontal=SIZE_EXPAND_FILL
+			encabezado.custom_minimum_size.x=limit-2*(T.PAD_X+T.BORDER_WIDTH)-34
+		custom_minimum_size.x=limit
 	limit -= T.ACCENT_BAR_WIDTH + 2*(T.PAD_X+T.BORDER_WIDTH)
-	var ink := T.CAT_FAITH if relic else (T.TEXT_MUTED if data.kind=="intent" else data.accent)
-	_label(%HeaderLabel,data.title if relic else data.title.to_upper(),ink,T.FONT_SIZE_RELIC_TITLE if relic else T.FONT_SIZE_HEADER,limit,relic)
+	var ink := T.CAT_FAITH if relic else data.accent
+	_label(%HeaderLabel,data.title if relic else data.title.to_upper(),ink,T.FONT_SIZE_RELIC_TITLE if relic else (15 if en_columna else T.FONT_SIZE_HEADER),limit-34 if en_columna else limit,relic or en_columna)
 	_rich(%PrimaryText,data.primary,limit,T.TEXT_PRIMARY)
 	%Divider.visible = data.secondary!="" or data.lore!=""
 	%Divider.custom_minimum_size.y = 1

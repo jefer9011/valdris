@@ -9,16 +9,17 @@ func _ready() -> void:
 	# Asegurar que el pivot esté en el centro para el pop de escala
 	pivot_offset = size / 2
 
-## Configura y lanza la animación del popup.
+static func anunciar(actor:Control,amount:int,type:Type):
+	match type:
+		Type.DAMAGE:HitFeedback.verse(actor,"−%d"%amount,CombatPalette.DAMAGE)
+		Type.HEAL:HitFeedback.verse(actor,"+%d"%amount,Color("b6e39d"),"vida")
+		Type.BLOCK:HitFeedback.verse(actor,"+%d bloqueo"%amount,CombatPalette.BLOCK)
+		Type.SANITY:HitFeedback.verse(actor,"%+d cordura"%amount,CombatPalette.SANITY,"cordura")
+		Type.BUFF:HitFeedback.verse(actor,"Fuerza · %d"%amount,Color("ffda94"))
+
 func display(amount: int, type: Type, is_critical: bool = false) -> void:
 	if RunState.letania:
-		var actor:=get_parent() as Control
-		match type:
-			Type.DAMAGE:HitFeedback.verse(actor,"−%d"%amount,CombatPalette.DAMAGE)
-			Type.HEAL:HitFeedback.verse(actor,"+%d"%amount,Color("b6e39d"))
-			Type.BLOCK:HitFeedback.verse(actor,"+%d bloqueo"%amount,CombatPalette.BLOCK)
-			Type.SANITY:HitFeedback.verse(actor,"%+d cordura"%amount,CombatPalette.SANITY)
-			Type.BUFF:HitFeedback.verse(actor,"Fuerza · %d"%amount,Color("ffda94"))
+		anunciar(get_parent(),amount,type)
 		queue_free()
 		return
 	text = str(amount)

@@ -1,5 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 [ext_resource type="Script" path="res://scripts/ui/codex_ui.gd" id="1"]
+
+[ext_resource type="Script" path="res://scripts/ui/pliego_codice.gd" id="2"]
 
 [node name="CodexUI" type="ColorRect"]
 script = ExtResource("1")
@@ -8,110 +10,173 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.025, 0.035, 0.03, 0.97)
+color = Color(0.015, 0.009, 0.014, 0.91)
 
-[node name="MarginContainer" type="MarginContainer" parent="."]
+[node name="Centro" type="CenterContainer" parent="."]
+unique_name_in_owner = true
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_constants/margin_left = 60
-theme_override_constants/margin_right = 60
-theme_override_constants/margin_top = 60
-theme_override_constants/margin_bottom = 60
 
-[node name="Frame" type="PanelContainer" parent="MarginContainer"]
-
-[node name="Inset" type="MarginContainer" parent="MarginContainer/Frame"]
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_top = 24
-theme_override_constants/margin_bottom = 24
-
-[node name="Content" type="VBoxContainer" parent="MarginContainer/Frame/Inset"]
-theme_override_constants/separation = 18
-
-[node name="Heading" type="HBoxContainer" parent="MarginContainer/Frame/Inset/Content"]
-theme_override_constants/separation = 20
-
-[node name="Title" type="Label" parent="MarginContainer/Frame/Inset/Content/Heading"]
-text = "Códice de rescate"
-theme_override_font_sizes/font_size = 38
-
-[node name="Spacer" type="Control" parent="MarginContainer/Frame/Inset/Content/Heading"]
-size_flags_horizontal = 3
-
-[node name="CloseButton" type="Button" parent="MarginContainer/Frame/Inset/Content/Heading"]
+[node name="Libro" type="Control" parent="Centro"]
 unique_name_in_owner = true
-text = "CERRAR  ·  ESC"
-custom_minimum_size = Vector2(0, 54)
-theme_type_variation = "RitualSecondary"
+custom_minimum_size = Vector2(1540,846)
 
-[node name="Subtitle" type="Label" parent="MarginContainer/Frame/Inset/Content"]
-text = "Lo que conservas cuando el reino te lo arrebata todo."
-theme_override_font_sizes/font_size = 16
-
-[node name="Rule" type="HSeparator" parent="MarginContainer/Frame/Inset/Content"]
-
-[node name="Body" type="HBoxContainer" parent="MarginContainer/Frame/Inset/Content"]
-theme_override_constants/separation = 32
-size_flags_vertical = 3
-
-[node name="Records" type="VBoxContainer" parent="MarginContainer/Frame/Inset/Content/Body"]
-theme_override_constants/separation = 18
-custom_minimum_size = Vector2(460, 0)
-
-[node name="StatsHeading" type="Label" parent="MarginContainer/Frame/Inset/Content/Body/Records"]
-text = "HUELLAS DE TUS VIAJES"
-theme_override_font_sizes/font_size = 15
-
-[node name="StatsPanel" type="PanelContainer" parent="MarginContainer/Frame/Inset/Content/Body/Records"]
-
-[node name="StatsLabel" type="Label" parent="MarginContainer/Frame/Inset/Content/Body/Records/StatsPanel"]
+[node name="Papel" type="Control" parent="Centro/Libro"]
 unique_name_in_owner = true
-text = ""
+offset_left = 0
+offset_top = 0
+offset_right = 1540
+offset_bottom = 846
+script = ExtResource("2")
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="Centro/Libro"]
+unique_name_in_owner = true
+offset_left = 82
+offset_top = 67
+offset_right = 706
+offset_bottom = 123
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 41
+autowrap_mode = 3
+
+[node name="Leyenda" type="Label" parent="Centro/Libro"]
+unique_name_in_owner = true
+offset_left = 82
+offset_top = 631
+offset_right = 706
+offset_bottom = 687
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 30
+autowrap_mode = 3
+
+[node name="StatsLabel" type="Label" parent="Centro/Libro"]
+unique_name_in_owner = true
+offset_left = 82
+offset_top = 687
+offset_right = 706
+offset_bottom = 773
+horizontal_alignment = 1
+vertical_alignment = 1
 theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
 
-[node name="AchievementsHeading" type="Label" parent="MarginContainer/Frame/Inset/Content/Body/Records"]
-text = "LOGROS Y JURAMENTOS"
-theme_override_font_sizes/font_size = 15
+[node name="AchievementsHeading" type="Label" parent="Centro/Libro"]
+unique_name_in_owner = true
+offset_left = 830
+offset_top = 68
+offset_right = 1462
+offset_bottom = 122
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 31
 
-[node name="AchievementsScroll" type="ScrollContainer" parent="MarginContainer/Frame/Inset/Content/Body/Records"]
-size_flags_vertical = 3
+[node name="CollectionSummary" type="Label" parent="Centro/Libro"]
+unique_name_in_owner = true
+offset_left = 830
+offset_top = 68
+offset_right = 1462
+offset_bottom = 122
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 31
+
+[node name="AchievementsScroll" type="ScrollContainer" parent="Centro/Libro"]
+unique_name_in_owner = true
+offset_left = 825
+offset_top = 169
+offset_right = 1471
+offset_bottom = 772
 horizontal_scroll_mode = 0
-custom_minimum_size = Vector2(0, 160)
+follow_focus = true
 
-[node name="AchievementsList" type="VBoxContainer" parent="MarginContainer/Frame/Inset/Content/Body/Records/AchievementsScroll"]
+[node name="AchievementsList" type="VBoxContainer" parent="Centro/Libro/AchievementsScroll"]
 unique_name_in_owner = true
 size_flags_horizontal = 3
-theme_override_constants/separation = 10
+theme_override_constants/separation = 11
 
-[node name="Rescued" type="VBoxContainer" parent="MarginContainer/Frame/Inset/Content/Body"]
-theme_override_constants/separation = 18
+[node name="CardsScroll" type="ScrollContainer" parent="Centro/Libro"]
+unique_name_in_owner = true
+offset_left = 825
+offset_top = 185
+offset_right = 1471
+offset_bottom = 741
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="RescuedCardsGrid" type="GridContainer" parent="Centro/Libro/CardsScroll"]
+unique_name_in_owner = true
+columns = 3
+theme_override_constants/h_separation = 18
+theme_override_constants/v_separation = 20
+
+[node name="EmptyCollection" type="Label" parent="Centro/Libro"]
+unique_name_in_owner = true
+offset_left = 864
+offset_top = 298
+offset_right = 1428
+offset_bottom = 508
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 23
+
+[node name="Tabs" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = -706
+offset_right = 706
+offset_top = -506
+offset_bottom = -423
+theme_override_constants/separation = 9
+
+[node name="Logros" type="Button" parent="Tabs"]
+unique_name_in_owner = true
+text = "I    Logros"
+custom_minimum_size = Vector2(216,63)
+toggle_mode = true
+
+[node name="Cartas" type="Button" parent="Tabs"]
+unique_name_in_owner = true
+text = "II    Cartas"
+custom_minimum_size = Vector2(216,63)
+toggle_mode = true
+
+[node name="SynergyButton" type="Button" parent="Tabs"]
+unique_name_in_owner = true
+text = "III    Sinergias"
+custom_minimum_size = Vector2(216,63)
+toggle_mode = true
+
+[node name="Spacer" type="Control" parent="Tabs"]
+unique_name_in_owner = true
 size_flags_horizontal = 3
 
-[node name="CollectionSummary" type="Label" parent="MarginContainer/Frame/Inset/Content/Body/Rescued"]
+[node name="CloseButton" type="Button" parent="Tabs"]
 unique_name_in_owner = true
-text = "CARTAS RESCATADAS"
-theme_override_font_sizes/font_size = 15
+size_flags_vertical = 8
+text = "Cerrar   ·   Esc"
+custom_minimum_size = Vector2(216,63)
+toggle_mode = false
 
-[node name="CardsScroll" type="ScrollContainer" parent="MarginContainer/Frame/Inset/Content/Body/Rescued"]
+[node name="Pie" type="Label" parent="."]
 unique_name_in_owner = true
-size_flags_vertical = 3
-horizontal_scroll_mode = 0
-custom_minimum_size = Vector2(0, 160)
-
-[node name="RescuedCardsGrid" type="GridContainer" parent="MarginContainer/Frame/Inset/Content/Body/Rescued/CardsScroll"]
-unique_name_in_owner = true
-columns = 4
-theme_override_constants/h_separation = 24
-theme_override_constants/v_separation = 24
-
-[node name="EmptyCollection" type="Label" parent="MarginContainer/Frame/Inset/Content/Body/Rescued"]
-unique_name_in_owner = true
-text = "Aún no has rescatado cartas. Los logros abrirán este archivo."
-theme_override_font_sizes/font_size = 18
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = -650
+offset_right = 650
+offset_top = 443
+offset_bottom = 483
+horizontal_alignment = 1
+text = "‹     Q      ·      Pasar página      ·      E     ›"
 
 [node name="DetailOverlay" type="ColorRect" parent="."]
 unique_name_in_owner = true

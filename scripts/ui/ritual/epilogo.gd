@@ -25,71 +25,64 @@ static func totals()->Dictionary:
 		favorites.append("%s  × %d"%[Vows.card(Vows.KEYS.find(key)).card_name,counts[key]])
 	return {"wins":wins,"turns":turns,"plays":plays,"favorites":"       ·       ".join(favorites)}
 
-static func style(label:Label,points:int,ink:Color):
-	label.add_theme_font_override("font",RitualDesign.heading_font())
-	label.add_theme_font_size_override("font_size",points)
-	label.add_theme_color_override("font_color",ink)
-
+const Leaf=preload("res://scripts/ui/ritual/pliego.gd")
 static func present(ui,won:bool):
-	var panel:PanelContainer=ui.results_panel
-	var page:VBoxContainer=panel.get_node("Margin/VBox")
-	var accent:=Color("edc17e") if won else Color("e49382")
-	var paper:=Color("f6e4c5")
 	var data:=totals()
-	ui.color=Color("09060af0")
-	Book.frame(panel,22)
-	panel.custom_minimum_size.x=1330
-	page.add_theme_constant_override("separation",14)
-	var kicker:Label=page.get_node("Kicker")
-	kicker.text="✧     A N I L L O   V E R D E      /      "+("V I C T O R I A" if won else "D E R R O T A")+"     ✧"
-	style(kicker,20,accent)
-	var view:=TextureRect.new()
-	view.name="Lindes"
-	view.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	view.texture=load("res://art/trigo/campo.png" if won else "res://art/trigo/abismo.png")
-	view.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	view.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	view.custom_minimum_size.y=230
-	view.clip_contents=true
-	page.add_child(view)
-	page.move_child(view,1)
-	view.draw.connect(func():
-		view.draw_rect(Rect2(Vector2.ZERO,view.size),Color("946f49"),false,2.)
-	)
-	ui.title_label.text="El velo se rasga" if won else "El trigo vuelve a crecer"
-	style(ui.title_label,62,paper)
-	style(ui.message_label,25,accent)
-	style(ui.summary_label,24,paper)
-	style(ui.unlock_label,21,Color("d0baa1"))
-	var ledger:=VBoxContainer.new()
-	ledger.add_theme_constant_override("separation",12)
-	page.add_child(ledger)
-	page.move_child(ledger,ui.summary_label.get_index()+1)
-	var line:=ColorRect.new()
-	line.color=Color("9f784a80")
-	line.custom_minimum_size.y=1
-	ledger.add_child(line)
+	var accent:=Color("edc17e") if won else Color("e49382")
+	ui.color=Color("09070af5")
+	ui.results_panel.hide()
+	var panel:=PanelContainer.new()
+	panel.name="Desenlace"
+	ui.results_container.add_child(panel)
+	Leaf.frame(panel,accent)
 	var row:=HBoxContainer.new()
-	ledger.add_child(row)
-	var titles:=["Victorias","Turnos","Cartas jugadas"]
-	var values:=[data.wins,data.turns,data.plays]
-	for i in titles.size():
-		var cell:=VBoxContainer.new()
-		cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		row.add_child(cell)
-		for label in [RitualDesign.label(str(values[i]),38,accent,true),RitualDesign.label(titles[i],21,paper,true)]:
-			cell.add_child(label)
-			label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	if data.favorites:
-		var cards:=RitualDesign.label(data.favorites,23,Color("e3c49b"),true)
-		cards.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		cards.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		ledger.add_child(cards)
-	ledger.add_child(line.duplicate())
+	panel.add_child(row)
+	var view:=TextureRect.new()
+	view.texture=load("res://art/trigo/campo.png" if won else "res://art/trigo/abismo.png")
+	var page:VBoxContainer=Leaf.side(row,view,"fin",false)
+	page.add_theme_constant_override("separation",34)
+	var kicker:=RitualDesign.label("ANILLO VERDE      /      "+("V I C T O R I A" if won else "D E R R O T A"),20,accent)
+	page.add_child(kicker)
+	var rule:=Control.new()
+	rule.custom_minimum_size.y=14
+	page.add_child(rule)
+	Leaf.overlay(rule,"rule","",accent)
+	var title:="El velo se rasga" if won else "El trigo vuelve a crecer"
+	page.add_child(RitualDesign.label(title,63,Leaf.PAPER,true))
+	var end:="Al otro lado del velo, Clea da un paso. Esta vez solo se oye el suyo." if won else "Donde cayó Clea, el trigo ya le llega a las rodillas."
+	var prose:=RitualDesign.label(end,31,RitualDesign.IVORY,true)
+	prose.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	page.add_child(prose)
+	var note:String=ui.message_label.text.get_slice("\n",1)
+	if not note.is_empty():
+		var last:=RitualDesign.label(note.replace("Última carta: ","Última carta   ·   "),22,accent,true)
+		last.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		page.add_child(last)
+	var score:=RitualDesign.label("%d %s      ·      %d %s      ·      %d %s"%[data.wins,"victoria" if data.wins==1 else "victorias",data.turns,"turno" if data.turns==1 else "turnos",data.plays,"carta jugada" if data.plays==1 else "cartas jugadas"],21,Color("d2c4ae"))
+	page.add_child(score)
 	var button:Button=ui.continue_btn if won else ui.restart_btn
-	Metal.button(button,true)
-	button.custom_minimum_size=Vector2(322,59)
-	button.add_theme_font_size_override("font_size",23)
-	button.text="Volver al menú"
-	view.modulate.a=0
-	view.create_tween().tween_property(view,"modulate:a",1.,.65).set_trans(Tween.TRANS_SINE)
+	button.reparent(page,false)
+	button.text="Ver logros" if not ProgressionManager.session_achievements.is_empty() else "Volver al menú"
+	Book.link(button)
+	button.custom_minimum_size.y=64
+	button.add_theme_font_size_override("font_size",26)
+	if MapRitualDesign.motion_enabled:
+		view.modulate.a=0.
+		var arrival:=panel.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		arrival.tween_property(view,"modulate:a",1.,1.16)
+		for part in page.get_children():
+			var delay:=minf(.82,.12+.14*part.get_index())
+			if part==button:delay=1.04
+			part.modulate.a=0.
+			arrival.tween_property(part,"modulate:a",1.,.48).set_delay(delay)
+
+static func clear_page(ui):
+	var page=ui.results_container.get_node_or_null("Desenlace")
+	if not page:return
+	for button in [ui.continue_btn,ui.restart_btn]:
+		if page.is_ancestor_of(button):
+			button.modulate.a=1.
+			button.reparent(ui.results_panel.get_node("Margin/VBox/ButtonsHBox"),false)
+	ui.results_container.remove_child(page)
+	page.queue_free()
+	ui.results_panel.show()

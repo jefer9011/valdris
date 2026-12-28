@@ -7,7 +7,7 @@
 script = ExtResource("1_opt")
 option_text = "Arrodillarse con ellos"
 consequence_text = "-20 Cordura. -10 Cordura máxima. Obtienes Sello de la Congregación (+1 Fuerza al inicio de cada combate)."
-hidden_twist = "La llama negra te acepta como hermana."
+hidden_twist = "La más vieja cede su sitio. Antes de salir deja el sello sobre la piedra caliente."
 effects = {
 "sanity": -20,
 "max_sanity": -10,
@@ -20,7 +20,7 @@ mini_game_outcome = ""
 script = ExtResource("1_opt")
 option_text = "Rezar tu propia oración"
 consequence_text = "+10 Cordura. -5 Vida."
-hidden_twist = "Tu dios y su dios se ignoran mutuamente."
+hidden_twist = "Durante la plegaria una mujer consigue dormir de pie. Al despertar lleva los ojos cosidos."
 effects = {
 "sanity": 10,
 "hp": -5
@@ -32,7 +32,7 @@ mini_game_outcome = ""
 script = ExtResource("1_opt")
 option_text = "Dispersarlos"
 consequence_text = "-10 Vida. +5 Cordura."
-hidden_twist = "Se disuelven como niebla. Eran niebla."
+hidden_twist = "Las siete salen al patio. La llama se divide y vuelve a arder bajo cada puerta."
 effects = {
 "hp": -10,
 "sanity": 5
@@ -45,8 +45,8 @@ script = ExtResource("2_event")
 music_mood = 2
 id = "la_congregacion_menor"
 title = "La Pequeña Congregación"
-description = "Siete figuras arrodilladas alrededor de una llama que arde en negro. Te invitan sin hablar."
-madness_description = "Los reconoces. Son versiones tuyas de líneas de tiempo que no sucedieron."
+description = "Siete figuras velan una llama negra en la capilla. Cada vez que una cabecea, la de al lado le pellizca la muñeca. El relevo lleva dos días de retraso."
+madness_description = "En la capilla, la cera sube del suelo a la mecha. Bajo cada hábito hay dos cuerpos haciendo turnos para sostener la misma vela."
 options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]
 mini_game_type = ""
 mini_game_config = {}

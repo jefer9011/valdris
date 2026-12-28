@@ -30,7 +30,7 @@ func run() -> void:
 		else: card.queue_free()
 	var panel := CardReadingPanel.new();panel.size = Vector2(480,700);add_child(panel);panel.display(first);await frames()
 	var all_text := ""
-	for child in panel.content.get_children():
+	for child in panel.content.find_children("*","Label",true,false):
 		if child is Label: all_text += child.text+"\n"
 	check(all_text.contains(first.base_card_data.flavor_text),"Full original lore retained")
 	for version in [first.base_card_data.version_murmullos,first.base_card_data.version_rabia,first.base_card_data.version_locura]:

@@ -39,9 +39,12 @@ const FONT_SIZE_BODY := 15           # Cuerpo mecánico (NO bajar de 14px en 108
 const FONT_SIZE_META := 13           # Citas de lore en cursiva (único uso permitido de cursiva)
 
 # Tiempos y hover
-const HOVER_DELAY_FAST := 0.10       # Cartas e intención enemiga
+const HOVER_DELAY_CARD := 0.55       # Foco continuo en una carta de la mano
+const HOVER_DELAY_FAST := 0.10       # Intención enemiga
 const HOVER_DELAY_STANDARD := 0.15   # Estados, pasivas y reliquias
 const HOVER_DELAY_SATELLITE := 0.45  # Sub-keywords automáticas (o instantáneo con Alt/Shift)
+const CARD_HELP_FADE := 0.15
+const CARD_EXIT_FADE := 0.105
 const FADE_IN_DURATION := 0.10
 const FADE_OUT_DURATION := 0.08
 const CARD_HOVER_SCALE := Vector2(1.14, 1.14)

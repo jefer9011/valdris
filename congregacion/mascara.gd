@@ -4,7 +4,13 @@ const FACES=preload("res://congregacion/caras.png")
 const ARM=preload("res://congregacion/brazo.png")
 const ORDEN=preload("res://congregacion/liturgia.gd").RUEDA
 var silenced:=[-10.,-10.,-10.,-10.,-10.,-10.,-10.]
+# Negativo para el rechazo, positivo para la primera fisura.
+var respuesta:=PackedFloat32Array([0.,0.,0.,0.,0.,0.,0.])
+func reaccionar(i:int,valido:bool):
+	respuesta[i]=1. if valido else -1.
+
 var reglas
+var es_retrato:=false
 var foco:=-1
 var pulso:=-1
 var intensidad:=0.
@@ -49,6 +55,7 @@ func radial(tamano:int,opacidades:PackedFloat32Array,distancias:PackedFloat32Arr
 
 # Los cuatro contornos son radiales y comparten el mismo abanico de 64
 # triángulos. Cambian las posiciones, nunca la conectividad ni las UV.
+var reacciones:=PackedVector3Array([Vector3.ZERO,Vector3.ZERO,Vector3.ZERO,Vector3.ZERO,Vector3.ZERO,Vector3.ZERO,Vector3.ZERO])
 var centros:=PackedVector2Array()
 var rostros:Array[Transform2D]=[]
 var abanico:=PackedInt32Array()
@@ -83,6 +90,22 @@ static func preparar_manto(i:int) -> ArrayMesh:
 	telas[i] = tela
 	return tela
 
+var oro_vivo:=PackedFloat32Array([0,0,0,0,0,0,0])
+var en_vuelo:=PackedInt32Array([0,0,0,0,0,0,0])
+var primera_lectura:=true
+
+func herencias(dt:float):
+	if reglas==null:return
+	for i in 7:
+		var meta:=float(maxi(0,reglas.memorias[i].size()-en_vuelo[i]))
+		if not es_retrato and get_parent().donante==i:continue
+		if primera_lectura or reglas.rotas[i]:
+			oro_vivo[i]=meta
+		else:
+			var ritmo:=5.5 if meta<oro_vivo[i] else 2.8
+			oro_vivo[i]=move_toward(oro_vivo[i],meta,dt*ritmo*maxf(1.,absf(meta-oro_vivo[i])))
+	primera_lectura=false
+
 func _ready():
 	rostros.resize(7)
 	for k in 64:
@@ -97,6 +120,7 @@ func _ready():
 	for h in 64:ejes.append(Vector2.from_angle(TAU*h/64.))
 	material=ShaderMaterial.new()
 	material.shader=preload("res://congregacion/azogue.gdshader")
+	material.set_shader_parameter("vetas",preload("res://congregacion/orfebreria187.png"))
 	for i in 2:
 		var mesh:=MeshInstance2D.new()
 		mesh.mesh=preparar_manto(i)
@@ -124,6 +148,7 @@ func _ready():
 
 func actualizar(reloj:float,etapa:float,cara:int,accion:float,golpe:float):
 	var dt=clampf(reloj-t,.0,.09)
+	herencias(dt)
 	t=reloj
 	fase=etapa
 	elegida=cara
@@ -131,12 +156,19 @@ func actualizar(reloj:float,etapa:float,cara:int,accion:float,golpe:float):
 	impulso=golpe
 	var coro=get_parent()
 	var blanco=smoothstep(.25,.98,fase)
-	var parar=coro.c.targeting_line.is_active or coro.c._action_in_progress
+	var parar=not es_retrato and (coro.c.targeting_line.is_active or coro.c._action_in_progress)
 	velocidad=move_toward(velocidad,0. if parar else (.152+.038*sin(t*1.42))*blanco,dt*1.85)
 	orbital+=velocidad*dt
 	material.set_shader_parameter("fase",blanco)
+	var fisuras:=0
+	for i in 7:
+		respuesta[i]=0. if reglas.rotas[i] else move_toward(respuesta[i],0.,dt/(.48 if respuesta[i]<0. else .72))
+		if not es_retrato and coro.fissures[i] and not coro.r.rotas[i]:fisuras|=1<<i
+	material.set_shader_parameter("respuesta",respuesta)
+	material.set_shader_parameter("fisuras",fisuras)
+	material.set_shader_parameter("voces",oro_vivo)
 	var sello=0
-	if coro.canon:
+	if not es_retrato and coro.canon:
 		for i in 7:
 			if not coro.r.rotas[i] and not coro.fissures[i]:sello|=1<<i
 	material.set_shader_parameter("reloj",t)
@@ -161,7 +193,9 @@ func actualizar(reloj:float,etapa:float,cara:int,accion:float,golpe:float):
 	sima.material.set_shader_parameter("reloj",t)
 	sima.material.set_shader_parameter("umbral",blanco)
 	centros.resize(7)
-	for i in 7:centros[i]=calcular_lugar(i)
+	for i in 7:
+		reacciones[i]=reaccion_emocional(i)
+		centros[i]=calcular_lugar(i)
 	rostro=lugar(cara)
 	var theta=wrapf((rostro-origen).angle()+PI*.5,-PI,PI)
 	# Manecilla: el brazo gira sobre el centro del hueco hasta la máscara elegida.
@@ -172,6 +206,37 @@ func actualizar(reloj:float,etapa:float,cara:int,accion:float,golpe:float):
 
 func lugar(i:int)->Vector2:
 	return centros[i] if centros.size()==7 else calcular_lugar(i)
+
+# Desplazamiento local y giro en radianes. La porcelana conserva su forma.
+func reaccion_emocional(i:int)->Vector3:
+	var valor:=respuesta[i]
+	if valor==0.:return Vector3.ZERO
+	var u:=1.-absf(valor)
+	var peso:=smoothstep(0.,.09,u)*(1.-smoothstep(.24,1.,u))
+	var golpe:=sin(PI*minf(u/.34,1.))
+	var pose:=Vector3.ZERO
+	match i:
+		0: # Júbilo: dos carcajadas cada vez más débiles.
+			var risa:=sin(PI*2.45*u)
+			pose=Vector3(4.*risa,-17.*risa*risa,.21*risa)
+		1: # Furia: encaja el impacto y embiste hacia Clea.
+			var avance:=smoothstep(.12,.34,u)
+			pose=Vector3(-21.*avance,6.*avance,-.24*avance)
+		2: # Inquietud: busca a ambos lados.
+			var duda:=sin(PI*4.3*u)
+			pose=Vector3(13.*duda,-4.*absf(duda),.22*sin(PI*4.3*u-.65))
+		3: # Pena: la cabeza cede lentamente.
+			var caida:=smoothstep(.02,.44,u)
+			pose=Vector3(-6.,24.,-.31)*caida
+		4: # Silencio: queda suspendida y se repliega hacia el hueco.
+			var retiro:=-Vector2.from_angle(TAU*ORDEN.find(i)/7.-PI*.5+orbital)*smoothstep(.2,.48,u)
+			pose=Vector3(retiro.x*16.,retiro.y*16.,0.)
+		5: # Espanto: respingo hacia atrás seguido de un temblor.
+			pose=Vector3(14.,-19.+3.*sin(33.*u),.18+.07*sin(33.*u))
+		6: # Desprecio: ladea la cara y levanta el mentón.
+			pose=Vector3(9.,-10.,.39)*smoothstep(.0,.26,u)
+	var impacto:=Vector3(13.,-4.,.085) if valor<0. else Vector3(7.,5.,-.06)
+	return impacto*golpe+pose*peso
 
 func calcular_lugar(i:int)->Vector2:
 	var ang:float=TAU*ORDEN.find(i)/7.-PI*.5+orbital
@@ -186,6 +251,7 @@ func calcular_lugar(i:int)->Vector2:
 			4:offset.y=-6*sin(t*.9)
 			5:offset.y=-10.*pow(maxf(0.,cos(3*t)),6)
 			6:offset.x=7*cos(2*t)
+	offset+=Vector2(reacciones[i].x,reacciones[i].y)
 	return origen+offset+Vector2.from_angle(ang)*(amp+Vector2.ONE*((28.*gesto if i==elegida else 0.)+4*sin(2*t+i)))
 
 func brillo(p:Vector2,r:float,c:Color,a:float):
@@ -211,7 +277,10 @@ func _draw():
 			fractured(p,i)
 			continue
 		var carga:int=reglas.memorias[i].size() if reglas!=null else 0
-		aura(p,i,carga)
+		var coro=get_parent()
+		var volviendo:bool=not es_retrato and coro.renace==i
+		var edad:float=t-coro.inicio_retorno-coro.RETIRADA-coro.LLEGADA if volviendo else 0.
+		if not volviendo or edad>.75:aura(p,i,carga)
 		var pick:=gesto if elegida==i else 0.
 		var act:=1.-gesto*.18+pick*.31+(.18 if i==foco else 0.)
 		brillo(p+Vector2(-3,9),66.,Color.BLACK,.84)
@@ -223,17 +292,16 @@ func _draw():
 		var tilt:float=[.1*sin(8.*t),.065*sin(20*t),.17*sin(t*4),-.22+.07*cos(t),.024*sin(t),.055*cos(12*t),.28*sin(1.7*t)][i]
 		var breath:float=[.03*sin(8*t),.06*cos(4*t),.014*cos(10*t),.03*sin(t),.02*cos(1.3*t),.1*pow(maxf(0.,cos(t*3)),6),.04*cos(t*2)][i]
 		var escala_cara=Vector2(scale.y/scale.x,1.+breath)*(.224+.066*fase+pick*.049)
-		rostros[i]=Transform2D(tilt,escala_cara,0.,p)
+		rostros[i]=Transform2D(tilt+reacciones[i].z,escala_cara,0.,p)
+		if volviendo:
+			recomponer(i,p,edad,act)
+			continue
 		draw_set_transform_matrix(rostros[i])
 		draw_texture_rect_region(FACES,Rect2(-221,-220,442,440),Rect2((i%4)*443.5,443.5*floori(i/4.),442,440),Color(act,act,act))
 		draw_set_transform(Vector2.ZERO)
-		if i==3 and not get_parent().canon:
+		if i==3 and (es_retrato or not coro.canon):
 			var age:=fposmod(t*.81,1.)
 			draw_line(p+Vector2(-12,2),p+Vector2(-12,3+age*31),Color(ORO,.78*(1.-age)),1.6,true)
-		for j in carga:
-			var b:=p+Vector2((j-(carga-1)*.5)*10.,52+fase*5.)
-			draw_circle(b,5.,Color.BLACK)
-			draw_colored_polygon([b+Vector2.UP*5,b+Vector2.RIGHT*3,b+Vector2.DOWN*5,b+Vector2.LEFT*3],ORO)
 	if gesto>.6:
 		for side in [-1,1]:
 			var start:Vector2=wrist+aim*312*escala+aim.orthogonal()*side*62*escala
@@ -259,7 +327,7 @@ func _draw():
 		var q:=lugar(j%7).lerp(origen,u*.91)+Vector2.from_angle(j+t)*sin(PI*u)*23.
 		chispa(q,1.+j%2,Color(c,sin(u*PI)*(.29+gesto*.34)))
 
-	if get_parent().canon and get_parent().alive():
+	if not es_retrato and get_parent().canon and get_parent().alive():
 		get_parent().canon.mostrar(self)
 func aura(p:Vector2,i:int,carga:int):
 	var abierta:=i==foco
@@ -296,19 +364,36 @@ func aura(p:Vector2,i:int,carga:int):
 # conservan solo una porción de la expresión en el borde exterior del hueco.
 func fractured(p:Vector2,i:int):
 	var age=maxf(0.,t-silenced[i])
-	var open=smoothstep(.0,.48,age)
+	var duracion:float=[.57,.32,.51,.69,.55,.39,.47][i]
 	var d=(p-origen).normalized()
 	brillo(p,55.,Color.BLACK,.94)
 	var side:float=[-1.,1.,-1.,1.,-1.,-1.,-1.][i]
-	var vscale=Vector2(scale.y/scale.x,1.)*(.224+.066*fase)*(1.-open*.09)
+	var base:=Vector2(scale.y/scale.x,1.)*(.224+.066*fase)
 	for g in 4:
+		var demora:float=[.045,.008,.067,.055,.03,.012,.04][i]*g
+		var u:=clampf((age-demora)/duracion,0.,1.)
+		var open:=1.-pow(1.-u,2.)
+		var vscale:=base*(1.-open*.09)
 		var fade=1.-open*[.28,.53,.98,1.][g]
 		if fade<.04:continue
 		var points:PackedVector2Array=fragmentos[i][g][0]
 		var uv:PackedVector2Array=fragmentos[i][g][1]
 		var speed=Vector2(side*(4. if g==0 else 9.),4.+7.*g) if g<2 else Vector2(-side*(39.+g*5.),-32.+g*10.)
 		var move=speed*open+Vector2.DOWN*(pow(minf(age,.6),2)*232. if g>=2 else 0.)
-		draw_set_transform(p+move+d*open*3.,side*open*[.16,-.38,-.67,.88][g],vscale)
+		var signo:=1. if g%2 else -1.
+		var arco:=sin(PI*u)
+		var giro:float=side*open*[.16,-.38,-.67,.88][g]
+		var fuerza:=1. if g>=2 else .38
+		match i:
+			0:move+=Vector2(signo*23.,-56.*absf(sin(TAU*u)))*arco*fuerza
+			1:move+=Vector2(-98.,signo*49.)*arco*fuerza
+			2:move+=Vector2(24.*sin(16.*u+g),signo*17.)*arco*fuerza
+			3:move+=Vector2(signo*8.,58.*u)*arco*fuerza
+			4:move-=d*63.*arco*fuerza
+			5:move+=Vector2(signo*34.,-101.)*arco*fuerza
+			6:move+=Vector2(72.,-36.*signo)*arco*fuerza
+		giro+=arco*fuerza*signo*[.45,1.4,.28,.17,-.6,.86,-1.1][i]
+		draw_set_transform(p+move+d*open*3.,giro,vscale)
 		var ink=Color.WHITE.lerp(Color(.64,.57,.51),open)
 		ink.a=fade
 		draw_polygon(points,PackedColorArray([ink]),uv,FACES)
@@ -334,3 +419,33 @@ func preparar_fragmentos(i:int)->Array:
 			uv.append((cell+local+Vector2(221.,220.))/FACES.get_size())
 		resultado.append([points,uv])
 	return resultado
+
+# Mismos polígonos y coordenadas de textura que al romperse. Las dos piezas
+# exteriores se levantan primero y las dos perdidas vuelven desde el suelo.
+func recomponer(i:int,p:Vector2,edad:float,act:float):
+	var lado:float=[-1.,1.,-1.,1.,-1.,-1.,-1.][i]
+	var radial:Vector2=(p-origen).normalized()
+	var escala_rota:=Vector2(scale.y/scale.x,1.)*(.224+.066*fase)*.91
+	var final:Transform2D=rostros[i]
+	brillo(p,55.,Color.BLACK,.94)
+	for g in 4:
+		var u:=clampf((edad-.18*g)/.32,0.,1.)
+		var cierre:=smoothstep(.0,1.,u)
+		var arco:=sin(PI*u)
+		var resto:=Vector2(lado*(4. if g==0 else 9.),4.+7.*g) if g<2 else Vector2(-lado*(39.+g*5.),-32.+g*10.+83.52)
+		var angulo:float=lado*[.16,-.38,-.67,.88][g]
+		var pos:=p+(resto+radial*3.)*(1.-cierre)+Vector2(lado*(6.-g*6.),-9.-g*5.)*arco
+		var rot:=lerp_angle(angulo,final.get_rotation(),cierre)
+		var tam:=escala_rota.lerp(final.get_scale(),cierre)
+		var tinta:=Color(.64,.57,.51).lerp(Color(act,act,act),cierre)
+		tinta.a=lerpf([.72,.47,0.,0.][g],1.,smoothstep(.0,.42,u))
+		if tinta.a<.01:continue
+		var puntos:PackedVector2Array=fragmentos[i][g][0]
+		var uv:PackedVector2Array=fragmentos[i][g][1]
+		draw_set_transform(pos,rot,tam)
+		draw_polygon(puntos,PackedColorArray([tinta]),uv,FACES)
+		draw_set_transform(Vector2.ZERO)
+		if u>0. and u<1.:
+			var fulgor:=Transform2D(rot,tam,0.,pos)*puntos[0].lerp(puntos[puntos.size()/2],.55)
+			brillo(fulgor,24.,ORO,.45*arco)
+			chispa(fulgor,3.*arco,Color("ffecb2"))

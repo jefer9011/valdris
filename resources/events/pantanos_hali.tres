@@ -5,9 +5,9 @@
 
 [sub_resource type="Resource" id="Resource_opt1"]
 script = ExtResource("1_opt")
-option_text = "Seguir el rastro de estrellas"
+option_text = "Seguir los reflejos"
 consequence_text = "+15 Cordura. Sientes una guía en la niebla."
-hidden_twist = "Las estrellas de Carcosa no son lejanas, son ojos que te observan con benevolencia fría."
+hidden_twist = "Las luces se detienen en un banco de arena. Los pescadores se apresuran a cambiar de sitio los postes."
 effects = {
 "sanity": 15
 }
@@ -17,7 +17,7 @@ requirements = {}
 script = ExtResource("1_opt")
 option_text = "Cerrar los ojos y esperar"
 consequence_text = "Recuperas 20 de Vida. El tiempo se detiene."
-hidden_twist = "La niebla te envuelve como una manta. Cuando despiertas, tus heridas han cerrado, pero el aire sabe a metal."
+hidden_twist = "La niebla se levanta. En el embarcadero, los nietos de los pescadores remiendan las mismas redes."
 effects = {
 "hp": 20
 }
@@ -27,7 +27,7 @@ requirements = {}
 script = ExtResource("1_opt")
 option_text = "[LOCURA] Caminar hacia la ciudad profunda"
 consequence_text = "Obtienes Fragmento de la Ciudad Hundida (+2 Fuerza al inicio de cada combate). -30 Cordura."
-hidden_twist = "No caminas, caes. Carcosa no está en el mapa, está en la base de tu cráneo."
+hidden_twist = "En la plaza sumergida hay una lonja abierta. Los peces se subastan en jaulas llenas de aire."
 effects = {
 "sanity": -30,
 "add_relic": "res://resources/relics/fragmento_de_la_ciudad_hundida.tres"
@@ -40,6 +40,6 @@ requirements = {
 script = ExtResource("2_event")
 id = "pantanos_hali"
 title = "Los Pantanos de Hali"
-description = "La niebla se vuelve tan densa que el tiempo parece detenerse. Ves versiones de ti mismo caminando en direcciones opuestas entre los juncos pálidos."
-madness_description = "El agua del pantano es tinta negra. Las manos de los ahogados intentan entregarte invitaciones a un baile eterno."
+description = "Los pescadores de Hali clavan faroles a ras del agua para marcar el paso entre los juncos. Esta noche los reflejos han empezado a alejarse de los postes."
+madness_description = "Bajo el agua, una segunda hilera de faroles baja hacia los tejados de una ciudad. Los pescadores largan más sedal."
 options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]

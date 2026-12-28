@@ -61,8 +61,8 @@ func show_reward(cards: Array[CardData], title: String = "ELIGE UNA RECOMPENSA")
 	_title_label.text = title
 	_populate_cards()
 	visible = true
-	if cards.is_empty():_skip_btn.grab_focus()
-	else:_cards_row.get_child(0).grab_focus()
+	if cards.is_empty():preload("res://scripts/ui/ritual/foco_eleccion.gd").preparar(_skip_btn)
+	else:preload("res://scripts/ui/ritual/foco_eleccion.gd").preparar(_cards_row.get_child(0))
 	var tw := create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUINT)
 	tw.tween_property(self, "modulate:a", 1.0, 0.35)
 
@@ -184,7 +184,7 @@ func _build_card_panel(card: CardData) -> Control:
 	col.add_child(_card_art(card, Vector2(0,145)))
 	var description := RichTextLabel.new()
 	description.bbcode_enabled = true
-	description.text = card.description
+	description.text = KeywordRegistry.rich(card.description)
 	description.fit_content = true
 	description.scroll_active = false
 	description.add_theme_font_size_override("normal_font_size", 16)
@@ -246,7 +246,7 @@ func show_card(card: CardData, is_curse: bool = false) -> void:
 	detail.add_child(RitualDesign.label("%s  ·  %s  ·  Coste %s" % [_TYPE_LABELS.get(card.card_type,""),_RARITY_LABELS.get(card.rarity,""),str(card.energy_cost)], 15, accent))
 	var description := RichTextLabel.new()
 	description.bbcode_enabled = true
-	description.text = card.description
+	description.text = KeywordRegistry.rich(card.description)
 	description.custom_minimum_size.y = 150
 	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	description.add_theme_font_size_override("normal_font_size", 20)
@@ -316,6 +316,10 @@ func show_relic(relic: RelicData) -> void:
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.custom_minimum_size.y = 120
 		vbox.add_child(icon)
+		var gestos = preload("res://scripts/ui/components/relic_gestures.gd")
+		if gestos.mount(icon,relic.id):
+			icon.material.set_shader_parameter("foco",1.)
+			gestos.animate(icon,icon.create_tween().set_parallel(true))
 
 	_add_separator(vbox, RitualDesign.GOLD, 0.45)
 
@@ -330,7 +334,7 @@ func show_relic(relic: RelicData) -> void:
 
 	var desc_lbl := RichTextLabel.new()
 	desc_lbl.bbcode_enabled = true
-	desc_lbl.text = relic.description
+	desc_lbl.text = KeywordRegistry.rich(relic.description)
 	desc_lbl.custom_minimum_size = Vector2(0, 110)
 	desc_lbl.add_theme_font_size_override("normal_font_size", 20)
 	desc_lbl.add_theme_color_override("default_color", RitualDesign.IVORY)

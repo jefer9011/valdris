@@ -1,125 +1,78 @@
 extends CanvasLayer
 
-## Modal para elegir entre 3 reliquias aleatorias.
-## Aparece al vencer élites, eventos o jefes (fuera del combate).
-## Señales:
 signal relic_selected(relic: RelicData)
 signal skip_pressed
 
-var _background: ColorRect
-var _main_layout: MarginContainer
-var _title_lbl: RichTextLabel
-var _relic_container: HBoxContainer
-var _skip_btn: Button
-var _skip_tip: Label
-
+const Pliego = preload("res://scripts/ui/ritual/pliego.gd")
+const OPTION = preload("res://scripts/ui/components/relic_option_panel.gd")
+const CLEA_GOLD := Color("ead0a1")
+const CANVAS := Vector2(1920,1080)
+var _background := ColorRect.new()
+var _main_layout := Control.new()
+var _title_lbl := Label.new()
+var _relic_container := Control.new()
+var _skip_btn := Button.new()
+var _empty := Label.new()
 var _relics_offered: Array[RelicData] = []
 var _selected_relic: RelicData = null
-var _decision_taken: bool = false
-var _hiding: bool = false
-
-const CLEA_GOLD := Color(0.92, 0.76, 0.35, 1)
+var _decision_taken := false
+var _hiding := false
 
 func _ready() -> void:
-	layer = 110 # Por encima del DeckViewer si fuera necesario
+	layer = 110
 	visible = false
-	
-	# Fondo Oscuro (Pantalla Completa)
-	_background = ColorRect.new()
+	_background.color = Color("090705")
 	_background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_background.color = Color(0.025, 0.035, 0.03, 0.97)
-	_background.modulate.a = 0
 	add_child(_background)
-	
-	# Main Layout (Margins)
-	_main_layout = MarginContainer.new()
 	_main_layout.theme = RitualDesign.get_theme()
-	_main_layout.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_main_layout.add_theme_constant_override("margin_left", 80)
-	_main_layout.add_theme_constant_override("margin_top", 80)
-	_main_layout.add_theme_constant_override("margin_right", 80)
-	_main_layout.add_theme_constant_override("margin_bottom", 80)
-	_main_layout.modulate.a = 0
-	add_child(_main_layout)
-	
-	var vbox = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 24)
-	var center := CenterContainer.new()
-	_main_layout.add_child(center)
-	var frame := PanelContainer.new()
-	frame.custom_minimum_size.x = 1200
-	center.add_child(frame)
-	var inset := MarginContainer.new()
-	for side in ["left","right","top","bottom"]: inset.add_theme_constant_override("margin_"+side,24)
-	frame.add_child(inset)
-	inset.add_child(vbox)
-	var trim := RitualOrnament.new()
-	trim.compact = true
-	if RunState.letania:
-		trim.free()
-		frame.add_theme_stylebox_override("panel",RitualDesign.reading_panel(RitualDesign.GOLD,15))
-		_background.color=Color("08051196")
-		preload("res://scripts/ui/ritual/firmamento.gd").mount(frame)
-	else:frame.add_child(trim)
-	
-	# Header
-	var header = VBoxContainer.new()
-	header.add_theme_constant_override("separation", 10)
-	vbox.add_child(header)
-	
-	_title_lbl = RichTextLabel.new()
-	_title_lbl.bbcode_enabled = true
-	_title_lbl.fit_content = true
-	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title_lbl.add_theme_font_size_override("normal_font_size", 36)
-	_title_lbl.add_theme_font_override("normal_font", RitualDesign.heading_font())
-	_title_lbl.add_theme_color_override("default_color", CLEA_GOLD)
-	header.add_child(_title_lbl)
-	
-	var sep_style = StyleBoxLine.new()
-	sep_style.color = CLEA_GOLD
-	sep_style.color.a = 0.3
-	sep_style.thickness = 2
-	
-	var sep = HSeparator.new()
-	sep.add_theme_stylebox_override("separator", sep_style)
-	header.add_child(sep)
-	
-	# RelicContainer (Content)
-	var content_center = CenterContainer.new()
-	content_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_child(content_center)
-	
-	_relic_container = HBoxContainer.new()
-	_relic_container.add_theme_constant_override("separation", 40)
-	content_center.add_child(_relic_container)
-	
-	# Footer
-	var footer = VBoxContainer.new()
-	footer.add_theme_constant_override("separation", 15)
-	vbox.add_child(footer)
-	
-	var sep2 = HSeparator.new()
-	sep2.add_theme_stylebox_override("separator", sep_style)
-	footer.add_child(sep2)
-	
-	_skip_btn = Button.new()
-	_skip_btn.custom_minimum_size = Vector2(350, 56)
-	_skip_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_skip_btn.text = "Rechazar la oferta"
-	_skip_btn.theme_type_variation = "RitualSecondary"
+	_main_layout.size = CANVAS
+	_main_layout.pivot_offset = CANVAS / 2
+	_background.add_child(_main_layout)
+	_background.resized.connect(_center)
+	_center()
+	var wood := TextureRect.new()
+	wood.texture = preload("res://art/relics/retablo.png")
+	wood.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wood.size = CANVAS
+	_main_layout.add_child(wood)
+	var border:=Control.new()
+	border.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	border.position=Vector2(32,24)
+	border.size=CANVAS-border.position*2
+	_main_layout.add_child(border)
+	Pliego.overlay(border,"frame","",Pliego.GOLD)
+	var rule:=Control.new()
+	rule.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	rule.position=Vector2(600,105)
+	rule.size=Vector2(720,14)
+	_main_layout.add_child(rule)
+	Pliego.overlay(rule,"rule","",Pliego.GOLD)
+	_title_lbl.position = Vector2(0,40)
+	_title_lbl.size = Vector2(1920,62)
+	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_title_lbl.add_theme_font_override("font", RitualDesign.heading_font())
+	_title_lbl.add_theme_font_size_override("font_size", 46)
+	_main_layout.add_child(_title_lbl)
+	_main_layout.add_child(_relic_container)
+	_relic_container.size = CANVAS
+	_empty.text = "El relicario está vacío."
+	_empty.position = Vector2(800,580)
+	_empty.size = Vector2(320,60)
+	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_empty.add_theme_font_override("font",RitualDesign.heading_font())
+	_empty.add_theme_font_size_override("font_size",26)
+	_main_layout.add_child(_empty)
+	_skip_btn.position = Vector2(788,969)
+	_skip_btn.size = Vector2(344,58)
+	OPTION.style_button(_skip_btn)
 	_skip_btn.pressed.connect(_on_skip_pressed)
-	footer.add_child(_skip_btn)
-	if RunState.letania:preload("res://scripts/ui/ritual/journal.gd").link(_skip_btn)
-	
-	_skip_tip = Label.new()
-	_skip_tip.add_theme_font_size_override("font_size", 13)
-	_skip_tip.add_theme_color_override("font_color", RitualDesign.MUTED)
-	_skip_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_skip_tip.text = "El silencio del desierto es el único testigo."
-	footer.add_child(_skip_tip)
+	_main_layout.add_child(_skip_btn)
 
-## Muestra el modal con 3 reliquias aleatorias.
+func _center() -> void:
+	_main_layout.position = (_background.size - CANVAS) / 2
+	_main_layout.scale = Vector2.ONE * minf(_background.size.x / CANVAS.x, _background.size.y / CANVAS.y)
+
 func show_modal(source: String = "elite") -> void:
 	# Limpiar ofertas previas
 	for child in _relic_container.get_children():
@@ -144,15 +97,14 @@ func show_modal(source: String = "elite") -> void:
 		_:
 			title_text = "ELIGE TU CARGA"
 
-	if is_madness:
-		_title_lbl.text = "[center]%s[/center]" % title_text
-		_title_lbl.add_theme_color_override("default_color", RitualDesign.BLOOD)
-		_skip_btn.text = "Huir de la tentación"
-	else:
-		_title_lbl.text = "[center]%s[/center]" % title_text
-		_title_lbl.add_theme_color_override("default_color", CLEA_GOLD)
-		_skip_btn.text = "Rechazar la oferta"
-	
+	_title_lbl.text = title_text.left(1)+title_text.substr(1).to_lower()
+	_title_lbl.visible_ratio = 1.
+	if MapRitualDesign.motion_enabled:
+		_title_lbl.visible_ratio = 0.
+		_title_lbl.create_tween().tween_property(_title_lbl,"visible_ratio",1.,.57).set_trans(Tween.TRANS_SINE)
+	_title_lbl.add_theme_color_override("font_color", RitualDesign.BLOOD if is_madness else CLEA_GOLD)
+	_skip_btn.text = "Huir de la tentación" if is_madness else "Rechazar la oferta"
+
 	# Pool — 'offered' evita repetir la misma reliquia dentro de este modal
 	var pool = RelicPoolManager
 	var offered: Array = []
@@ -160,7 +112,6 @@ func show_modal(source: String = "elite") -> void:
 	var legacy:RelicData
 	if ring:
 		legacy = pool.green_legacy(RunState.current_deck,RunState.run_metrics.get("green_seed",0),RunState.last_visited_node_idx)
-	_skip_tip.text = "Puedes dejar las reliquias en el altar y conservar tu camino." if ring else "El silencio del desierto es el único testigo."
 	for i in range(3):
 		var relic = pool.get_random_relic(offered)
 		if relic == null: break
@@ -168,27 +119,24 @@ func show_modal(source: String = "elite") -> void:
 	if legacy:
 		offered.push_front(legacy)
 		offered.resize(mini(3,offered.size()))
-	for item in offered:
+	# Centros de los arcos en el retablo. Con dos piezas queda libre el central.
+	var slots := [456,960,1464]
+	if offered.size()==2: slots = [456,1464]
+	elif offered.size()==1: slots = [960]
+	for i in offered.size():
+		var item:RelicData = offered[i]
 		_relics_offered.append(item)
-		_add_relic_option(item)
-
+		var panel := OPTION.new()
+		panel.position = Vector2(slots[i]-170,312)
+		_relic_container.add_child(panel)
+		panel.setup(item)
+		panel.selected.connect(_on_relic_selected.bind(item))
+	_empty.visible = offered.is_empty()
+	_background.modulate.a = 0.
 	visible = true
-	if offered.is_empty():_skip_btn.grab_focus()
-	else:_relic_container.get_child(0)._select_btn.grab_focus()
-	var tween = create_tween().set_parallel(true).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUINT)
-	tween.tween_property(_background, "modulate:a", 1.0, 0.4)
-	tween.tween_property(_main_layout, "modulate:a", 1.0, 0.4)
-	
-	_main_layout.scale = Vector2(0.98, 0.98)
-	_main_layout.pivot_offset = get_viewport().get_visible_rect().size / 2
-	tween.tween_property(_main_layout, "scale", Vector2.ONE, 0.5)
-
-func _add_relic_option(relic: RelicData) -> void:
-	var panel = PanelContainer.new()
-	panel.set_script(preload("res://scripts/ui/components/relic_option_panel.gd"))
-	_relic_container.add_child(panel)
-	panel.setup(relic)
-	panel.selected.connect(_on_relic_selected.bind(relic))
+	if offered.is_empty():preload("res://scripts/ui/ritual/foco_eleccion.gd").preparar(_skip_btn)
+	else:preload("res://scripts/ui/ritual/foco_eleccion.gd").preparar(_relic_container.get_child(0)._select_btn)
+	create_tween().tween_property(_background,"modulate:a",1.,.42).set_trans(Tween.TRANS_SINE)
 
 func _on_relic_selected(relic: RelicData) -> void:
 	if not _relics_offered.has(relic) or not _claim_decision(): return
@@ -208,7 +156,6 @@ func hide_modal() -> void:
 	_hiding = true
 	var tween = create_tween().set_parallel(true).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
 	tween.tween_property(_background, "modulate:a", 0.0, 0.3)
-	tween.tween_property(_main_layout, "modulate:a", 0.0, 0.3)
 	await tween.finished
 	visible = false
 

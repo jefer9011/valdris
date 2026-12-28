@@ -252,7 +252,7 @@ func act(move: Dictionary, multiplier: float) -> void:
 	sound(["needle","cross","void"][phase])
 	var impact: float = [0.65,1.08,1.72][phase]
 	await wait(impact-0.15)
-	await battle._execute_enemy_action(battle.enemy,move,multiplier)
+	await battle._execute_enemy_action(battle.enemy,move,multiplier,self,impact)
 	if phase == 2:
 		battle.sanity_manager.change_sanity(-8)
 		battle.log_event("La sonrisa vacía · −8 de cordura","SANITY")
@@ -275,7 +275,13 @@ func dissolve() -> void:
 	await wait(1.1)
 
 func _fotograma(data: Array) -> int:
-	return mini(data[0]-1,int(age/duration*data[0]))
+	var t:=age/duration
+	var cruz:=clip.begins_with("cross")
+	var vacio:=clip.begins_with("void")
+	if cruz or vacio or clip.begins_with("needle") or clip.begins_with("charged") or clip.begins_with("guard") or clip.begins_with("goldguard"):
+		var instante:=1.08 if cruz else (1.72 if vacio else .65)
+		t=preload("res://scripts/combat/compas.gd").pose(t,instante/duration,.17/duration if cruz else 0.,.38 if cruz else .46)
+	return mini(data[0]-1,int(t*data[0]))
 
 func centro_reverencia() -> Vector2:
 	var clea: Node2D = battle.player_visual.clea

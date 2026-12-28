@@ -11,7 +11,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.025, 0.035, 0.03, 0.97)
+color = Color(0.025, 0.012, 0.013, 0.95)
 
 [node name="MainLayout" type="MarginContainer" parent="."]
 anchors_preset = 15
@@ -19,123 +19,145 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 60
-theme_override_constants/margin_right = 60
-theme_override_constants/margin_top = 60
-theme_override_constants/margin_bottom = 60
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_bottom = 22
 
-[node name="Frame" type="PanelContainer" parent="MainLayout"]
-
-[node name="Inset" type="MarginContainer" parent="MainLayout/Frame"]
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_top = 24
-theme_override_constants/margin_bottom = 24
-
-[node name="Content" type="VBoxContainer" parent="MainLayout/Frame/Inset"]
-theme_override_constants/separation = 18
-
-[node name="Heading" type="HBoxContainer" parent="MainLayout/Frame/Inset/Content"]
-theme_override_constants/separation = 20
-
-[node name="TitleLabel" type="Label" parent="MainLayout/Frame/Inset/Content/Heading"]
+[node name="Centro" type="CenterContainer" parent="MainLayout"]
 unique_name_in_owner = true
-text = "Archivo del mazo"
-theme_override_font_sizes/font_size = 38
 
-[node name="Spacer" type="Control" parent="MainLayout/Frame/Inset/Content/Heading"]
-size_flags_horizontal = 3
 
-[node name="CloseButton" type="Button" parent="MainLayout/Frame/Inset/Content/Heading"]
+[node name="Frame" type="Control" parent="MainLayout/Centro"]
 unique_name_in_owner = true
-text = "CERRAR  ·  ESC"
-custom_minimum_size = Vector2(0, 54)
-theme_type_variation = "RitualSecondary"
+custom_minimum_size = Vector2(1832, 982)
 
-[node name="DeckSummary" type="Label" parent="MainLayout/Frame/Inset/Content"]
+[node name="TitleLabel" type="Label" parent="MainLayout/Centro/Frame"]
 unique_name_in_owner = true
-text = "Consulta las cartas y sus transformaciones."
-theme_override_font_sizes/font_size = 15
+offset_left = 54
+offset_top = 32
+offset_right = 1224
+offset_bottom = 94
+theme_override_font_sizes/font_size = 39
+vertical_alignment = 1
+text_overrun_behavior = 3
 
-[node name="Rule" type="HSeparator" parent="MainLayout/Frame/Inset/Content"]
-
-[node name="Body" type="HBoxContainer" parent="MainLayout/Frame/Inset/Content"]
-theme_override_constants/separation = 28
-size_flags_vertical = 3
-
-[node name="Gallery" type="VBoxContainer" parent="MainLayout/Frame/Inset/Content/Body"]
-theme_override_constants/separation = 18
-size_flags_horizontal = 3
-
-[node name="Controls" type="HBoxContainer" parent="MainLayout/Frame/Inset/Content/Body/Gallery"]
-theme_override_constants/separation = 16
-
-[node name="TabHeader" type="HBoxContainer" parent="MainLayout/Frame/Inset/Content/Body/Gallery/Controls"]
+[node name="CloseButton" type="Button" parent="MainLayout/Centro/Frame"]
 unique_name_in_owner = true
-theme_override_constants/separation = 8
+offset_left = 1575
+offset_top = 34
+offset_right = 1779
+offset_bottom = 92
 
-[node name="Mazo" type="Button" parent="MainLayout/Frame/Inset/Content/Body/Gallery/Controls/TabHeader"]
-text = "MAZO"
-custom_minimum_size = Vector2(0, 54)
-theme_type_variation = "RitualSecondary"
 
-[node name="Descarte" type="Button" parent="MainLayout/Frame/Inset/Content/Body/Gallery/Controls/TabHeader"]
-text = "DESCARTE"
-custom_minimum_size = Vector2(0, 54)
-theme_type_variation = "RitualSecondary"
-
-[node name="Agotadas" type="Button" parent="MainLayout/Frame/Inset/Content/Body/Gallery/Controls/TabHeader"]
-text = "AGOTADAS"
-custom_minimum_size = Vector2(0, 54)
-theme_type_variation = "RitualSecondary"
-
-[node name="Spacer" type="Control" parent="MainLayout/Frame/Inset/Content/Body/Gallery/Controls"]
-size_flags_horizontal = 3
-
-[node name="SearchInput" type="LineEdit" parent="MainLayout/Frame/Inset/Content/Body/Gallery/Controls"]
+[node name="DeckSummary" type="Label" parent="MainLayout/Centro/Frame"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(260, 54)
-placeholder_text = "Buscar cartas…"
+offset_left = 1280
+offset_top = 38
+offset_right = 1560
+offset_bottom = 90
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 20
+
+[node name="TabHeader" type="HBoxContainer" parent="MainLayout/Centro/Frame"]
+unique_name_in_owner = true
+offset_left = 52
+offset_top = 104
+offset_right = 730
+offset_bottom = 187
+theme_override_constants/separation = 12
+
+[node name="Mazo" type="Button" parent="MainLayout/Centro/Frame/TabHeader"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(216,83)
+toggle_mode = true
+
+[node name="Descarte" type="Button" parent="MainLayout/Centro/Frame/TabHeader"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(216,83)
+toggle_mode = true
+
+[node name="Agotadas" type="Button" parent="MainLayout/Centro/Frame/TabHeader"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(216,83)
+toggle_mode = true
+
+[node name="SearchInput" type="LineEdit" parent="MainLayout/Centro/Frame"]
+unique_name_in_owner = true
+offset_left = 745
+offset_top = 128
+offset_right = 929
+offset_bottom = 182
+placeholder_text = "Buscar…"
 clear_button_enabled = true
+theme_override_font_sizes/font_size = 20
 
-[node name="GridScroll" type="ScrollContainer" parent="MainLayout/Frame/Inset/Content/Body/Gallery"]
+[node name="GridScroll" type="ScrollContainer" parent="MainLayout/Centro/Frame"]
 unique_name_in_owner = true
-size_flags_vertical = 3
+offset_left = 56
+offset_top = 255
+offset_right = 924
+offset_bottom = 819
 horizontal_scroll_mode = 0
-custom_minimum_size = Vector2(0, 160)
+follow_focus = true
 
-[node name="CardGrid" type="GridContainer" parent="MainLayout/Frame/Inset/Content/Body/Gallery/GridScroll"]
+[node name="CardGrid" type="GridContainer" parent="MainLayout/Centro/Frame/GridScroll"]
 unique_name_in_owner = true
 columns = 4
-theme_override_constants/h_separation = 24
-theme_override_constants/v_separation = 24
+theme_override_constants/h_separation = 20
+theme_override_constants/v_separation = 20
 
-[node name="EmptyMessage" type="Label" parent="MainLayout/Frame/Inset/Content/Body/Gallery"]
+[node name="EmptyMessage" type="Label" parent="MainLayout/Centro/Frame"]
 unique_name_in_owner = true
-text = "No hay cartas en esta pila."
+offset_left = 94
+offset_top = 360
+offset_right = 842
+offset_bottom = 552
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 24
+
+[node name="Cuenta" type="Label" parent="MainLayout/Centro/Frame"]
+unique_name_in_owner = true
+offset_left = 54
+offset_top = 194
+offset_right = 912
+offset_bottom = 245
+vertical_alignment = 1
 theme_override_font_sizes/font_size = 18
 
-[node name="Sidebar" type="PanelContainer" parent="MainLayout/Frame/Inset/Content/Body"]
-custom_minimum_size = Vector2(540, 0)
-
-[node name="InspectionScroll" type="ScrollContainer" parent="MainLayout/Frame/Inset/Content/Body/Sidebar"]
-size_flags_vertical = 3
-horizontal_scroll_mode = 0
-custom_minimum_size = Vector2(0, 160)
-
-[node name="InspectionContent" type="VBoxContainer" parent="MainLayout/Frame/Inset/Content/Body/Sidebar/InspectionScroll"]
-theme_override_constants/separation = 18
-size_flags_horizontal = 3
-
-[node name="InspectionType" type="Label" parent="MainLayout/Frame/Inset/Content/Body/Sidebar/InspectionScroll/InspectionContent"]
+[node name="PieMazo" type="Label" parent="MainLayout/Centro/Frame"]
 unique_name_in_owner = true
-text = "ARCHIVO DE CARTAS"
-theme_override_font_sizes/font_size = 15
+offset_left = 48
+offset_top = 855
+offset_right = 920
+offset_bottom = 931
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 19
 
-[node name="InspectionCardContainer" type="CenterContainer" parent="MainLayout/Frame/Inset/Content/Body/Sidebar/InspectionScroll/InspectionContent"]
+[node name="InspectionType" type="Label" parent="MainLayout/Centro/Frame"]
 unique_name_in_owner = true
+offset_left = 952
+offset_top = 165
+offset_right = 1338
+offset_bottom = 220
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 17
 
-[node name="KeywordContainer" type="VBoxContainer" parent="MainLayout/Frame/Inset/Content/Body/Sidebar/InspectionScroll/InspectionContent"]
+[node name="InspectionCardContainer" type="CenterContainer" parent="MainLayout/Centro/Frame"]
 unique_name_in_owner = true
-theme_override_constants/separation = 18
-size_flags_horizontal = 3
+offset_left = 961
+offset_top = 226
+offset_right = 1335
+offset_bottom = 824
+
+
+[node name="KeywordContainer" type="VBoxContainer" parent="MainLayout/Centro/Frame"]
+unique_name_in_owner = true
+offset_left = 1355
+offset_top = 142
+offset_right = 1781
+offset_bottom = 900
+theme_override_constants/separation = 15

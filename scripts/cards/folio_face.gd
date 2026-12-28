@@ -7,6 +7,7 @@ const PAPER=Color("ffe4aa")
 
 var caption:=RichTextLabel.new()
 const Astro=preload("res://scripts/ui/ritual/astro41.gd")
+const Pulso=preload("res://scripts/ui/ritual/pulso.gd")
 const Icon=preload("res://scripts/ui/ritual/insignia.gd")
 static var serif:SystemFont
 func _ready():
@@ -114,30 +115,34 @@ func _draw():
 	var band:=Rect2(7*u,h*.493,w-14*u,h*.12)
 	_letter(card.base_card_data.card_name,band,roundi(21*u),PAPER)
 	var body:=Rect2(10*u,h*.634,w-20*u,h*.278)
+	var sagrada:=card.card_data.is_sacred()
+	var escuela=preload("res://scripts/cards/escuela.gd")
+	var familia=escuela.grupo(card.base_card_data.id)
 	if offer:
-		var vows=preload("res://scripts/combat/votos.gd")
-		var k:int=vows.family(card.base_card_data)
-		var school:String=vows.NAMES[k] if k>=0 else ("Rescatada" if card.base_card_data.folio_face else "Común")
-		var tag:=Rect2(52,14,size.x-104,31)
+		var school:String=escuela.NAMES[familia]
+		if sagrada:school+="  ·  Sagrada"
+		var tag:=Rect2(45*u,6*u,w-90*u,20*u)
 		draw_rect(tag,Color("120d10ef"))
-		_letter(school,tag,20,PAPER)
+		_letter(school,tag,roundi(11.5*u),PAPER)
 		if card.get_index()==3:
 			body.size.y-=31
 			_letter("Eco  ·  −8 cordura",Rect2(6,size.y-59,size.x-12,31),20,CombatPalette.SANITY)
 	if card.view_mode==CardVisual.ViewMode.DETAIL:
-		_letter(card.type_label.text,Rect2(7*u,h*.418,size.x-14*u,23*u),roundi(12*u),Color.WHITE)
+		_letter(card.type_label.text.trim_suffix(" · SAGRADA"),Rect2(7*u,h*.418,size.x-14*u,23*u),roundi(12*u),Color.WHITE)
 	var desc:=card.description_label.get_parsed_text().strip_edges()
 	var first:=desc.get_slice("\n",0)
 	var guard:=first.ends_with(" BLOQUEO")
 	if (guard or first.ends_with(" DAÑO")) and first.get_slice(" ",0).is_valid_int() and first.count(" ")==1:
 		var ink:=CombatPalette.BLOCK if guard else UITokens.CAT_DAMAGE
 		var line_h:=minf(h*.096,body.size.y*.42)
-		Icon.symbol(self,Vector2(w*.19,body.position.y+line_h*.5),"guard" if guard else "attack",ink,.66*u)
+		var glifo:=Vector2(w*.19,body.position.y+line_h*.5)
+		if guard:Pulso.pintar(self,glifo,23*u,"escudo",0.)
+		else:Icon.symbol(self,glifo,"attack",ink,.66*u)
 		_letter(first,Rect2(w*.255,body.position.y,w*.62,line_h),roundi(20*u),ink)
 		body.position.y+=line_h
 		body.size.y-=line_h
 		desc=desc.trim_prefix(first).strip_edges()
-	_rules(body,23 if offer else roundi(19*u),desc)
+	_rules(body,clampi(roundi(16*u),23,32) if offer else roundi(19*u),desc)
 	var at:=Vector2(19,20)*u
 	draw_circle(at,24*u,Color("0e0b0a"),true,-1,true)
 	draw_circle(at,22*u,GOLD,true,-1,true)
@@ -145,7 +150,11 @@ func _draw():
 	draw_arc(at,17*u,0.,TAU,48,Color("578184"),u,true)
 	var color:=Color("92ffdc") if card._conviction_discount_active else PAPER
 	if not card.is_playable:color=Color("ff9a86")
-	_letter(card.cost_label.text,Rect2(at-Vector2(19,19)*u,Vector2(38,38)*u),roundi(28*u),color)
+	Pulso.pintar(self,at-Vector2(9,0)*u,15*u,"energia",0.)
+	_letter(card.cost_label.text,Rect2(at-Vector2(5,18)*u,Vector2(22,36)*u),roundi(25*u),color)
+	# La montura cruza el bisel inferior, lejos de la cifra.
+	if familia!=escuela.NEUTRAL or sagrada:
+		escuela.pintar(self,escuela.CENTRO*u,escuela.RADIO*u,familia,sagrada,true)
 	var level:=clampi(card.current_threshold,0,3)
 	var tint:Color=[GOLD,Color("99dedb"),Color("ff916f"),Color("e1bdff")][level]
 	at=Vector2(size.x-24*u,24*u)

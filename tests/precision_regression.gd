@@ -48,6 +48,31 @@ func press(code:int):
 	Input.parse_input_event(up)
 	await frames(2)
 
+const SelectorBloqueo = preload("res://scripts/combat/elegir_bloqueo.gd")
+
+func abrir_selector(carta: CardVisual, nombre: String) -> SelectorBloqueo:
+	c.play_card(carta,c.player_visual)
+	for i in 60:
+		await frames(1)
+		for dialogo in c.get_children():
+			if dialogo is SelectorBloqueo and not dialogo.closed and not dialogo.options.is_empty():
+				check(dialogo.index == -1, nombre+" abre sin selección")
+				return dialogo
+	check(false, nombre+" abre el selector de bloqueo")
+	return null
+
+func elegir_segunda(carta: CardVisual, nombre: String) -> void:
+	var dialogo := await abrir_selector(carta,nombre)
+	if dialogo == null: return
+	# La primera dirección da foco. La segunda avanza al valor deseado.
+	for i in [0,1]:
+		await press(JOY_BUTTON_DPAD_RIGHT)
+		if not is_instance_valid(dialogo) or dialogo.closed:
+			check(false, nombre+" no debe confirmar al navegar")
+			return
+		check(dialogo.index == i and dialogo.options[i].has_focus(), nombre+" enfoca la opción "+str(i+1))
+	await press(JOY_BUTTON_A)
+
 func run():
 	Engine.time_scale=8
 	RunState.current_slot=831
@@ -66,14 +91,12 @@ func run():
 	var move={"type":"ATTACK","name":"Tajo","value":9}
 	check(P.split(c,c.enemy,move)==2 and P.portion(9,2,0)==5 and P.portion(9,2,1)==4,"reparto impar")
 	var m=card("medida")
-	c.play_card(m,c.player_visual)
-	await frames(3)
+	var dialogo := await abrir_selector(m,"Medida al cancelar")
+	await press(JOY_BUTTON_A)
+	check(is_instance_valid(dialogo) and not dialogo.closed and dialogo.index == 0 and dialogo.options[0].has_focus(),"A sin selección solo enfoca la primera opción")
 	await press(JOY_BUTTON_B)
 	check(not c._action_in_progress and c.energy==3 and c.player_block==0,"cancelar con mando")
-	c.play_card(m,c.player_visual)
-	await frames(3)
-	await press(JOY_BUTTON_DPAD_RIGHT)
-	await press(JOY_BUTTON_A)
+	await elegir_segunda(m,"Medida")
 	await frames(45)
 	check(c.player_block==5 and c.energy==2,"mando elige 5")
 	c.player_block=0
@@ -124,10 +147,7 @@ func run():
 	c.turn_count+=1
 	c.player_block=2
 	var ced=card("ceder")
-	c.play_card(ced,c.player_visual)
-	await frames(4)
-	await press(JOY_BUTTON_DPAD_RIGHT)
-	await press(JOY_BUTTON_A)
+	await elegir_segunda(ced,"Ceder")
 	await frames(50)
 	check(c.player_block==0 and p.trim==c.turn_count,"retirar 2")
 	RelicManager.clear_relics()
@@ -159,4 +179,5 @@ func run():
 	check(c.player_visual.clea.eclipse_age>0,"Reverencia no reinicia el efecto")
 	check(c.player_current_health==hp-7 and c.precision.marked,"Reverencia premia el primer corte")
 	print("PRECISION ",checks," FALLOS ",failed)
+	await AudioManager.prepare_shutdown()
 	get_tree().quit(int(failed>0))

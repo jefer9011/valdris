@@ -8,8 +8,8 @@ const JEFE=preload("res://art/ui/map/boss.svg")
 const ORO=Color("e2bf7e")
 const MARFIL=Color("f5e7ce")
 const HISTORIAS=[
-	"Seis gotas caen a la vez. Clea ya ha dado media vuelta cuando oye la última. Esta vez, al sonido del agua le sigue el crujido del yeso.",
-	"Una cara se hunde. La de al lado se adelanta al coro. De su boca salen dos voces. Clea reconoce la de la ahogada."
+	"Seis gotas a la vez. La séptima se retrasa. Arriba, una bailarina sostiene el pie en el aire hasta que cae.",
+	"Al hundirse la cara, una corista pierde el aliento. La mujer que canta a su lado abre la boca por las dos."
 ]
 var estado=0
 var reloj=0.
@@ -55,7 +55,6 @@ func _ready():
 		_anticipar_mantos()
 		tree_exiting.connect(banco.finish,CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	if not vista_dev:
-		AudioManager.stop_all()
 		continuar.connect(_entrar,CONNECT_ONE_SHOT)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	fondo=ColorRect.new()
@@ -69,12 +68,17 @@ func _ready():
 	plano.draw.connect(pintar)
 	resized.connect(ajustar)
 	ajustar()
-	pulso=AudioStreamPlayer.new()
-	pulso.stream=preload("res://congregacion/audio/Ostinato.wav")
-	pulso.volume_db=-20
-	add_child(pulso)
-	pulso.play()
+	if vista_dev:
+		pulso=AudioStreamPlayer.new()
+		pulso.bus=&"Music"
+		pulso.stream=preload("res://congregacion/audio/Ostinato.wav")
+		pulso.volume_db=-20
+		add_child(pulso)
+		pulso.play()
+	else:
+		pulso=AudioManager.begin_cistern()
 	eco=AudioStreamPlayer.new()
+	eco.bus=AudioManager.mix162.FX
 	eco.volume_db=-13
 	add_child(eco)
 	for i in 2:
@@ -137,7 +141,16 @@ func presentar(p):
 		b.focus_neighbor_top=b.focus_neighbor_bottom
 	opciones[0].grab_focus()
 	if p==0:return
-	eco.stream=[null,preload("res://congregacion/audio/hilo.wav"),preload("res://congregacion/audio/doble.wav"),preload("res://congregacion/audio/traspaso.wav")][p]
+	if eco.playing:
+		var anterior:=eco
+		eco=AudioStreamPlayer.new()
+		eco.bus=anterior.bus
+		eco.volume_db=-13.
+		add_child(eco)
+		var tail:=anterior.create_tween()
+		tail.tween_property(anterior,"volume_linear",0.,.22)
+		tail.tween_callback(anterior.queue_free)
+	eco.stream=[null,preload("res://congregacion/audio/hilo185.wav"),preload("res://congregacion/audio/doble.wav"),preload("res://congregacion/audio/traspaso.wav")][p]
 	eco.play()
 
 func elegir(i):
@@ -149,8 +162,8 @@ func elegir(i):
 		for b in opciones+nodos:b.disabled=true
 		var fade=create_tween().set_parallel()
 		fade.tween_property(plano,"modulate:a",0.,.28)
-		fade.tween_property(pulso,"volume_db",-55.,.28)
-		fade.tween_property(eco,"volume_db",-55.,.28)
+		if vista_dev:fade.tween_property(pulso,"volume_linear",0.,.28)
+		fade.tween_property(eco,"volume_linear",0.,.28).set_trans(Tween.TRANS_SINE)
 		await fade.finished
 		continuar.emit(HISTORIAS[estado-2] if estado>=2 else "")
 
@@ -179,10 +192,10 @@ func pintar():
 	frase(Vector2(217,225),"A N I L L O   V E R D E      /      "+("U M B R A L" if estado==0 else "A U G U R I O"),19,ORO,false)
 	frase(Vector2(210,331),titulo,74,MARFIL)
 	plano.draw_line(Vector2(216,376),Vector2(857,376),Color(ORO,.48),1.4,true)
-	var historia="Tras el telón, alguien toma aliento. Por una grieta del escenario llega el rumor de agua cayendo sobre piedra."
+	var historia="Los tramoyistas levantan el telón a mano. La cadena del contrapeso baja por una trampilla. Abajo gotea agua sobre piedra."
 	var opciones_txt=["Bajar a la cisterna","Cruzar el telón"]
 	if estado==1:
-		historia="Siete caras de yeso flotan en la cisterna. Clea roza una con la uña. Una fina lámina de oro se desprende y se le queda pegada al dedo."
+		historia="Siete caras de yeso flotan en la cisterna. El dorador ha puesto una criba en el desagüe. Al final de cada función recoge el oro que sueltan las bocas."
 		opciones_txt=["Escuchar las gotas","Hundir una de las caras"]
 	elif estado>=2:
 		historia=HISTORIAS[estado-2]

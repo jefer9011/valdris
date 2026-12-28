@@ -77,7 +77,7 @@ func _on_force_event_doors_pressed() -> void:
 
 # Los botones originales conservan sus señales. La galería usa los capítulos
 # de campaña, pero no llama a apply ni escribe la memoria de La Escucha.
-const CAPITULOS = ["pozo","mercader","oraculo","teatro","grajo","campana","barca","velo","bronce","aula","cisterna"]
+const CAPITULOS = ["pozo","mercader","oraculo","teatro","grajo","campana","barca","velo","bronce","aula","cisterna","callador","luto"]
 var catalogo:OptionButton
 var abrir:Button
 var visor:CanvasLayer
@@ -203,7 +203,10 @@ func _abrir_augurio():
 	else:
 		var capitulo=load("res://scripts/map/augurios.gd").new()
 		visor.add_child(capitulo)
-		capitulo.show_chapter(clave,true)
+		var page=await preload("res://scripts/ui/ritual/umbral.gd").turn(capitulo.illustration(clave),clave)
+		if page:page.reveal()
+		if not is_instance_valid(capitulo):return
+		capitulo.show_chapter(clave,MapRitualDesign.motion_enabled)
 		capitulo.layer=169
 		capitulo.add_child(salir)
 		capitulo.chosen.connect(_responder.bind(capitulo),CONNECT_ONE_SHOT)

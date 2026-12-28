@@ -49,6 +49,8 @@ func apply_effects(data: CardData, target: Object, manager: Node, is_first_card:
 		var blocked: int = old_block - target.block
 		if blocked > 0: AudioManager.play("shield_block")
 		if actual_damage > 0: AudioManager.play("enemy_hit")
+		if manager.ring and preload("res://scripts/map/verde.gd").green() and (actual_damage>0 or blocked>0):
+			actor.sostener_golpe(target.current_health<=0,actual_damage==0)
 		target.show_hit_feedback(blocked, actual_damage)
 		if actual_damage > 0:
 			target.play_hurt()
@@ -73,6 +75,10 @@ func apply_effects(data: CardData, target: Object, manager: Node, is_first_card:
 	if target != manager.player_visual:
 		if manager.ring and data.damage > 0 and is_instance_valid(target):
 			await manager.ring.hurt(target,data.id in ["bv_golpe","bv_juicio","bv_pira","bv_ofrenda","golpe_consagrado"] or data.damage >= 8)
+			var clea=manager.player_visual.clea
+			if clea.action in ["heavy","light"] and preload("res://scripts/map/verde.gd").green():
+				var remaining:float=clea.resto_pose()
+				if remaining>0.:await get_tree().create_timer(remaining,false).timeout
 		return
 
 	# Los requisitos de cordura se evalúan antes de que la propia carta la cambie.

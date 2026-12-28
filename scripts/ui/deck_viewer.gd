@@ -20,7 +20,7 @@ signal inspection_requested(card: CardVisual)
 
 var _closing: bool = false
 var _selection_made: bool = false
-var _inspection_placeholder: RitualOrnament
+var _inspection_placeholder: Control
 
 var current_mode: String = "info"
 var inspection_card: CardVisual
@@ -36,19 +36,36 @@ var current_sanity: int = 100
 var current_threshold: int = 0
 var current_strength: int = 0
 
-const CLEA_GOLD := Color(0.92, 0.76, 0.35, 1)
+const Mesa = preload("res://scripts/ui/ritual/mesa_mazo.gd")
+const Separador = preload("res://scripts/ui/separador_codice.gd")
+var separadores := {}
+var animacion_carta: Tween
+var lectura_actual: CardVisual
+const Escuela = preload("res://scripts/cards/escuela.gd")
+const Reparto = preload("res://scripts/ui/ritual/reparto_mazo.gd")
+var escuela_activa := -1
+var filtros := HBoxContainer.new()
+var reparto: Control
 
 func _ready() -> void:
 	main_layout.theme = RitualDesign.get_theme()
+	preload("res://scripts/ui/ritual/pulso.gd").prefijo(%DeckSummary,"cordura",22)
 	title_label.visible = true
 	title_label.add_theme_font_override("font", RitualDesign.heading_font())
-	close_button.theme_type_variation = "RitualSecondary"
-	var trim := RitualOrnament.new()
-	trim.compact = true
-	main_layout.get_node("Frame").add_child(trim)
-	%GridScroll.resized.connect(_fit_columns)
-	_inspection_placeholder = RitualOrnament.new()
-	_inspection_placeholder.custom_minimum_size = Vector2(370,420)
+	Mesa.montar(%Frame)
+	%Frame.add_child(filtros)
+	filtros.position = Vector2(302,202)
+	filtros.add_theme_constant_override("separation",4)
+	for i in range(-1,Escuela.NAMES.size()):
+		filtros.add_child(Mesa.filtro(i,i == -1,_filtrar_escuela))
+	preload("res://scripts/ui/ritual/cierre_libro.gd").montar(close_button)
+	preload("res://scripts/ui/laton_carta.gd").barra(%GridScroll)
+	search_input.add_theme_stylebox_override("normal",RitualDesign.box(Color("160f0b"),Color("805738"),1,11))
+	search_input.add_theme_stylebox_override("focus",RitualDesign.box(Color("211814"),RitualDesign.GOLD,1,11))
+	for texto in [%Cuenta, %PieMazo, %EmptyMessage, %DeckSummary]:
+		texto.add_theme_font_override("font",RitualDesign.heading_font())
+		texto.add_theme_color_override("font_color",Color("d0b890"))
+	_inspection_placeholder = Mesa.reversos()
 	inspection_card_container.add_child(_inspection_placeholder)
 	visible = false
 	background.modulate.a = 0
@@ -60,22 +77,59 @@ func _ready() -> void:
 	# Conectar botones de pestañas
 	for btn in tab_container.get_children():
 		if btn is Button:
+			var tab := Separador.new()
+			tab.montar(btn,btn.get_index(),true)
+			separadores[btn.name] = tab
 			btn.pressed.connect(_on_tab_pressed.bind(btn.name.to_upper()))
 	
 	# Pre-instanciar la carta de inspección
 	inspection_card = card_visual_scene.instantiate()
 	inspection_card_container.add_child(inspection_card)
 	inspection_card.view_mode = CardVisual.ViewMode.DETAIL
+	preload("res://scripts/ui/gallery_hover.gd").attach(inspection_card)
 	inspection_card.visible = false
 
+var inspeccionando:=false
+var navegacion=preload("res://scripts/ui/foco_archivo.gd").new()
+
+func _enfocar(boton:=-1):
+	if not visible or _closing or inspeccionando or reparto or not navegacion.mando:return
+	navegacion.mover(current_tab,grid_container,%GridScroll,tab_container.get_child(["MAZO","DESCARTE","AGOTADAS"].find(current_tab)),boton)
+	var t=navegacion.teclas
+	%PieMazo.text="%s / %s   Pilas     ·     %s   Escuela"%[t[4],t[5],t[3]]
+	if inspection_requested.has_connections():%PieMazo.text+="     ·     %s   Ampliar"%t[2]
+	if current_mode=="selection":%PieMazo.text+="     ·     %s   Elegir"%t[0]
+	%PieMazo.text+="     ·     %s   Volver"%t[1]
+
 func _input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
+	if not visible or _closing or inspeccionando:return
+	var key:int=navegacion.entrada(event)
+	if reparto and (key==JOY_BUTTON_X or key in [JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]):
+		_finalizar_reparto()
+		_enfocar()
+	if event.is_action_pressed("ui_cancel"):
 		close()
-		get_viewport().set_input_as_handled()
+	elif key in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
+		var pilas:=["MAZO","DESCARTE","AGOTADAS"]
+		_on_tab_pressed(pilas[posmod(pilas.find(current_tab)+(1 if key==JOY_BUTTON_RIGHT_SHOULDER else -1),3)])
+	elif key==JOY_BUTTON_Y:
+		_filtrar_escuela((escuela_activa+2)%filtros.get_child_count()-1)
+		_enfocar()
+	elif key in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
+		_enfocar(key)
+	elif key in [JOY_BUTTON_X,JOY_BUTTON_A]:
+		var foco=get_viewport().gui_get_focus_owner()
+		if not foco is CardVisual or foco.get_parent()!=grid_container:_enfocar()
+		elif key==JOY_BUTTON_A and current_mode=="selection":_on_card_gui_input(event,foco)
+		elif inspection_requested.has_connections():_inspect(foco)
+	elif key!=-2:return
+	get_viewport().set_input_as_handled()
 
 func open_all_piles(draw: Array[CardData], discard: Array[CardData], exhaust: Array[CardData], sanity: int, threshold: int, strength: int, mode: String = "info") -> void:
+	navegacion.iniciar(self)
 	_closing = false
 	_selection_made = false
+	escuela_activa = -1
 	title_label.text = "Archivo del mazo" if mode == "info" else "Elige una carta"
 	current_mode = mode
 	piles["MAZO"] = draw
@@ -90,56 +144,76 @@ func open_all_piles(draw: Array[CardData], discard: Array[CardData], exhaust: Ar
 	_on_tab_pressed("MAZO") # Abrir por defecto en el mazo
 	
 	visible = true
+	_enfocar.call_deferred()
 	var tween = create_tween().set_parallel(true)
 	tween.tween_property(background, "modulate:a", 1.0, 0.3)
 	tween.tween_property(main_layout, "modulate:a", 1.0, 0.3)
 	
-	# Estado inicial: Carta boca abajo y lore aleatorio
-	_show_initial_lore()
 
-func _show_initial_lore() -> void:
-	inspection_card.visible = false
-	_inspection_placeholder.visible = true
-	_inspection_placeholder.sanity = current_sanity
-	inspection_type.text = "INSPECCIONA UNA CARTA"
-	inspection_type.add_theme_color_override("font_color", RitualDesign.GOLD)
+func _limpiar_lectura():
 	for child in keyword_container.get_children():
 		keyword_container.remove_child(child)
 		child.queue_free()
-	var hint := RitualDesign.label("Pasa sobre una carta o selecciónala con el teclado para consultar sus efectos y transformaciones.", 18, RitualDesign.MUTED)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	keyword_container.add_child(hint)
 
-func _fit_columns() -> void:
-	grid_container.columns = maxi(1, int((minf(%GridScroll.size.x, get_viewport().get_visible_rect().size.x - 780) + 24) / (192.5 + 24)))
-
-func _add_empty_lore_message() -> void:
-	var lore_label = RichTextLabel.new()
-	lore_label.bbcode_enabled = true
-	lore_label.text = "[center][i][color=#EBC259]El silencio del desierto es el único testigo.[/color][/i][/center]"
-	lore_label.fit_content = true
-	lore_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lore_label.add_theme_font_size_override("normal_font_size", 14)
-	keyword_container.add_child(lore_label)
+func _show_initial_lore() -> void:
+	lectura_actual = null
+	inspection_card.hide()
+	_inspection_placeholder.show()
+	inspection_type.text = "V A L D R I S"
+	inspection_type.add_theme_color_override("font_color", RitualDesign.GOLD)
+	_limpiar_lectura()
+	Mesa.resumen(keyword_container,piles[current_tab],current_tab,escuela_activa,_filtrar_escuela)
 
 func open(cards: Array[CardData], sanity: int, threshold: int, strength: int, title: String = "MAZO", mode: String = "info") -> void:
 	# Método de compatibilidad para una sola pila
 	open_all_piles(cards, [], [], sanity, threshold, strength, mode)
 	title_label.text = title
 
+func _filtrar_escuela(i: int):
+	if _closing: return
+	escuela_activa = -1 if escuela_activa == i else i
+	AudioManager.folio("roce")
+	_update_grid()
+	if filtros.get_child(i+1).is_visible_in_tree():
+		filtros.get_child(i+1).grab_focus()
+
 func _on_tab_pressed(tab_name: String) -> void:
+	if _closing: return
+	var cambio := visible and current_tab != tab_name
+	if cambio: AudioManager.folio("broche")
 	current_tab = tab_name
 	search_input.text = ""
 	_update_tab_visuals()
-	_update_grid()
-	_show_initial_lore()
+	_update_grid(cambio)
 
 func _on_search_changed(_new_text: String) -> void:
 	_update_grid()
 
-func _update_grid() -> void:
+func _finalizar_reparto():
+	if is_instance_valid(reparto):
+		reparto.hide()
+		reparto.queue_free()
+		reparto = null
+		%GridScroll.modulate.a = 1.
+		%GridScroll.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
+		%GridScroll.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+		%EmptyMessage.modulate.a = 1.
+		_enfocar.call_deferred()
+
+func _update_grid(animar := false) -> void:
+	_finalizar_reparto()
+	if animar and MapRitualDesign.motion_enabled and DisplayServer.get_name() != "headless":
+		reparto = Reparto.new()
+		%Frame.add_child(reparto)
+		reparto.recoger(self)
+	for i in filtros.get_child_count():
+		filtros.get_child(i).set_pressed_no_signal(escuela_activa == i-1)
 	_clear_grid()
+	_show_initial_lore()
+	%GridScroll.scroll_vertical = 0
 	var cards_to_show = piles[current_tab]
+	if escuela_activa >= 0:
+		cards_to_show = cards_to_show.filter(func(card): return Escuela.grupo(card.id) == escuela_activa)
 	var filter = search_input.text.to_lower()
 	
 	if not filter.is_empty():
@@ -163,32 +237,40 @@ func _update_grid() -> void:
 					tags_match = true
 					break
 					
-			return name_match or desc_match or flavor_match or type_match or tags_match
+			var school_match = Escuela.NAMES[Escuela.grupo(card.id)].to_lower() == filter
+			return name_match or desc_match or flavor_match or type_match or tags_match or school_match
 		)
 	
 	%EmptyMessage.visible = cards_to_show.is_empty()
 	%EmptyMessage.text = "No hay cartas que coincidan con la búsqueda." if not filter.is_empty() else "No hay cartas en esta pila."
-	%DeckSummary.text = "%d cartas en %s · Cordura %d · %d resultados" % [piles[current_tab].size(), current_tab.to_lower(), current_sanity, cards_to_show.size()]
+	if escuela_activa >= 0 and filter.is_empty():
+		%EmptyMessage.text = "No hay cartas de esta escuela en la pila."
+	%DeckSummary.text = "Cordura   %d / 100" % current_sanity
+	var numero: int = cards_to_show.size()
+	var total: int = piles[current_tab].size()
+	var filtrando := filter != "" or escuela_activa >= 0
+	%Cuenta.text = ("%d de %d cartas" % [numero,total]) if filtrando else ("%d carta" % total if total==1 else "%d cartas" % total)
+	%PieMazo.text = "Elige una carta para continuar" if current_mode=="selection" else "Busca por nombre, efecto o escuela"
+	if numero > 8: %PieMazo.text += "    ·    Desplaza para ver más"
 	_populate_grid(cards_to_show)
-	_fit_columns()
+	if reparto: reparto.repartir()
+	else:_enfocar.call_deferred()
 
 func _update_tab_visuals() -> void:
 	for btn in tab_container.get_children():
-		if btn is Button:
-			var is_active = btn.name.to_upper() == current_tab
-			btn.theme_type_variation = "RitualPrimary" if is_active else "RitualSecondary"
-			btn.modulate = Color.WHITE
+		btn.set_pressed_no_signal(btn.name.to_upper() == current_tab)
+		separadores[btn.name].actualizar()
 
 func _update_tab_labels() -> void:
 	for btn in tab_container.get_children():
-		if btn is Button:
-			var tab_key = btn.name.to_upper()
-			var count = piles[tab_key].size()
-			btn.text = " %s (%d) " % [tab_key, count]
+		var nombre := "%s  %d" % [btn.name,piles[btn.name.to_upper()].size()]
+		separadores[btn.name].nombre = nombre
+		btn.accessibility_name = nombre
 
 func close() -> void:
 	if _closing or not visible: return
 	_closing = true
+	_finalizar_reparto()
 	# Detener audio e imagen de inspección
 	inspection_card.visible = false
 	if inspection_card.has_method("stop_video"):
@@ -223,138 +305,63 @@ func _populate_grid(cards: Array[CardData]) -> void:
 		
 		# Conectar señales de hover
 		card_node.mouse_entered.connect(_on_card_hovered.bind(card_node))
-		card_node.mouse_exited.connect(_on_card_unhovered.bind(card_node))
+		card_node.draw.connect(_contorno.bind(card_node))
 		
 		# Si estamos en modo selección, conectar clic
 		card_node.focus_mode = Control.FOCUS_ALL
+		preload("res://scripts/ui/gallery_hover.gd").attach(card_node)
 		card_node.focus_entered.connect(_on_card_hovered.bind(card_node))
 		card_node.inspection_requested.connect(_inspect)
 		card_node.gui_input.connect(_on_card_gui_input.bind(card_node))
 
 func _inspect(card: CardVisual) -> void:
-	if _closing: return
+	if _closing or reparto: return
 	_on_card_hovered(card)
+	AudioManager.folio("alzar")
 	inspection_requested.emit(card)
 
 func _on_card_hovered(card_node: CardVisual) -> void:
-	if inspection_card.visible and inspection_card.card_data == card_node.card_data and inspection_card.view_mode == CardVisual.ViewMode.DETAIL: return
-	
-	_inspection_placeholder.visible = false
-	inspection_card.visible = true
+	if _closing or reparto or lectura_actual == card_node: return
+	if is_instance_valid(lectura_actual): lectura_actual.queue_redraw()
+	lectura_actual = card_node
+	card_node.queue_redraw()
+	_inspection_placeholder.hide()
+	inspection_card.show()
 	inspection_card.view_mode = CardVisual.ViewMode.DETAIL
 	inspection_card.card_data = card_node.base_card_data
 	inspection_card.current_strength = current_strength
 	inspection_card.update_sanity_values(current_sanity, current_threshold)
-	
-	# Mostrar el tipo de carta de forma explícita y con color
-	var card_type_text = ""
-	var card_type_color = CLEA_GOLD
-	
-	match card_node.card_data.card_type:
-		CardData.CardType.ATTACK: 
-			card_type_text = "ATAQUE"
-			card_type_color = Color(0.9, 0.3, 0.3)
-		CardData.CardType.SKILL: 
-			card_type_text = "HABILIDAD"
-			card_type_color = Color(0.4, 0.6, 0.9)
-		CardData.CardType.POWER: 
-			card_type_text = "PODER"
-			card_type_color = Color(0.7, 0.4, 1.0)
-		CardData.CardType.SANITY: 
-			card_type_text = "CORDURA"
-			card_type_color = Color(0.3, 0.8, 0.5)
-	
-	inspection_type.text = card_type_text
-	var reading_parent := inspection_type.get_parent()
-	if not reading_parent.has_node("ReadingHint"):
-		var hint := RitualDesign.label("Desplaza para leer reglas, lore y transformaciones",14,RitualDesign.MUTED)
-		hint.name = "ReadingHint";hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		reading_parent.add_child(hint);reading_parent.move_child(hint,1)
-	inspection_type.add_theme_color_override("font_color", card_type_color)
-	
-	# Actualizar Keywords en el sidebar
-	_update_keywords(card_node.card_data)
-	
-	# Efecto de cambio suave en la inspección
-	inspection_card.modulate.a = 0.5
-	inspection_card.scale = Vector2(0.95, 0.95)
-	var i_tween = create_tween().set_parallel(true)
-	i_tween.tween_property(inspection_card, "modulate:a", 1.0, 0.2)
-	i_tween.tween_property(inspection_card, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-func _update_keywords(card_data: CardData) -> void:
-	# Limpiar keywords anteriores
-	for child in keyword_container.get_children():
-		child.queue_free()
-	
+	inspection_card.custom_minimum_size = Vector2(366,516)
+	inspection_card.size = inspection_card.custom_minimum_size
+	inspection_card.pivot_offset = inspection_card.size * .5
+	inspection_card.mouse_filter = Control.MOUSE_FILTER_PASS
+	inspection_type.text = "%s    ·    %02d / %02d" % [current_tab,card_node.get_index()+1,grid_container.get_child_count()]
+	_limpiar_lectura()
 	var reading := CardReadingPanel.new()
-	reading.custom_minimum_size = Vector2(0,500)
-	keyword_container.add_child(reading);reading.display(inspection_card)
-	var keywords = []
-	
-	# Colores para estados/keywords
-	var keyword_colors = {
-		"VULNERABLE": UITokens.CAT_DEBUFF,
-		"SAGRADA": UITokens.CAT_FAITH,
-		"BLOQUEO": UITokens.CAT_BLOCK,
-		"AGOTAR": Color(0.7, 0.7, 0.7),     # Gris
-		"FUERZA": UITokens.CAT_BUFF,
-		"FRÁGIL": Color(1.0, 0.7, 0.3),     # Naranja
-		"CORDURA": UITokens.CAT_SANITY,
-	}
-	
-	# Detección de keywords
-	if card_data.description.contains("Vulnerable"):
-		keywords.append({"name": "VULNERABLE", "desc": KeywordRegistry.definition_bbcode("Vulnerable")})
-	if card_data.description.contains("Sagrada") or card_data.has_tag("sagrado"):
-		keywords.append({"name": "SAGRADA", "desc": KeywordRegistry.definition_bbcode("Sagrada")})
-	if card_data.description.contains("Bloqueo") or card_data.block > 0:
-		keywords.append({"name": "BLOQUEO", "desc": KeywordRegistry.definition_bbcode("Bloqueo")})
-	if card_data.is_exhaust():
-		keywords.append({"name": "AGOTAR", "desc": KeywordRegistry.definition_bbcode("Agota")})
-	if card_data.sanity_restore > 0 or card_data.card_type == CardData.CardType.SANITY:
-		keywords.append({"name": "CORDURA", "desc": "Representa la estabilidad mental. Por debajo de 25, el Ojo reclama la mano."})
+	reading.custom_minimum_size = Vector2(426,758)
+	keyword_container.add_child(reading)
+	reading.display(inspection_card)
+	if animacion_carta: animacion_carta.kill()
+	inspection_card.modulate.a = 1.
+	inspection_card.scale = Vector2.ONE
+	if MapRitualDesign.motion_enabled:
+		animacion_carta = create_tween().set_parallel(true)
+		animacion_carta.tween_property(inspection_card,"modulate:a",1.,.17).from(.48)
+		animacion_carta.tween_property(inspection_card,"scale",Vector2.ONE,.21).from(Vector2.ONE*.965).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
-	if card_data.rarity == CardData.Rarity.LEGENDARY:
-		keywords.append({"name": "LEGENDARIA", "desc": "Carta de poder absoluto. Solo existe una copia en el universo."})
-
-	if card_data.sanity_loss > 0:
-		keywords.append({"name": "MALDICIÓN", "desc": "Efectos oscuros que otorgan poder a cambio de sacrificar Cordura."})
-	if card_data.description.contains("Santidad"):
-		keywords.append({"name": "SANTIDAD", "desc": "Al jugar una carta sagrada, recuperas 2 de Cordura."})
-	if card_data.description.contains("Convicción"):
-		keywords.append({"name": "CONVICCIÓN", "desc": KeywordRegistry.definition_bbcode("Convicción")})
-	
-	# Crear los elementos visuales
-	for kw in keywords:
-		var kw_vbox = VBoxContainer.new()
-		
-		var kw_title = Label.new()
-		kw_title.text = kw.name
-		
-		# Asignar color específico o default
-		var title_color = keyword_colors.get(kw.name, CLEA_GOLD)
-		kw_title.add_theme_color_override("font_color", title_color)
-		kw_title.add_theme_font_size_override("font_size", 16)
-		
-		var kw_desc = RichTextLabel.new()
-		kw_desc.bbcode_enabled = true
-		kw_desc.text = kw.desc
-		kw_desc.fit_content = true
-		kw_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		kw_desc.add_theme_font_size_override("normal_font_size", 16)
-		
-		kw_vbox.add_child(kw_title)
-		kw_vbox.add_child(kw_desc)
-		keyword_container.add_child(kw_vbox)
-
-func _on_card_unhovered(card_node: CardVisual) -> void:
-	pass
+func _contorno(card_node: CardVisual):
+	if lectura_actual != card_node: return
+	var filo := RitualDesign.box(Color.TRANSPARENT,RitualDesign.GOLD,2,0)
+	filo.shadow_size = 8
+	filo.shadow_color = Color("c69b5844")
+	filo.set_corner_radius_all(12)
+	card_node.draw_style_box(filo,Rect2(Vector2.ZERO,card_node.size).grow(3))
 
 func _on_card_gui_input(event: InputEvent, card_node: CardVisual) -> void:
-	if _closing: return
+	if _closing or reparto: return
 	if (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed) or event.is_action_pressed("ui_accept"):
 		_on_card_hovered(card_node)
+		AudioManager.folio("alzar")
 		get_viewport().set_input_as_handled()
 		if current_mode == "selection" and not _selection_made:
 			_selection_made = true

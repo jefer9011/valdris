@@ -8,10 +8,10 @@ script = ExtResource("2_script")
 enemy_name = "El Último Segador"
 max_health = 74
 combat_role = "Coloso"
-tactical_hint = "Reúne 9 de bloqueo antes de Atar para evitar 3 de daño adicional."
+tactical_hint = "Dos cortes de ida y vuelta. Con 37 de vida despierta un tercero. Reúne 9 de Bloqueo ante el Nudo para reducir el Entierro."
 art_texture = ExtResource("1_art")
 intentions = [
-{"name":"Segar","type":"ATTACK","value":11,"description":"Desde el quinto turno inflige 3 más."},
-{"name":"Atar","type":"BIND","value":2,"description":"Aplica Atadura durante 2 turnos."},
-{"name":"Cosechar","type":"ATTACK","value":17,"description":"La atadura refuerza este golpe."},
-{"name":"Preparar el Campo","type":"RECOVER","value":0,"description":"Descansa y prepara la siega."}]
+{"name":"Hoz de retorno","type":"ATTACK","value":11,"description":"Dos cortes. La hoz vuelve por la misma herida. Desde el segundo ciclo suma 3 de daño total."},
+{"name":"Nudo de luto","type":"BIND","value":2,"description":"Aplica Atadura durante 2 turnos. Con 9 de Bloqueo, evita 3 de daño adicional del Entierro."},
+{"name":"Entierro","type":"ATTACK","value":17,"description":"Las raíces atraviesan la tierra. Al despertar, el golpe se divide en dos."},
+{"name":"Vísperas","type":"RECOVER","value":0,"description":"La hoz recoge las cenizas del campo y prepara el siguiente retorno."}]

@@ -30,10 +30,10 @@ func abrir():
 	c = load("res://scenes/combat/combat_prototype.tscn").instantiate()
 	add_child(c)
 	for i in 600:
-		if c.is_player_turn: break
+		if c.fsm.current_state == CombatStateMachine.State.PLAYER_TURN: break
 		await get_tree().process_frame
 	for i in 15: await get_tree().process_frame
-	verificar(c.is_player_turn, "Combate inicializado")
+	verificar(c.fsm.current_state == CombatStateMachine.State.PLAYER_TURN, "Combate inicializado")
 
 func cerrar():
 	c.queue_free()
@@ -80,17 +80,23 @@ func probar():
 	await c._execute_enemy_action(c.enemy, {"type":"ATTACK","value":8})
 	var clea = c.player_visual.clea
 	verificar(clea.action == "rescate" and clea.velo_rescate == e.velo, "Reacción enlazada al impacto mortal")
-	for i in 8: await get_tree().process_frame
+	for i in 180:
+		if clea.tramo_rescate >= 3: break
+		await get_tree().process_frame
 	verificar(clea.tramo_rescate==3 and clea.action=="rescate", "La rodilla cede y el lino sostiene el peso")
 	verificar(clea.manga.puntos[0] == clea.ARTICULACIONES[3] - clea.FOOT, "Anclaje en la manga")
 	var extremo = clea.get_global_transform_with_canvas().affine_inverse() * e.velo.get_global_transform_with_canvas() * e.velo.nudo_local()
 	verificar(clea.manga.puntos[-1].distance_to(extremo) < 5., "El cabo alcanza el frunce del velo")
-	for i in 12: await get_tree().process_frame
+	for i in 240:
+		if e.velo.progreso == 1.: break
+		await get_tree().process_frame
 	verificar(c.player_current_health == 1 and e.deuda.roto and e.deuda.deuda == 2, "Impacto mortal interceptado")
 	verificar(e.velo.destino == Vector3(1,0,1) and e.velo.progreso == 1., "Conviven la herida y el lino antiguo")
 	verificar(not e.salvar(DamageRules.hit(2,0,1),1), "El impacto siguiente puede matar")
 	verificar(RunState.save_run_to_slot(94) == OK and RunState.load_run_from_slot(94), "Guardar y reanudar el rescate")
-	for i in 10: await get_tree().process_frame
+	for i in 240:
+		if clea.action.is_empty(): break
+		await get_tree().process_frame
 	verificar(clea.action.is_empty() and not clea.velo_rescate, "Vuelta al reposo sin retener el velo")
 	var restaurada = RunState.run_metrics.listener.reves
 	verificar(restaurada.roto and not Regla.rescatar(restaurada,true,DamageRules.hit(2,0,1),1), "La recarga no rearma el rescate")
@@ -135,6 +141,12 @@ func probar():
 	verificar(not e.visible and not e.velo and e.deuda.roto and c.player_visual.clea.action=="rescate" and not c.player_visual.clea.velo_rescate, "Rescate desde un punto de vida sin revelar a La Escucha")
 	await c._execute_enemy_action(c.enemy, {"type":"ATTACK","value":8})
 	verificar(c.player_current_health == 0 and c.player_visual.clea.action == "death", "La muerte interrumpe el tirón sin inmunidad adicional")
+	# Los golpes inyectados no pasan por el cierre del turno enemigo.
+	if c.player_current_health == 0: c._on_defeat()
+	for i in 600:
+		if c.results_ui.visible: break
+		await get_tree().process_frame
+	verificar(c.results_ui.visible,"Derrota tras el segundo impacto mortal")
 	var muestras := []
 	for hz in [30,60,120]:
 		var fibra = preload("res://scripts/combat/lino.gd").new()
@@ -148,4 +160,5 @@ func probar():
 	verificar(muestras[0].distance_to(muestras[1]) < .1 and muestras[1].distance_to(muestras[2]) < .1, "El paso fijo conserva la caída entre frecuencias")
 	await cerrar()
 	print("REVES_RESULT ",pruebas," pruebas, ",fallos," fallos")
+	await AudioManager.prepare_shutdown()
 	get_tree().quit(fallos)

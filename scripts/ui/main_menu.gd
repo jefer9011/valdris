@@ -7,6 +7,7 @@ extends Control
 @onready var slot_container: VBoxContainer = %SlotSelection
 @onready var fade_rect: ColorRect = $FadeRect
 
+const Umbral=preload("res://scripts/ui/ritual/umbral.gd")
 var profile := CheckBox.new()
 var school:=OptionButton.new()
 var ring_trial := OptionButton.new()
@@ -92,6 +93,7 @@ func _ready() -> void:
 	add_child(cover)
 	move_child(cover,1)
 	cover.setup(self)
+	if get_tree().current_scene==self and not RunState.retry_practice:Umbral.dawn()
 	if RunState.retry_practice:
 		RunState.retry_practice=false
 		_practice.call_deferred(RunState.practice_device)
@@ -164,6 +166,7 @@ func _erase_slot(slot_idx:int) -> void:
 	_update_slot_labels()
 
 func _on_slot_selected(slot_idx: int) -> void:
+	if Umbral.busy():return
 	ProgressionManager.load_progression(slot_idx)
 	
 	# If loading a run fails (file doesn't exist), it's a new game.
@@ -174,16 +177,13 @@ func _on_slot_selected(slot_idx: int) -> void:
 	_start_transition()
 
 func _start_transition() -> void:
-	fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP
-	var tween = create_tween().set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
-	tween.tween_property(fade_rect, "modulate:a", 1.0, 0.8)
 	var target: String = "res://scenes/combat/combat_prototype.tscn" if RunState.is_in_combat else "res://scenes/map/map.tscn"
 	if RunState.is_in_combat and RunState.run_metrics.get("cisterna_pendiente", false):
 		target = "res://congregacion/cisterna.tscn"
-	tween.tween_callback(func(): get_tree().change_scene_to_file(target))
+	Umbral.cross(get_tree(),target)
 
 func _on_exit_pressed() -> void:
-	get_tree().quit()
+	AudioManager.request_quit()
 
 func _on_back_pressed() -> void:
 	var tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)

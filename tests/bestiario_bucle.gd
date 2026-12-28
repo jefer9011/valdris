@@ -18,12 +18,20 @@ func run() -> void:
 	for i in 65: await arbol.process_frame
 	portada.main_container.get_node("Bestiario").pressed.emit()
 	var visor = await ir(B.ESCENA)
-	for caso in [[1,0,2,3,"pausa"],[0,0,3,2,"victoria"],[0,1,1,0,"derrota"]]:
+	var casos := [[1,0,2,3,"pausa"],[0,0,3,2,"victoria"],[0,1,1,0,"derrota"]]
+	if OS.get_environment("BESTIARIO_COMPLETO") == "1":
+		for grupo in B.INDICE.size():
+			for indice in B.INDICE[grupo].size():
+				casos.append([grupo,indice,0,0,"pausa"])
+	for caso in casos:
+		var id: String = B.INDICE[caso[0]][caso[1]]
+		print("SELECCION156 ",id)
 		visor.secciones[caso[0]].pressed.emit()
 		visor.rivales[caso[1]].pressed.emit()
 		visor.salas.item_selected.emit(caso[2])
 		visor.votos[caso[3]].pressed.emit()
-		for j in 10: await arbol.process_frame
+		for j in 30: await arbol.process_frame
+		comprobar(visor.nombre.text == B.titulo(id), "Retrato "+id)
 		comprobar(RunState.run_metrics == original, "Tiempo detenido en el bestiario")
 		visor.iniciar.grab_focus()
 		var tecla := InputEventKey.new()
@@ -39,7 +47,7 @@ func run() -> void:
 			if c.is_player_turn: break
 			await arbol.process_frame
 		for j in 75: await arbol.process_frame
-		comprobar(c.is_player_turn and RunState.bestiario.id==B.INDICE[caso[0]][caso[1]],"Entró el rival elegido")
+		comprobar(c.is_player_turn and RunState.bestiario.id==id and c.enemy.enemy_data.resource_path==B.ruta(id) and (c.coro52!=null)==(id=="coro"),"Entró el rival "+id)
 		comprobar(RunState.bestiario.sala==caso[2] and RunState.run_metrics.initial_vows==[caso[3]],"Sala y escuela")
 		foto("Duelo_"+RunState.bestiario.id)
 		match caso[4]:
@@ -58,7 +66,7 @@ func run() -> void:
 		comprobar(RunState.run_metrics==original,"El reloj sigue intacto")
 		revisar()
 		comprobar(visor.nombre.text == B.titulo(B.INDICE[caso[0]][caso[1]]) and visor.salas.selected==caso[2] and B.escuela==caso[3],"Retorno con selección")
-		print("RETORNO156 ",caso[4]," ",fallos)
+		print("RETORNO156 ",caso[4]," ",fallos," ",id)
 	visor.volver.pressed.emit()
 	portada = await ir(PORTADA)
 	revisar()

@@ -15,7 +15,6 @@ const ENEMY_POOL = [
 	"res://resources/enemies/el_cosechador.tres",
 	"res://resources/enemies/heraldo_menor.tres",
 	"res://resources/enemies/susurro_del_rey.tres",
-	"res://resources/enemies/los_acolitos_divididos.tres",
 	"res://resources/enemies/el_escriba_sin_ojos.tres",
 	"res://resources/enemies/la_viuda_del_ladrillo.tres",
 	"res://resources/enemies/el_insepulto.tres",
@@ -29,6 +28,7 @@ const ENEMY_POOL = [
 
 # Enemigos exclusivos de nodos ELITE (más vida y ciclos más duros)
 const ELITE_POOL = [
+	"res://resources/enemies/los_acolitos_divididos.tres",
 	"res://resources/enemies/el_guardian_del_umbral.tres",
 	"res://resources/enemies/vareth_voz_del_signo.tres"
 ]

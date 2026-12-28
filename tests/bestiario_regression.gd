@@ -134,4 +134,5 @@ func run() -> void:
 		original.active_seconds = RunState.run_metrics.active_seconds
 	AudioManager.stop_all()
 	print("FIN156 ",fallos)
+	await AudioManager.prepare_shutdown()
 	get_tree().quit(int(fallos>0))

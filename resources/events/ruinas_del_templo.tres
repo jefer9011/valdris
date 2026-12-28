@@ -7,7 +7,7 @@
 script = ExtResource("1_opt")
 option_text = "Rezar al dios antiguo"
 consequence_text = "+15 Cordura. +8 Vida."
-hidden_twist = "Nadie escucha. Eso se siente como respuesta."
+hidden_twist = "El aprendiz apoya la oreja contra el muro. Por la rendija le entregan una hoja de oro recién batido."
 effects = {
 "sanity": 15,
 "hp": 8
@@ -19,7 +19,7 @@ mini_game_outcome = ""
 script = ExtResource("1_opt")
 option_text = "Rezar al dios nuevo"
 consequence_text = "-10 Cordura. Obtienes Esquirla del Templo (+1 Fuerza al inicio de cada combate)."
-hidden_twist = "Algo escucha. Eso es peor."
+hidden_twist = "La cal se desprende. El maestro guarda la esquirla y encarga un andamio más alto."
 effects = {
 "sanity": -10,
 "add_relic": "res://resources/relics/esquirla_del_templo.tres"
@@ -31,7 +31,7 @@ mini_game_outcome = ""
 script = ExtResource("1_opt")
 option_text = "Documentar los frescos"
 consequence_text = "+5 Cordura."
-hidden_twist = "Sabiduría para quien pueda leerla después."
+hidden_twist = "El aprendiz copia las fechas en el dorso de su factura. El último cambio de dios está previsto para mañana."
 effects = {
 "sanity": 5
 }
@@ -42,8 +42,8 @@ mini_game_outcome = ""
 script = ExtResource("2_event")
 id = "ruinas_del_templo"
 title = "Ruinas del Templo Solar"
-description = "Las ruinas de un templo dedicado a un dios que fue reemplazado. Los frescos muestran el momento exacto del reemplazo."
-madness_description = "El dios reemplazado tiene tu cara. El dios nuevo tiene la de Hastur."
+description = "Un aprendiz quita el pan de oro de un fresco para dorar al nuevo dios. Debajo del primer rostro encuentra otro. El maestro le paga por cada capa."
+madness_description = "En la pared hay siete dioses superpuestos. A todos les falta la misma oreja. El aprendiz la guarda en una caja de fósforos."
 options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]
 mini_game_type = ""
 mini_game_config = {}

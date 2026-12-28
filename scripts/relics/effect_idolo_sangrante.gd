@@ -11,3 +11,9 @@ func get_attack_damage_bonus(card: CardData) -> int:
 	if card.is_sacred():
 		return SACRED_BONUS_DAMAGE
 	return 0
+
+signal latido(combate:Node)
+
+func on_card_played(combat:Node, card:CardData) -> void:
+	if card.is_sacred():
+		latido.emit(combat)

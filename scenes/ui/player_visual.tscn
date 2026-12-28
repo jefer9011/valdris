@@ -1,7 +1,7 @@
 [gd_scene load_steps=11 format=3 uid="uid://b1v2x3y405w6"]
 
 [ext_resource type="Script" path="res://scripts/ui/player_visual.gd" id="1_script"]
-[ext_resource type="PackedScene" uid="uid://c8n6q8n6q8n6q" path="res://scenes/ui/health_bar.tscn" id="2_healthbar"]
+[ext_resource type="PackedScene" path="res://scenes/ui/health_bar.tscn" id="2_healthbar"]
 [ext_resource type="PackedScene" uid="uid://df7n8q8n6q8n6" path="res://scenes/ui/components/sanity_bar.tscn" id="3_sanitybar"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_player"]

@@ -19,6 +19,7 @@ func _ready() -> void:
 	if not capture_dir.is_empty(): DirAccess.make_dir_recursive_absolute(capture_dir)
 	run.call_deferred()
 func run() -> void:
+	await check_camera_entry()
 	Engine.time_scale = 20
 	ProgressionManager.load_progression(98)
 	RunState.reset_run_state();RunState.current_slot = 98
@@ -129,6 +130,7 @@ func run() -> void:
 	for accept in [true, false]:
 		await check_green_relic(accept)
 	print("MAP_UI_RESULT "+JSON.stringify({"checks":checks,"failures":failures}))
+	await AudioManager.prepare_shutdown()
 	get_tree().quit(0 if failures.is_empty() else 1)
 
 func check_green_relic(accept: bool) -> void:
@@ -147,6 +149,11 @@ func check_green_relic(accept: bool) -> void:
 		add_child(map)
 		await frames(30)
 		var offer = map._relic_selection_ui
+		if not reopen and is_instance_valid(offer):
+			for panel in offer._relic_container.get_children():
+				var text=panel.get_node_or_null("Inscripcion")
+				check(text!=null and text.get_content_height()<=text.size.y,"Relic effect fits the inscription")
+				if text:check(text.get_parsed_text().replace("  ","")==panel._relic_data.description,"Relic text preserved")
 		if not reopen:
 			check(is_instance_valid(offer) and offer.visible, "Open pending offer")
 			if not is_instance_valid(offer) or offer._relics_offered.is_empty():
@@ -172,3 +179,27 @@ func check_green_relic(accept: bool) -> void:
 			RunState._clear_memory()
 			check(RunState.load_run_from_slot(98), "Reopen immediately after relic decision")
 			check(RelicManager.active_relics.map(func(r): return r.id) == expected, "Restore exactly the chosen relics")
+
+func check_camera_entry() -> void:
+	# La entrada escalonada dibuja el mapa antes de trazar las rutas.
+	var scroll := ScrollContainer.new()
+	add_child(scroll)
+	var content := Control.new()
+	scroll.add_child(content)
+	var camera := preload("res://scripts/map/camara_mapa.gd").new()
+	camera.montar(scroll)
+	content.add_child(camera)
+	check(not camera.is_processing(), "Camera stays idle before map layout")
+	await frames(2)
+	check(camera.curva == null and camera.tiempo == 0., "Camera waits for the first step")
+	var route := Curve2D.new()
+	route.add_point(Vector2.ZERO)
+	route.add_point(Vector2(300, 150))
+	camera.paso(route, 100.)
+	await frames(3)
+	check(camera.is_processing() and camera.distancia > 0. and camera.scale.x > 1., "Camera follows the first step")
+	camera.restablecer()
+	await frames(2)
+	check(not camera.is_processing() and camera.curva == null and camera.scale == Vector2.ONE and camera.position == Vector2.ZERO, "Camera reset cancels tracking")
+	scroll.queue_free()
+	await frames(1)

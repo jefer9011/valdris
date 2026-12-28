@@ -5,9 +5,9 @@
 
 [sub_resource type="Resource" id="Resource_opt1"]
 script = ExtResource("1_opt")
-option_text = "Leer tu muerte más rápida"
+option_text = "Leer el cierre más breve"
 consequence_text = "-10 Cordura. +15 Vida máxima."
-hidden_twist = "Al menos sabes cómo no morir hoy."
+hidden_twist = "Una línea bastó para clausurar el pabellón. El enfermero que firmó el acta sigue cambiando las sábanas."
 effects = {
 "sanity": -10,
 "max_hp": 15
@@ -17,9 +17,9 @@ mini_game_outcome = ""
 
 [sub_resource type="Resource" id="Resource_opt2"]
 script = ExtResource("1_opt")
-option_text = "Leer tu muerte más lenta"
+option_text = "Leer los cuarenta inviernos"
 consequence_text = "-20 Cordura. Obtienes Hoja Inversa (+1 Fuerza al inicio de cada combate)."
-hidden_twist = "La agonía descrita es hermosa y terrible."
+hidden_twist = "El cierre duró cuarenta inviernos. De tanto pasar las hojas, la piel del lomo ha recuperado el calor."
 effects = {
 "sanity": -20,
 "add_relic": "res://resources/relics/hoja_inversa.tres"
@@ -29,9 +29,9 @@ mini_game_outcome = ""
 
 [sub_resource type="Resource" id="Resource_opt3"]
 script = ExtResource("1_opt")
-option_text = "[LOCURA] Escribir el final tú misma"
+option_text = "[LOCURA] Firmar la última alta"
 consequence_text = "-15 Cordura. +15 Vida. Obtienes Lomo Imposible (+1 Fuerza al inicio de cada combate)."
-hidden_twist = "Tu final no tiene páginas suficientes."
+hidden_twist = "El encuadernador ata el libro con hilo de sutura. En el hospicio empiezan a retirar las tablas de las ventanas."
 effects = {
 "sanity": -15,
 "hp": 15,
@@ -47,8 +47,8 @@ script = ExtResource("2_event")
 music_mood = 1
 id = "la_biblioteca_inversa"
 title = "La Biblioteca Inversa"
-description = "Libros con las páginas en blanco excepto la última. La última página de cada libro describe tu muerte de forma diferente."
-madness_description = "Encuentras un libro donde la última página está en blanco. Solo ese libro. Solo el tuyo."
+description = "Cada hospital de la provincia manda al encuadernador un libro de altas. Él empieza por la última página, donde ya constan la fecha y la causa del cierre."
+madness_description = "Los lomos se contraen cada vez que sale un enfermo. En el libro del hospicio quedan dos camas y una página en blanco."
 options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]
 mini_game_type = ""
 mini_game_config = {}

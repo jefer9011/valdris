@@ -17,11 +17,15 @@ const COLOR_LOCURA   := CombatPalette.MADNESS
 var current_sanity: int = 100
 var max_sanity: int = 100
 
+var transicion:Tween
 func _ready() -> void:
+	var llama=preload("res://scripts/ui/ritual/pulso.gd").montar(sanity_label,"cordura",23.)
+	llama.position=Vector2(1,0)
 	_update_visuals()
 
 func setup(p_current: int, p_max: int) -> void:
-	max_sanity = p_max
+	if transicion:transicion.kill()
+	max_sanity = maxi(1,p_max)
 	current_sanity = p_current
 	_update_visuals()
 
@@ -47,15 +51,16 @@ func _update_visuals() -> void:
 		color = COLOR_MURMULLOS
 		text = "MURMULLOS"
 		
-	bar.color = color
+	bar.color = Color("a65cda")
 	sanity_label.text = "CORDURA  %d/%d · %s" % [current_sanity,max_sanity,text]
 	sanity_label.add_theme_font_size_override("font_size",14)
 	sanity_label.add_theme_color_override("font_color", color)
 
 func _animate_change() -> void:
-	var tween = create_tween().set_parallel(true).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	
-	var target_ratio = float(current_sanity) / float(max_sanity)
-	tween.tween_property(bar, "anchor_right", target_ratio, 0.5)
-	
-	_update_visuals() # Para el color y texto instantáneo, o podrías diferirlo
+	if transicion:transicion.kill()
+	var inicio:=bar.anchor_right
+	_update_visuals()
+	var final:=bar.anchor_right
+	bar.anchor_right=inicio
+	transicion=create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	transicion.tween_property(bar,"anchor_right",final,.45)

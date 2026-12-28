@@ -21,14 +21,16 @@ const NOTAS = {
 }
 const ATLAS = {
 	"portadora":["glass/poses",Rect2(0,0,492,510)], "pesador":["peso/galgo",Rect2()],
-	"descosido":["sastre/poses",Rect2(120,0,305,508)], "espigadora":["eco/gestos",Rect2(38,5,238,319)],
+	"descosido":["sastre/poses",Rect2(120,0,305,508)],
 	"palido":["art/anillo/vigilia_0",Rect2(0,0,448,448)], "jauria":["art/anillo/tinta_0",Rect2(510,510,510,510)],
 	"sabueso_i":["art/anillo/tinta_0",Rect2(1020,510,510,510)],"sabueso_ii":["art/anillo/tinta_0",Rect2(1020,1020,510,510)],
 	"sabueso_iii":["art/anillo/tinta_0",Rect2(0,0,510,510)],"capitan":["art/capitan/idle0_0",Rect2(0,0,672,528)],
 	"bailarin":["art/bailarin/idle0_0",Rect2(0,0,792,576)], "testigo":["art/testigo/idle0",Rect2(0,0,576,576)],
 	"interprete":["art/voz/idle0_0",Rect2(0,0,945,795)],"cosechador":["art/trigo/reposo_0",Rect2(0,0,900,648)],
-	"segador":["art/trigo/reposo_0",Rect2(900,0,900,648)], "coro":["congregacion/coro",Rect2(0,0,1090,724)],
-	"la_congregacion":["congregacion/coro",Rect2(1170,0,1002,724)]
+	"segador":["art/trigo/reposo_0",Rect2(900,0,900,648)], "golpea":["congregacion/coro",Rect2(0,0,1090,724)],
+	"llora":["congregacion/coro",Rect2(1170,0,1002,724)],
+	"coro":["congregacion/manto",Rect2(0,0,877,886)],
+	"la_congregacion":["congregacion/manto",Rect2(0,0,877,886)]
 }
 var retrato := preload("res://scripts/ui/ritual/retrato_vivo.gd").new()
 var hoja := Control.new()
@@ -294,7 +296,13 @@ func _rival(i: int) -> void:
 	var salud := str(modelo.max_health)
 	if not id.begins_with("sabueso_"):
 		for p in modelo.companion_paths: salud += " + " + str(load(p).max_health)
-	datos.text = "%s     /     %s PV" % [B.GRUPOS[B.grupo].to_upper(),salud]
+	datos.text = "%s PV     /     %s" % [salud,B.GRUPOS[B.grupo].to_upper()]
+	var corazon:=datos.get_node_or_null("Corazon") as Control
+	if not corazon:
+		corazon=preload("res://scripts/ui/ritual/pulso.gd").montar(datos,"vida",26)
+		corazon.name="Corazon"
+	var ancho:=datos.get_theme_font("font").get_string_size(datos.text,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
+	corazon.position=Vector2((datos.size.x-ancho)*.5-31,7)
 	historia.text = NOTAS.get(id,modelo.tactical_hint)
 	if historia.text.is_empty(): historia.text = "Primera intención   ·   "+str(modelo.intentions[0].name)
 	for j in flancos.size():

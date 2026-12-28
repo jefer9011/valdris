@@ -83,6 +83,9 @@ func _build() -> void:
 	if faith and combat.has_meta(&"entrada_escalonada"):
 		await get_tree().process_frame
 		if not is_inside_tree(): return
+	if not faith:
+		var rayo=preload("res://scripts/ui/ritual/pulso.gd").montar(ui.energy_container,"energia",31.)
+		rayo.position=Vector2(13,19)
 	if faith:
 		await _folio()
 		if not is_inside_tree(): return
@@ -116,13 +119,6 @@ func _skin_log() -> void:
 func _skin_detail() -> void:
 	ui.detail_overlay.theme = RitualDesign.get_theme()
 	ui.detail_overlay.color = Color(.025,.035,.03,.98)
-	for button in [ui.detail_prev_btn,ui.detail_next_btn]:
-		button_style(button)
-		button.add_theme_font_size_override("font_size",26)
-	var close: Label = ui.detail_overlay.get_node("CloseLabel")
-	close.text = "ESC o clic fuera de la carta para volver al combate"
-	close.add_theme_font_size_override("font_size",18)
-	close.add_theme_color_override("font_color",RitualDesign.MUTED)
 
 func _skin_player() -> void:
 	var player: PlayerVisual = combat.player_visual
@@ -208,11 +204,21 @@ var conviction_help:=""
 var chain_help:=""
 var enemy_round:=false
 
+var _shown_enemy:=false
+var _handoff:Tween
+
 func refresh_turn():
 	if not is_instance_valid(turn_label):return
 	if not faith:
 		turn_label.text="TURNO %02d"%combat.turn_count
 		return
+	if enemy_round!=_shown_enemy:
+		_shown_enemy=enemy_round
+		if _handoff and _handoff.is_valid():_handoff.kill()
+		turn_label.modulate.a=1.
+		if MapRitualDesign.motion_enabled and preload("res://scripts/map/verde.gd").green():
+			_handoff=turn_label.create_tween()
+			_handoff.tween_property(turn_label,"modulate:a",1.,.38).from(.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	turn_label.text="✦   %s   ·   %d   ✦"%["Rival" if enemy_round else "Tu turno",combat.turn_count]
 	turn_label.add_theme_color_override("font_color",Color("ffac92") if enemy_round else Metal.IVORY)
 
@@ -258,7 +264,9 @@ func _folio() -> void:
 	mind.sanity_label.hide()
 	preload("res://scripts/ui/ritual/astro41.gd").mount(mind,"sanity",combat)
 	omen=_caption("☽   Augurio",18,Color("dfc4fd"),Rect2(568,10,156,40),Color.TRANSPARENT,Color.TRANSPARENT)
-	gold_line=_caption("%d oro"%preload("res://scripts/map/verde.gd").gold(),19,ivory,Rect2(160,10,116,40),Color.TRANSPARENT,Color.TRANSPARENT)
+	gold_line=_caption("",19,ivory,Rect2(162,10,104,40),Color.TRANSPARENT,Color.TRANSPARENT)
+	var bolsa=preload("res://scripts/ui/ritual/pulso.gd").fila(gold_line,["oro"])
+	bolsa.set_anchors_and_offsets_preset(Control.PRESET_CENTER,Control.PRESET_MODE_MINSIZE)
 	counters=_caption("",19,ivory,Rect2(1096,10,308,40),Color.TRANSPARENT,Color.TRANSPARENT)
 	spent=_caption("",16,Color("e4d3ff"),Rect2(0,0,78,56),Color("24162ce0"),Color("9874a7"))
 	ui.toggle_log_btn.text="Registro"
@@ -299,6 +307,7 @@ func _folio() -> void:
 		label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		label.add_theme_font_override("font",RitualDesign.heading_font())
 		label.add_theme_font_size_override("font_size",20 if label==ui.energy_label else 17)
+	ui.energy_label.offset_top=34
 	var player:PlayerVisual=combat.player_visual
 	player.panel.custom_minimum_size.y=364
 	player.clea.position=Vector2(140,317)
@@ -399,7 +408,10 @@ func _arrange(view:Vector2) -> void:
 	shade.material.set_shader_parameter("ground",(638.0+margin)/view.y)
 	place(hud.get_node("RitualHeader"),Rect2(0,0,view.x,62))
 	place(heading,Rect2(29,9,192,42))
-	place(turn_label,Rect2(790,10,284,42))
+	place(turn_label,Rect2(view.x*.5-133,10,266,42))
+	turn_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	if counters:
+		place(counters,Rect2(view.x*.5+143,10,304,40))
 	turn_label.add_theme_font_size_override("font_size",21)
 	turn_label.add_theme_font_override("font",RitualDesign.heading_font())
 	turn_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -482,6 +494,8 @@ func bind_encounter() -> void:
 	reading=preload("res://scripts/ui/ritual/lectura.gd").new()
 	hud.add_child(reading)
 	reading.setup(combat)
+	if not reading.chips.is_empty() and is_instance_valid(combat.enemy):
+		combat.enemy.use_intent_medallion()
 	var cisterna=combat.coro52 and RunState.run_metrics.get("cisterna57","")!=""
 	reading.explain(omen,"La cisterna del teatro" if cisterna else "Último augurio",_omen)
 	reading.explain(mind,"Cordura",func():return "%d / %d\n"%[combat.sanity_manager.current_sanity,combat.sanity_manager.max_sanity]+Glosario.sanity_current(combat.sanity_manager.current_sanity))
@@ -489,10 +503,13 @@ func bind_encounter() -> void:
 	reading.explain(faith,"Convicción",func():return conviction_help)
 	reading.explain(counters,"Luz y Heridas",func():return "✦   Luz  %d/3   ·   Juicio la consume.\n◆   Heridas  %d/6   ·   Diezmo las consume.\n%s"%[combat.bv.luz,combat.bv.dolor,chain_help])
 	reading.explain(ui.energy_container,"Energía",func():return "Cada arco representa 1 de Energía. Jugar cartas consume Energía. Se recupera al inicio de cada turno propio.")
-	reading.explain(gold_line,"Anillo Verde",func():return combat.enemy.enemy_data.enemy_name if is_instance_valid(combat.enemy) else "Expedición")
+	reading.explain(gold_line,"Oro",func():return "Monedas disponibles para la botica y los augurios.")
 	hint.hide()
 	relic_heading.hide()
-	if not (combat.witness or combat.captain or combat.dancer or combat.harvest or combat.interpreter or (combat.ring and (combat.ring.pack or combat.ring.has_method("siega") or combat.ring.has_method("hilvan") or combat.ring.has_method("glass_play")))):
+	# La sombra hereda la pintura del encuentro anterior. La entrada diferida
+	# puede llegar aquí después de montar el fondo y su iluminación carmesí.
+	if combat.get("walker"): return
+	if not (combat.witness or combat.captain or combat.dancer or combat.harvest or combat.interpreter or (combat.ring and (combat.ring.pack or combat.ring.has_method("penitente") or combat.ring.has_method("siega") or combat.ring.has_method("hilvan") or combat.ring.has_method("glass_play")))):
 		var light:=preload("res://scripts/ui/ritual/claroscuro.gd").new()
 		light.battle=combat
 		backdrop.add_child(light)

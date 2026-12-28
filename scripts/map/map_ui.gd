@@ -19,8 +19,12 @@ const SANITY_BAR_SCENE = preload("res://scenes/ui/components/sanity_bar.tscn")
 @onready var back_to_menu_button: Button = $UILayer/TopRightUI/BackToMenuButton
 
 const Green=preload("res://scripts/map/verde.gd")
+var miniaturas := preload("res://scripts/map/miniaturas.gd").new()
+var paisaje := preload("res://scripts/map/sonido_carcosa.gd").new()
 var shell: MapRitualShell
+var camara:=preload("res://scripts/map/camara_mapa.gd").new()
 var paths: MapRitualPaths
+var alcanzables := {}
 var _rest_ui: RefugeUI
 var _focused_node: MapNodeData
 var _transitioning := false
@@ -78,7 +82,7 @@ func _ready() -> void:
 		RunState.add_child(loading)
 		loading.prepare()
 		tree_exiting.connect(loading.finish,CONNECT_DEFERRED | CONNECT_ONE_SHOT)
-	_position_scroll_auto()
+	get_tree().process_frame.connect(_position_scroll_auto, CONNECT_ONE_SHOT)
 	if has_meta(&"preparar_salas"):
 		remove_meta(&"preparar_salas")
 		if not is_equal_approx(map_content.custom_minimum_size.x, maxf(800,scroll_container.size.x-12)):
@@ -144,7 +148,10 @@ func _build_ritual_map() -> void:
 	$Background.color = RitualDesign.INK
 	$Background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$UILayer/TopRightUI.hide()
+	add_child(miniaturas)
+	add_child(paisaje)
 	shell = MapRitualShell.new()
+	shell.miniaturas=miniaturas
 	shell.name = "RitualShell"
 	$UILayer.add_child(shell)
 	$UILayer.move_child(shell,0)
@@ -153,7 +160,11 @@ func _build_ritual_map() -> void:
 	shell.exit_requested.connect(_on_back_to_menu_pressed)
 	shell.center_requested.connect(_center_on_position)
 	shell.destination_requested.connect(func(): if _focused_node: _on_node_selected(_focused_node))
-	shell.motion_changed.connect(func(enabled): paths.motion_enabled = enabled;paths.queue_redraw())
+	shell.motion_changed.connect(func(enabled):
+		paths.motion_enabled = enabled
+		if not enabled: camara.restablecer()
+		paths.queue_redraw()
+	)
 	scroll_container.theme = RitualDesign.get_theme()
 	scroll_container.offset_left = 372
 	scroll_container.offset_top = 202
@@ -161,7 +172,14 @@ func _build_ritual_map() -> void:
 	scroll_container.offset_bottom = -92
 	scroll_container.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll_container.follow_focus = true
-	scroll_container.get_v_scroll_bar().value_changed.connect(func(value): if not _transitioning: RunState.map_scroll_pos = value)
+	scroll_container.get_v_scroll_bar().value_changed.connect(func(value):
+		if not _transitioning:RunState.map_scroll_pos=value
+		_actualizar_regreso()
+	)
+	scroll_container.gui_input.connect(func(e):
+		if e is InputEventPanGesture or (e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]):
+			if _scroll_tween:_scroll_tween.kill()
+	)
 	scroll_container.resized.connect(func():
 		if not has_meta(&"preparar_salas"): render_map.call_deferred()
 	)
@@ -176,15 +194,23 @@ func _build_ritual_map() -> void:
 	paths = MapRitualPaths.new()
 	paths.name = "RitualPaths"
 	paths.motion_enabled = shell.motion_enabled
-	map_content.add_child(paths)
-	map_content.move_child(paths,0)
+	camara.montar(scroll_container)
+	map_content.add_child(camara)
+	camara.add_child(paths)
+	paths.pisada.connect(camara.paso)
 
 func _spawn_status_hud() -> void:
 	_health_bar = HEALTH_BAR_SCENE.instantiate()
-	shell.status_stack.add_child(RitualDesign.label("VIDA",12,RitualDesign.MUTED))
+	var cabecera:=HBoxContainer.new()
+	shell.status_stack.add_child(cabecera)
+	var vida:=RitualDesign.label("VIDA",14,RitualDesign.IVORY)
+	vida.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	vida.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	cabecera.add_child(vida)
+	if Green.green():preload("res://scripts/ui/ritual/pulso.gd").fila(cabecera,["oro"])
 	shell.status_stack.add_child(_health_bar)
 	_health_bar.background.color = Color("#2D2420")
-	_health_bar.health_bar.color = Color("#9B5148")
+	_health_bar.health_bar.color = Color("#922239")
 	_health_bar.health_text.add_theme_font_size_override("font_size",17)
 	_sanity_bar = SANITY_BAR_SCENE.instantiate()
 	shell.status_stack.add_child(_sanity_bar)
@@ -213,16 +239,34 @@ func render_map(stagger: bool = false, reuse: bool = false) -> void:
 		if reuse and _is_node_visible(visual.node_data) and map.nodes.has(visual.node_data):
 			previous[visual.node_data] = visual
 		else:
-			map_content.remove_child(visual)
+			camara.remove_child(visual)
 			visual.queue_free()
 	_node_visuals.clear()
 	var max_y := 0.0
 	for node in map.nodes: max_y = maxf(max_y,node.position.y)
 	map_content.custom_minimum_size = Vector2(maxf(800,scroll_container.size.x-12),max_y+180)
 	map_content.size = map_content.custom_minimum_size
+	camara.restablecer()
+	camara.size=map_content.size
 	paths.size = map_content.size
 	_update_node_availability()
-	paths.routes.clear();paths.levels.clear()
+	# Las ramas pueden volver a reunirse. Solo se cierra lo inalcanzable.
+	alcanzables.clear()
+	var pendientes:Array = []
+	for n in map.nodes:
+		if n.is_available and not n.is_visited: pendientes.append(n)
+	while not pendientes.is_empty():
+		var origen:MapNodeData=pendientes.pop_back()
+		if alcanzables.has(origen): continue
+		alcanzables[origen]=true
+		for idx in origen.connections:
+			if idx>=0 and idx<map.nodes.size() and not map.nodes[idx].is_visited:
+				pendientes.append(map.nodes[idx])
+	var actual=map.nodes[RunState.last_visited_node_idx] if RunState.last_visited_node_idx>=0 and RunState.last_visited_node_idx<map.nodes.size() else null
+	# render_map puede ceder varios fotogramas mientras monta las salas.
+	# El dibujo y las pisadas deben seguir viendo únicamente rutas completas.
+	var rutas:Array[Dictionary]=[]
+	var niveles:Array[Dictionary]=[]
 	var columns := {}
 	for node in map.nodes:
 		if not _is_node_visible(node): continue
@@ -231,36 +275,49 @@ func render_map(stagger: bool = false, reuse: bool = false) -> void:
 			if not is_inside_tree(): return
 		if not columns.has(node.column):
 			columns[node.column] = true
-			paths.levels.append({"column":node.column,"y":node.position.y})
+			niveles.append({"column":node.column,"y":node.position.y})
 		for target_idx in node.connections:
 			if target_idx < 0 or target_idx >= map.nodes.size(): continue
 			var target = map.nodes[target_idx]
 			if not _is_node_visible(target): continue
-			paths.routes.append({"from":node,"to":target,"points":MapRitualPaths.curve(_map_position(node),_map_position(target)),"offset":float(node.column)*.13})
+			var recorrida:bool=node.is_visited and target.is_visited
+			var abierta:bool=node==actual and target.is_available and not target.is_visited
+			var cerrada:bool=not recorrida and not abierta and not alcanzables.has(node)
+			rutas.append({"recorrida":recorrida,"abierta":abierta,"cerrada":cerrada,"from":node,"to":target,"points":MapRitualPaths.curve(_map_position(node),_map_position(target)),"offset":float(node.column)*.13})
 		if previous.has(node):
 			var kept = previous[node]
 			kept.modulate.a = 1.0
-			var active: bool = node.is_available and not node.is_visited
-			if active != (kept.button.focus_mode == Control.FOCUS_ALL):
-				kept.update_visuals()
+			kept.selected=node==actual
+			kept.cerrada=not node.is_visited and not alcanzables.has(node)
+			kept.update_visuals()
 			_node_visuals.append(kept)
 			continue
 		var visual = node_visual_scene.instantiate()
-		map_content.add_child(visual)
+		camara.add_child(visual)
 		visual.position = _map_position(node)-Vector2(60,48)
 		visual.selected = map.nodes.find(node) == RunState.last_visited_node_idx
 		visual.controller=get_node_or_null("Mando")
+		visual.cerrada=not node.is_visited and not alcanzables.has(node)
 		visual.setup(node)
 		if Green.green():
-			var z:=Green.mark(node.visual_symbol)
+			var z:=miniaturas.marca(node)
 			visual.glyph.texture=Green.icon(z)
 			visual.caption.text=Green.SHORT.get(z,Green.ROOMS[z][0])
 			visual.button.accessibility_name=Green.ROOMS[z][0]
+		visual.montar_3d(miniaturas)
 		visual.node_selected.connect(_on_node_selected)
 		visual.node_focused.connect(_inspect_node)
 		visual.node_unfocused.connect(func(_data): paths.hover_node = _focused_node;paths.queue_redraw())
 		_node_visuals.append(visual)
-	paths.queue_redraw()
+	paths.posicion=actual
+	paths.entradas.clear()
+	if actual:paths.centro_actual=_map_position(actual)
+	else:
+		for v in _node_visuals:
+			if v.node_data.is_available and not v.node_data.is_visited:
+				paths.entradas.append(_map_position(v.node_data))
+	paths.reconstruir(rutas,niveles)
+	_actualizar_regreso()
 	if shell.motion_enabled and not reuse:
 		_entry_tween = create_tween().set_parallel(true)
 		for i in _node_visuals.size():
@@ -277,8 +334,10 @@ func _update_route_header(column_count: int) -> void:
 	shell.route_progress.text = "TRAMO %02d / %02d" % [mini(column+1,column_count),column_count]
 	shell.enter_button.disabled = _transitioning or _focused_node == null or not _focused_node.is_available or _focused_node.is_visited
 	if Green.green():
-		shell.map_title.text="Anillo Verde   ·   %s   ·   %d oro"%[["Las afueras","El diezmo","El umbral"][mini(2,column/5)],Green.gold()]
+		shell.map_title.text="Anillo Verde   ·   %s"%[["Las afueras","El diezmo","El umbral"][mini(2,column/5)]]
 		if RunState.pacto_grano: shell.map_title.text+="   ·   Deuda"
+		if column==0 and not paths.entradas.is_empty():
+			shell.map_title.text+="    ·    Elige tu entrada"
 
 func _select_next():
 	if _transitioning or not is_inside_tree() or shell.modal.visible:return
@@ -300,47 +359,88 @@ func _select_next():
 		return
 	next_room.button.grab_focus()
 	_inspect_node(next_room.node_data)
-	_scroll_to_node(next_room.node_data,false)
+	_scroll_to_node(paths.posicion if Green.green() and paths.posicion else next_room.node_data,false)
 
 func _map_position(node: MapNodeData) -> Vector2:
 	return Vector2(92 + clampf(node.position.x/1920.0,0,1)*(map_content.custom_minimum_size.x-184),node.position.y)
 
 func _inspect_node(node: MapNodeData) -> void:
+	if _transitioning and (miniaturas.seleccion>=0. or paths.caminando): return
 	_focused_node = node
 	if is_instance_valid(loading) and node.is_available:
 		# Anticipar el relevo de la ruta sin escribir el destino en el mapa.
 		loading.focus(Green.rival_for(node) if Green.green() else node.target_enemy)
 	paths.hover_node = node;paths.queue_redraw()
 	shell.detail_kicker.text = "DESTINO"
+	shell.detail_icon.material=null
 	shell.detail_icon.texture = MapRitualDesign.ICONS[node.type]
 	shell.detail_icon.self_modulate = MapRitualDesign.accent(node.type)
 	shell.detail_title.text = MapRitualDesign.title(node.type)
 	shell.detail_body.text = MapRitualDesign.description(node.type)
-	shell.detail_state.text = "RECORRIDO" if node.is_visited else ("RUTA DISPONIBLE" if node.is_available else "MÁS ADELANTE")
+	shell.detail_state.text = "RECORRIDO" if node.is_visited else ("RUTA DISPONIBLE" if node.is_available else ("MÁS ADELANTE" if alcanzables.has(node) else "RUTA CERRADA"))
 	shell.detail_gate.text = ""
 	if node.sanity_requirement_min > 0: shell.detail_gate.text = "Requiere cordura ≥ %d" % node.sanity_requirement_min
 	elif node.sanity_requirement_max < 100: shell.detail_gate.text = "Requiere cordura ≤ %d" % node.sanity_requirement_max
 	if Green.green():
-		var mark:=Green.mark(node.visual_symbol)
+		var mark:=miniaturas.marca(node)
 		var info:Array=Green.ROOMS[mark]
-		shell.detail_icon.texture=Green.icon(mark)
-		shell.detail_icon.self_modulate=Color("f4d392")
+		shell.detail_icon.texture=preload("res://art/mapa/carcosa/ojo_jefe.res") if node.target_enemy=="res://resources/umbral/bailarin.tres" else Green.icon(mark)
+		shell.detail_icon.self_modulate=Color.WHITE if node.target_enemy=="res://resources/umbral/bailarin.tres" else Color("f4d392")
 		shell.detail_title.text=info[0]
 		shell.detail_kicker.text=info[1].to_upper()
 		shell.detail_body.text=info[2]
+		if node.is_available or node.is_visited:
+			var destino:=Green.rival_for(node)
+			if destino in Green.PENITENTES:
+				var rival:EnemyData=load(destino)
+				shell.detail_title.text=rival.enemy_name
+				shell.detail_kicker.text="ÉLITE DOBLE" if destino==Green.ACOLITOS else "MINIJEFE"
+				shell.detail_body.text=rival.tactical_hint
 		match Green.route(node):
 			"Sello": shell.detail_gate.text="Sello · %d bloqueo · 2 cartas"%[12 if RunState.player_current_sanity>=75 else (4 if RunState.player_current_sanity>=50 else 0)]
 			"Eco": shell.detail_gate.text="Eco · 4ª carta por 8 de cordura"
 	elif node.type == MapNodeData.NodeType.REST and not node.is_visited:
 		shell.detail_body.text += "\nCurar aquí: +%d de vida. También puedes elegir cordura o retirar una carta." % RestRules.healing()
+	for visual in _node_visuals:
+		if visual.node_data==node:
+			miniaturas.observar(visual)
+			if visual.ojo:
+				shell.detail_icon.texture=visual.glyph.texture
+				shell.detail_icon.material=visual.ojo.material
+				shell.detail_icon.self_modulate=Color.WHITE
+			if visual.miniatura:
+				shell.detail_icon.texture=miniaturas.textura("foco")
+				shell.detail_icon.self_modulate=Color.WHITE
+			shell.detail_icon.custom_minimum_size.y=137 if visual.miniatura or visual.ojo else 44
+			break
 	shell.enter_button.disabled = _transitioning or not node.is_available or node.is_visited
 
 func _unlock_map() -> void:
+	camara.restablecer()
+	paths.limpiar_rastro()
+	if miniaturas.seleccion>=0.: _fin_gesto()
 	_transitioning = false
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_select_next.call_deferred()
+	Umbral.desplegar()
+
+func _actualizar_regreso():
+	if not paths or not shell:return
+	var inicio:=paths.posicion==null
+	if inicio and paths.entradas.is_empty():return
+	var y:float=paths.entradas[0].y if inicio else paths.centro_actual.y
+	var objetivo:=_encuadre(y)
+	var lejos:=absf(objetivo-scroll_container.scroll_vertical)>maxf(75.,scroll_container.size.y*.16)
+	var b:=shell.center_button
+	var titulo:=("Volver al inicio" if inicio else "Volver a mi posición") if lejos else ("Entradas" if inicio else "Mi posición")
+	if b.text==titulo:return
+	b.text=titulo
+	b.accessibility_name=titulo
+	b.add_theme_color_override("font_color",Color("ffe6a9") if lejos else RitualDesign.IVORY)
+	b.add_theme_stylebox_override("normal",RitualDesign.box(Color("513519"),Color("e1b674"),1,10) if lejos else StyleBoxEmpty.new())
 
 func _center_on_position() -> void:
+	if _transitioning or not RunState.current_map:return
 	var index := RunState.last_visited_node_idx
 	var node: MapNodeData
 	if index >= 0 and index < RunState.current_map.nodes.size(): node = RunState.current_map.nodes[index]
@@ -348,18 +448,22 @@ func _center_on_position() -> void:
 		for candidate in RunState.current_map.nodes:
 			if candidate.is_available and _is_node_visible(candidate): node = candidate;break
 	if node:
+		# Dar foco a la próxima sala aquí cancelaría el regreso a la actual.
 		_scroll_to_node(node,true)
-		for visual in _node_visuals:
-			if visual.node_data.is_available and not visual.node_data.is_visited:
-				visual.button.grab_focus();break
+
+func _encuadre(y:float)->float:
+	# Dejar a la vista tanto el origen como las salidas del próximo tramo.
+	var alto:=scroll_container.size.y
+	return clampf(y-alto*.68,0.,maxf(0.,map_content.custom_minimum_size.y-alto))
 
 func _scroll_to_node(node: MapNodeData,animated: bool) -> void:
-	var target := clampf(node.position.y-scroll_container.size.y*(.55 if Green.green() else .68),0,maxf(0,map_content.custom_minimum_size.y-scroll_container.size.y))
+	var target:=_encuadre(node.position.y)
 	RunState.map_scroll_pos = target
 	if _scroll_tween: _scroll_tween.kill()
 	if animated and shell.motion_enabled:
-		_scroll_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_scroll_tween.tween_property(scroll_container,"scroll_vertical",int(target),.4)
+		var segundos:=clampf(.34+absf(scroll_container.scroll_vertical-target)/3300.,.38,1.05)
+		_scroll_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_scroll_tween.tween_property(scroll_container,"scroll_vertical",int(target),segundos)
 	else: scroll_container.scroll_vertical = int(target)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -388,8 +492,11 @@ func _is_node_visible(node: MapNodeData) -> bool:
 
 # --- Private Methods ---
 
+func _exit_tree() -> void:
+	if get_tree().process_frame.is_connected(_position_scroll_auto):
+		get_tree().process_frame.disconnect(_position_scroll_auto)
+
 func _position_scroll_auto() -> void:
-	await get_tree().process_frame
 	# Una posición de lectura antigua no debe desplazar la nueva ruta.
 	if not is_inside_tree():return
 	if Green.green():
@@ -444,9 +551,93 @@ func _apply_auto_scroll() -> void:
 
 # --- Signal Handlers ---
 
+const Umbral=preload("res://scripts/ui/ritual/umbral.gd")
 const Omens=preload("res://scripts/map/augurios.gd")
 
+func _confirmar_miniatura(destino: MapNodeData) -> void:
+	var sala := miniaturas.foco
+	if not is_instance_valid(sala) or sala.node_data!=destino or not sala.miniatura: return
+	miniaturas.seleccion=0.
+	sala.queue_redraw()
+	# El filo suena al cerrar la mandíbula. Los otros gestos empiezan con el sonido.
+	var demora := .54 if sala.categoria=="B" and shell.motion_enabled else 0.
+	if demora>0.: await get_tree().create_timer(demora,false).timeout
+	if shell.motion_enabled:
+		var polvo := preload("res://scripts/map/polvo_carcosa.gd")
+		var semilla := Time.get_ticks_usec()
+		polvo.new().emitir(sala.glyph,sala.categoria,semilla)
+		polvo.new().emitir(shell.detail_icon,sala.categoria,semilla)
+	paisaje.confirmar(sala)
+	var portal:bool=sala.categoria=="A" and shell.motion_enabled and DisplayServer.get_name()!="headless"
+	if sala.categoria in ["R","T"] and shell.motion_enabled and DisplayServer.get_name()!="headless":
+		await get_tree().create_timer(.53,false).timeout
+		return
+	if sala.categoria=="E" and destino.type==MapNodeData.NodeType.ELITE and shell.motion_enabled and DisplayServer.get_name()!="headless":
+		# Ya han cedido el mentón y el primer golpe de las campanas.
+		await get_tree().create_timer(.53,false).timeout
+		return
+	# Al morder, conservar el ojo abierto hasta que el velo tome el relevo.
+	if sala.categoria=="B" and destino.type==MapNodeData.NodeType.COMBAT and shell.motion_enabled and DisplayServer.get_name()!="headless":
+		await get_tree().create_timer(.705-demora,false).timeout
+		return
+	await get_tree().create_timer((.52 if portal else 1.19)-demora if shell.motion_enabled else .32,false).timeout
+	if portal: return
+	_fin_gesto()
+
+func _encuadre_fauces() -> Vector3:
+	var sala:=miniaturas.foco
+	if miniaturas.seleccion<0. or not is_instance_valid(sala) or sala.categoria!="E":
+		return Vector3.ZERO
+	var vista:Dictionary=miniaturas.vistas.foco
+	var talla=vista.elite
+	var rect:Rect2=sala.glyph.get_global_rect()
+	var lienzo:=get_viewport_rect().size
+	var escala:float=rect.size.x*talla.scale.x/vista.visor.size.x
+	var punto:=rect.position+rect.size*Vector2(talla.to_global(Vector2(435.,268.)))/Vector2(vista.visor.size)
+	return Vector3(punto.x/lienzo.x,punto.y/lienzo.y,escala/lienzo.x)
+
+func _encuadre_ojo() -> Vector3:
+	var sala:=miniaturas.foco
+	if miniaturas.seleccion<0. or not is_instance_valid(sala) or sala.categoria!="B":
+		return Vector3.ZERO
+	var vista:Dictionary=miniaturas.vistas.foco
+	var talla=vista.combate
+	var rect:Rect2=sala.glyph.get_global_rect()
+	var lienzo:=get_viewport_rect().size
+	var centro:Vector2=(rect.position+rect.size*talla.ojo.global_position/Vector2(vista.visor.size))/lienzo
+	return Vector3(centro.x,centro.y,rect.size.x/(lienzo.x*talla.alto))
+
+func _fin_gesto() -> void:
+	miniaturas.seleccion=-1.
+	if is_instance_valid(miniaturas.foco):
+		miniaturas._actualizar(true)
+		miniaturas.foco.queue_redraw()
+
+func _abrir_estancia(botica:=false):
+	var sala:=miniaturas.foco
+	var origen:=Vector2(.5,.68)
+	if miniaturas.seleccion>=0. and is_instance_valid(sala) and sala.categoria in ["R","T"]:
+		origen=sala.glyph.get_global_rect().get_center()/get_viewport_rect().size
+	var velo=await Umbral.lumbre(origen,botica)
+	if miniaturas.seleccion>=0.: _fin_gesto()
+	return velo
+
+func _pagina(arte:Texture2D, clave:String):
+	var sala:=miniaturas.foco
+	var origen:=Vector2(-1.,-1.)
+	var ancho:=0.
+	var desde_portal:bool=miniaturas.seleccion>=0. and is_instance_valid(sala) and sala.categoria=="A"
+	if desde_portal:
+		var rect:Rect2=sala.glyph.get_global_rect()
+		var centro:=rect.get_center()
+		ancho=rect.size.x/get_viewport_rect().size.x
+		origen=(centro/get_viewport_rect().size).clamp(Vector2.ZERO,Vector2.ONE)
+	var pagina=await Umbral.turn(arte,clave,origen,ancho)
+	if desde_portal: _fin_gesto()
+	return pagina
+
 func _on_node_selected(node_data: MapNodeData) -> void:
+	if Umbral.busy():return
 	if RestRules.has_pending_visit() or (is_instance_valid(_rest_ui) and _rest_ui.visible): return
 	if _transitioning or node_data == null or not RunState.current_map.nodes.has(node_data): return
 	if shell.modal.visible or deck_viewer.visible or (is_instance_valid(codex_ui) and codex_ui.visible): return
@@ -455,9 +646,26 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 	_update_node_availability()
 	if node_data.is_visited or not node_data.is_available or not _is_node_visible(node_data): return
 	_transitioning = true
+	var ultimo_acto:=node_data.target_enemy=="res://resources/umbral/bailarin.tres"
+	if ultimo_acto and shell.motion_enabled and DisplayServer.get_name()!="headless":
+		AudioManager.silenciar_platea()
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP
 	shell.enter_button.disabled = true
-	if not (Green.green() and node_data.column==8 and node_data.visual_symbol=="A"):AudioManager.cue_162("papel")
+	_inspect_node(node_data)
+	if _scroll_tween: _scroll_tween.kill()
+	var ojo=miniaturas.foco.ojo if ultimo_acto and is_instance_valid(miniaturas.foco) else null
+	if ojo:ojo.fijar()
+	await paths.caminar(node_data,paisaje)
+	if shell.motion_enabled and paths.motion_enabled:
+		camara.acercar(_map_position(node_data)-Vector2(0.,18.))
+		if not miniaturas.textura(miniaturas.marca(node_data)):
+			await get_tree().create_timer(.53,false).timeout
+	if ojo and shell.motion_enabled and DisplayServer.get_name()!="headless":
+		await ojo.abrir()
+	if miniaturas.textura(miniaturas.marca(node_data)):
+		await _confirmar_miniatura(node_data)
+	elif not ultimo_acto and (not Green.green() or (node_data.target_enemy.is_empty() and node_data.visual_symbol not in ["A","?","P"])):
+		AudioManager.cue_162("papel")
 	_transition_title.text = Green.ROOMS[Green.mark(node_data.visual_symbol)][0] if Green.green() else MapRitualDesign.title(node_data.type)
 	var omen:Omens
 	var decision:Dictionary
@@ -465,19 +673,21 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 		fade_rect.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		AudioManager.set_context("verde_augurio")
 		var accepted:=false
-		if node_data.visual_symbol=="A" and Omens.ROOMS.has(node_data.column):
+		var key:=Omens.room(node_data.column) if node_data.visual_symbol=="A" else ""
+		if not key.is_empty():
 			omen=Omens.new()
 			add_child(omen)
-			var key:String=Omens.ROOMS[node_data.column]
 			if key=="barca":key=Omens.Shore.next_chapter()
+			var page=await _pagina(Omens.illustration(key),key)
 			omen.show_chapter(key,shell.motion_enabled)
+			if page:page.reveal()
 			decision=await omen.chosen
 			accepted=Omens.apply(key,decision)
 		else:
 			var choice:Array=await _green_choice("A" if node_data.visual_symbol=="?" else node_data.visual_symbol)
 			accepted=not choice.is_empty() and Green.apply(choice)
 		if not accepted:
-			if omen:omen.queue_free()
+			if omen:await Umbral.close_page(omen)
 			AudioManager.set_context("verde_mapa")
 			_unlock_map()
 			return
@@ -500,7 +710,7 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 		if RunState.save_run_to_slot(progression_manager.current_slot)!=OK: push_warning("No se guardó el tramo.")
 		if omen:
 			await omen.conclude(decision)
-			omen.queue_free()
+			await Umbral.close_page(omen)
 		# Confirmar el guardado antes de devolver el foco. Separar del mismo
 		# fotograma el relevo de música y el redibujado de las rutas.
 		if DisplayServer.get_name() != "headless":
@@ -511,12 +721,6 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 		_unlock_map()
 		return
 	
-	if Green.green() and is_instance_valid(loading) and not node_data.target_enemy.is_empty():
-		await loading.preparar_entrada(node_data.target_enemy)
-		if not is_inside_tree():return
-	var fade_tween = create_tween()
-	fade_tween.tween_property(fade_rect, "modulate:a", 1.0, .16 if Green.green() else 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	
 	match node_data.type:
 		MapNodeData.NodeType.COMBAT, MapNodeData.NodeType.BOSS, MapNodeData.NodeType.ELITE:
 			RunState.current_enemy_path = node_data.target_enemy
@@ -526,10 +730,20 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 			RunState.is_in_combat = true
 			RunState.combat_state = {}
 			RunState.save_run_to_slot(progression_manager.current_slot)
-			fade_tween.tween_callback(func(): preload("res://scripts/ui/ritual/umbral.gd").cross(get_tree(),"res://scenes/combat/combat_prototype.tscn"))
+			Umbral.cross(get_tree(),Umbral.BATTLE,loading,_encuadre_ojo(),_encuadre_fauces(),ultimo_acto)
 		MapNodeData.NodeType.REST:
 			RunState.pending_rest_node_idx = RunState.current_map.nodes.find(node_data)
 			RunState.save_run_to_slot(progression_manager.current_slot)
+			var velo=await _abrir_estancia()
+			if velo:
+				_apply_auto_scroll()
+				render_map()
+				_show_refuge()
+				velo.reveal()
+				_unlock_map()
+				return
+			var fade_tween:=create_tween()
+			fade_tween.tween_property(fade_rect,"modulate:a",1.,.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 			fade_tween.tween_callback(_apply_auto_scroll)
 			fade_tween.tween_callback(render_map)
 			fade_tween.tween_callback(_show_refuge)
@@ -537,94 +751,106 @@ func _on_node_selected(node_data: MapNodeData) -> void:
 			fade_tween.tween_callback(_unlock_map)
 		MapNodeData.NodeType.EVENT:
 			RunState.save_run_to_slot(progression_manager.current_slot)
-			AudioManager.play("lore_reveal")
-			fade_tween.tween_callback(_apply_auto_scroll)
-			fade_tween.tween_callback(render_map)
-			fade_tween.tween_property(fade_rect, "modulate:a", 0.0, .02 if RunState.letania else 0.4)
-			fade_tween.tween_callback(func():
-				_unlock_map()
-				_show_event_modal()
-			)
+			await _show_event_modal("",true)
+			_unlock_map()
 
 signal green_picked(option:Array)
+const Pliego = preload("res://scripts/ui/ritual/pliego.gd")
+const LAMINAS = {
+	"R":"hoguera","T":"botica","P":"umbral_deuda","A":"umbral_diezmo",
+	"Q":"mercader_susurros","X":"umbral_diezmo","Y":"el_pozo_de_voces","Z":"campana"
+}
 func _green_choice(z:String)->Array:
+	var illustrated:=z in ["A","P"]
+	var page
+	var visits=0
+	for node in (RunState.current_map.nodes if RunState.current_map else []):
+		if node.is_visited and node.visual_symbol==z:visits+=1
+	# Mismo lugar al reabrir, otro refugio o botica al completar una visita. No se usa el azar de combate.
+	var variant:=posmod(int(RunState.run_metrics.get("green_seed",0))+visits,3)
+	var plate:String=["botica","botica_polilla","botica_agua"][variant] if z=="T" else LAMINAS.get(z,"umbral_diezmo")
+	if z=="R":
+		plate=["hoguera","hoguera_campana","hoguera_barca"][variant]
+	var print_art:Texture2D=load("res://art/events/%s.png"%plate)
+	if z in ["R","T"]:page=await _abrir_estancia(z=="T")
+	elif illustrated:page=await _pagina(print_art,z)
 	var layer:=CanvasLayer.new()
 	layer.layer=85
 	add_child(layer)
 	var shade:=ColorRect.new()
-	shade.color=Color("#09060bcc")
+	shade.color=Color("080709ee")
 	layer.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel:=PanelContainer.new()
 	shade.add_child(panel)
-	panel.add_theme_stylebox_override("panel",RitualDesign.panel_style())
-	var illustrated:=z in ["A","P"]
-	if illustrated:
-		var grain:=preload("res://scripts/combat/mies.gd").new()
-		grain.omen=true
-		shade.add_child(grain)
-		shade.move_child(grain,0)
-	panel.custom_minimum_size.x=1280 if illustrated else 900
-	preload("res://scripts/ui/ritual/journal.gd").frame(panel,42)
+	var accent:Color=Color("ecaa69") if z=="R" else Pliego.GOLD
+	Pliego.frame(panel,accent)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	panel.grow_horizontal=Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical=Control.GROW_DIRECTION_BOTH
-	var stack:=VBoxContainer.new()
-	stack.theme=RitualDesign.get_theme()
-	stack.add_theme_constant_override("separation",18)
 	var row:=HBoxContainer.new()
 	panel.add_child(row)
-	row.add_theme_constant_override("separation",40)
-	if illustrated:
-		var picture:=TextureRect.new()
-		picture.texture=preload("res://art/events/umbral_deuda.png") if z=="P" else preload("res://art/events/umbral_diezmo.png")
-		picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		picture.custom_minimum_size=Vector2(404,560)
-		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		row.add_child(picture)
-		picture.modulate.a=0.15
-		picture.create_tween().tween_property(picture,"modulate:a",1.0,0.38)
-	row.add_child(stack)
-	stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	stack.alignment=BoxContainer.ALIGNMENT_CENTER
+	var picture:=TextureRect.new()
+	picture.texture=print_art
+	var stack:VBoxContainer=Pliego.side(row,picture,plate if z in ["T","R"] and variant!=0 else z,shell.motion_enabled)
 	var info:Array=Green.ROOMS[z]
-	stack.add_child(RitualDesign.label("ANILLO VERDE     ·     %d ORO     ·     %d VIDA     ·     %d CORDURA"%[Green.gold(),RunState.player_current_health,RunState.player_current_sanity],18,RitualDesign.GOLD))
-	var titles:={"A":"El último diezmo","P":"La deuda del grano","T":"La botica del camino"}
-	stack.add_child(RitualDesign.label(titles.get(z,info[0]),48,Color("ffdf9e"),true))
-	var story:=RitualDesign.label(info[4] if info.size()>4 else info[2],22)
-	if z=="A": story.text="Entre las espigas, un libro abierto registra los nombres de quienes aún no han nacido."
-	if z=="P": story.text="Alguien ha llenado los sacos con dientes de oro. Una voz promete devolverle a Clea todo lo que entregue."
-	story.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	stack.add_child(story)
-	var scroll:=ScrollContainer.new()
-	stack.add_child(scroll)
+	var titles={"A":"El último diezmo","P":"La deuda del grano","R":"Las manos del rescoldo","T":"La botica del camino"}
+	var tags={"R":"R E F U G I O","T":"B O T I C A","A":"A U G U R I O","P":"P A C T O"}
+	var tale:String=info[4] if info.size()>4 else info[2]
+	match z:
+		"R": tale="Alguien ha dejado dos taburetes junto al fuego. Acercas uno. Desde el otro lado de la lumbre, el segundo raspa la piedra.\n\nEn las manos del santo duerme una cara de humo."
+		"T": tale="La boticaria pesa el incienso con el velo echado. Al pedirle algo para el olvido, te acerca un frasco de miel.\n\nEl diente del fondo tiene la misma mella que el tuyo."
+		"A": tale="Los cobradores han salido a comer. Una mujer calca el registro del diezmo en cera. En la página de mañana ya figura tu nombre."
+		"P": tale="Los molineros prestan grano a cambio de la primera medida de cada remedio. Sobre la mesa hay un saco abierto y una balanza con dientes de oro."
+	if z=="R" and variant==1:
+		titles.R="La hora de las brasas"
+		tale="Del bronce cuelga una llama. Otra sube de la hoguera a buscarla. Cuando se rozan, te castañean los dientes.\n\nAbajo, en el pueblo, se apaga una ventana."
+		if visits>=3:tale="Has envuelto la cuerda en tu manto para que la campana calle. Las llamas se tocan.\n\nLa última luz del pueblo se apaga dentro de tu boca."
+	elif z=="R" and variant==2:
+		titles.R="El paso del barquero"
+		tale="Pones las botas a secar junto a la barca. En el agua, un hombre apoya la pértiga en el fondo.\n\nLe haces sitio en el banco. El reflejo niega con la cabeza."
+		if visits>=3:tale="Las botas siguen donde las dejaste, llenas de agua hasta el borde. En la barca hay sitio para dos.\n\nEsta vez eres tú quien sostiene la pértiga en el reflejo."
+	elif visits>=3 and z=="R":
+		tale="Esta vez los dos taburetes están juntos. En la ceniza se distinguen las huellas de unos pies descalzos.\n\nEmpiezan bajo tu asiento y terminan dentro del fuego."
+	if visits>=3 and z=="T":
+		tale="La boticaria te reconoce por los dientes. Antes de que le pidas nada, aparta un frasco vacío.\n\nEn la tapa ha grabado tu nombre."
+	if z=="T" and variant==1:
+		titles.T="El boticario del puente"
+		tale="El buhonero abre un cajón con la punta de la uña. Hay una polilla dorada sobre el terciopelo.\n\n«Para dormir, un ala. Para olvidar, las dos»."
+		if visits>=3:tale="El cajón está vacío. El buhonero se inclina hacia tu oído.\n\n«Todavía la oigo batir las alas»."
+	elif z=="T" and variant==2:
+		titles.T="La botica del aljibe"
+		tale="La mujer de la venda escurre las raíces sobre un cuenco de latón. Le preguntas cuánto cuesta el remedio.\n\nSu reflejo levanta los ojos y te mira la bolsa."
+		if visits>=3:tale="La mujer sigue retorciendo el lino. La del agua se lleva un dedo a los labios.\n\nEsta vez la venda la llevas tú."
+	Pliego.heading(stack,"ANILLO VERDE     /     "+tags.get(z,"U M B R A L"),titles.get(z,info[0]),tale,accent,shell.motion_enabled)
 	var list:=VBoxContainer.new()
-	scroll.add_child(list)
-	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation",8)
-	scroll.follow_focus=true
+	stack.add_child(list)
+	list.add_theme_constant_override("separation",6)
 	var opts:=Green.choices(z)
-	scroll.custom_minimum_size.y=mini(470,opts.size()*94)
 	var first:Button
 	for option in opts:
 		var btn:=Button.new()
 		var parts:=str(option[0]).split(" · ",true,1)
-		btn.text=parts[0]+("\n"+parts[1] if parts.size()>1 else "")
-		btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		btn.custom_minimum_size.y=78
-		btn.theme_type_variation="RitualChoice"
-		btn.add_theme_font_override("font",RitualDesign.heading_font())
-		btn.add_theme_font_size_override("font_size",20)
-		btn.add_theme_stylebox_override("normal",RitualDesign.box(Color("241815"),Color("805e39"),1,10))
-		btn.add_theme_stylebox_override("hover",RitualDesign.box(Color("48261d"),Color("ffdb91"),2,10))
-		btn.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		btn.disabled=Green.gold()+option[3]<0 or (option[4]=="pact" and RunState.pacto_grano)
-		preload("res://scripts/ui/ritual/journal.gd").choice(btn,parts[0],parts[1] if parts.size()>1 else "")
-		btn.text=""
+		var label:String={"heal":"Acercar las manos","sanity":"Rezar en voz baja","balm":"Bálsamo de la casa","incense":"Incienso de vigilia","skip":"Seguir de largo"}.get(option[4],parts[0])
+		var note:String=parts[1] if parts.size()>1 else "Conserva tu oro"
+		if option[4] in ["heal","balm","incense","sanity"]:
+			var health:bool=option[1]>0
+			var room:int=RunState.player_max_health-RunState.player_current_health if health else RunState.player_max_sanity-RunState.player_current_sanity
+			var gain:=mini(room,option[1] if health else option[2])
+			var resource:="vida" if health else "cordura"
+			var price:String=("%d oro · "%(-option[3])) if option[3]<0 else ""
+			var antes:int=RunState.player_current_health if health else RunState.player_current_sanity
+			note=price+("+%d %s · %d → %d"%[gain,resource,antes,antes+gain] if gain>0 else resource.capitalize()+" al máximo")
+		if option[4]=="remove":note="40 oro · Retira una copia de la carta que elijas"
+		if btn.disabled:note+="   ·   "+("Pacto sellado" if option[4]=="pact" else "Falta oro")
+		Pliego.choice(btn,label,note,accent,option[4])
 		if option[4]=="remove":btn.pressed.connect(_pick_removal.bind(option,layer))
 		else:btn.pressed.connect(green_picked.emit.bind(option))
 		list.add_child(btn)
+		if option[4] in ["wax","pact"]:
+			var carta=preload("res://resources/letania/cera.tres") if option[4]=="wax" else preload("res://resources/letania/ofrenda.tres")
+			preload("res://scripts/ui/ritual/carta_citada.gd").asociar(btn,carta)
 		if not first and not btn.disabled: first=btn
 	var back:=Button.new()
 	back.text="Volver al mapa"
@@ -634,10 +860,18 @@ func _green_choice(z:String)->Array:
 	back.custom_minimum_size.y=46
 	back.pressed.connect(green_picked.emit.bind([]))
 	stack.add_child(back)
-	(first if first else back).grab_focus()
+	preload("res://scripts/ui/ritual/foco_eleccion.gd").preparar((first if first else back))
+	if page:page.reveal()
+	elif shell.motion_enabled:
+		panel.modulate.a=0.
+		panel.create_tween().tween_property(panel,"modulate:a",1.,.28)
 	var picked:Array=await green_picked
-	AudioManager.cue_162("papel")
-	layer.queue_free()
+	if picked.size() > 4 and picked[4] == "remove":
+		AudioManager.folio("ceniza")
+	else:
+		AudioManager.cue_162("papel")
+	if illustrated or z in ["R","T"]:await Umbral.close_page(layer)
+	else:layer.queue_free()
 	return picked
 
 ## Elige y confirma la carta que se olvida. Cancelar devuelve al menú de la botica.
@@ -701,7 +935,8 @@ func _confirm_removal(card:CardData,menu:CanvasLayer) -> int:
 	preview.card_data=card
 	preview.view_mode=CardVisual.ViewMode.REWARD
 	preview.update_sanity_values(RunState.player_current_sanity,0)
-	preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	preview.mouse_filter=Control.MOUSE_FILTER_PASS
+	preload("res://scripts/ui/gallery_hover.gd").attach(preview)
 	var note:=RitualDesign.label("Se retira una copia de tu mazo. No podrás recuperarla en esta expedición.",20)
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size.x=520
@@ -720,8 +955,9 @@ func _confirm_removal(card:CardData,menu:CanvasLayer) -> int:
 		b.pressed.connect(removal_answer.emit.bind(entry[1]))
 		row.add_child(b)
 		buttons.append(b)
-	buttons[0].grab_focus()
+	preload("res://scripts/ui/ritual/foco_eleccion.gd").preparar(buttons[0])
 	var answer:int=await removal_answer
+	if answer != 1: AudioManager.folio("volver")
 	overlay.queue_free()
 	return answer
 
@@ -757,16 +993,13 @@ func _get_codex_ui() -> CodexUI:
 	return codex_ui
 
 func _on_back_to_menu_pressed() -> void:
-	if _transitioning: return
+	if _transitioning or Umbral.busy(): return
 	_transitioning = true
 	_transition_title.text = "La ciudad espera"
 	RunState.save_run_to_slot(progression_manager.current_slot)
 	ProgressionManager.save_progression()
 	
-	var fade_tween = create_tween()
-	fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP
-	fade_tween.tween_property(fade_rect, "modulate:a", 1.0, .16 if Green.green() else 0.6)
-	fade_tween.tween_callback(func(): get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn"))
+	Umbral.cross(get_tree(),Umbral.MENU)
 
 
 # === Relic Bar ===
@@ -789,6 +1022,8 @@ func _render_relics() -> void:
 	shell.relic_stack.add_child(grid)
 	for relic in RelicManager.active_relics:
 		var button := MapRitualDesign.button("",relic.icon if relic.icon else preload("res://art/ui/map/relic.svg"))
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		button.add_theme_constant_override("icon_max_width",36)
 		button.custom_minimum_size = Vector2(46,46)
 		button.add_theme_stylebox_override("normal",RitualDesign.box(RitualDesign.STONE,RitualDesign.BRONZE,1,5))
 		button.add_theme_stylebox_override("hover",RitualDesign.box(RitualDesign.STONE,RitualDesign.GOLD,1,5))
@@ -803,6 +1038,8 @@ func _inspect_relic(relic: RelicData) -> void:
 	_focused_node = null
 	paths.hover_node = _focused_node;paths.queue_redraw()
 	shell.detail_kicker.text = "RELIQUIA"
+	shell.detail_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	shell.detail_icon.material=null
 	shell.detail_icon.texture = relic.icon if relic.icon else preload("res://art/ui/map/relic.svg")
 	shell.detail_icon.self_modulate = RitualDesign.IVORY
 	shell.detail_title.text = relic.relic_name
@@ -849,7 +1086,7 @@ func _on_relic_visibility_changed() -> void:
 
 # === Modal de Evento Narrativo ===
 
-func _show_event_modal(event_id: String = "") -> void:
+func _show_event_modal(event_id: String = "",travel:=false) -> void:
 	if not is_instance_valid(_event_ui):
 		_event_ui = event_ui_scene.instantiate()
 		$UILayer.add_child(_event_ui)
@@ -867,7 +1104,13 @@ func _show_event_modal(event_id: String = "") -> void:
 			event = EventPoolManager.get_random_event()
 
 	if event:
+		var page
+		if travel:
+			page=await _pagina(event.illustration,event.id)
+			_apply_auto_scroll()
+			render_map()
 		_event_ui.show_event(event)
+		if page:page.reveal()
 	else:
 		push_error("MapUI: No se encontraron eventos en EventPoolManager!")
 

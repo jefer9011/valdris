@@ -73,9 +73,15 @@ func run() -> void:
 	card.set_conviction_discount(true, 0)
 	var center := card.get_global_rect().get_center()
 	center.y = minf(center.y, get_viewport().get_visible_rect().size.y - 65)
+	var previous_speed := Engine.time_scale
+	Engine.time_scale = 1.0
 	move(center)
-	await frames(12)
+	await get_tree().create_timer(UITokens.HOVER_DELAY_CARD * .5).timeout
 	check(card.is_hovered and not card.is_locked, "Mouse reaches the actual card in hand")
+	check(is_zero_approx(card.glow_node.modulate.a),"Unavailable card stays unlit during hover")
+	check(combat.active_tooltips.is_empty(), "Card hover precedes help")
+	await get_tree().create_timer(UITokens.HOVER_DELAY_CARD).timeout
+	Engine.time_scale = previous_speed
 	check(combat.active_tooltips.size() >= 2, "No lore required for keyword help")
 	var bounds := get_viewport().get_visible_rect()
 	for tip in combat.active_tooltips:
@@ -153,6 +159,8 @@ func run() -> void:
 	deck.close()
 	await frames(16)
 	var results: CombatResultsUI = combat.results_ui
+	# Observar la continuación automática sin cambiar de escena en esta prueba.
+	results.continue_pressed.disconnect(combat._on_victory_continue)
 	results.show_victory(pile, 100, 0, 0)
 	for reward in results.cards_container.get_children():
 		reward.inspection_requested.connect(combat._show_card_detail)
@@ -167,6 +175,7 @@ func run() -> void:
 	button(MOUSE_BUTTON_LEFT, true)
 	button(MOUSE_BUTTON_LEFT, false)
 	check(results.selected_card == data, "Explicit left click can still claim the reward")
+	await results.continue_pressed
 	combat.queue_free()
 	await frames(16)
 	print("INTERACTION_RESULT ", JSON.stringify({"checks":checks,"failures":failures}))

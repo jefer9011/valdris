@@ -33,6 +33,11 @@ func run() -> void:
 			visor.rivales[i].grab_focus()
 			var id: String = B.INDICE[g][i]
 			await get_tree().process_frame
+			if id=="coro":
+				await get_tree().process_frame
+				var mascaras=visor.retrato.actor.mascaras
+				check(not mascaras.primera_lectura and mascaras.t>0., "Animación de La Congregación")
+				check(mascaras.rostros.size()==7 and mascaras.rostros.all(func(cara:Transform2D): return cara.origin!=Vector2.ZERO), "Siete máscaras dibujadas")
 			check(visor.nombre.text == B.titulo(id) and visor.figura.texture != null,id)
 			check(visor.nombre.size.x<925 and visor.historia.size.y<149 and visor.rivales[i].size.x<455,"Tamaño "+id+" "+str(visor.historia.size)+" "+str(visor.rivales[i].size))
 			if id in ["portadora","espigadora","pesador","coro","capitan","descosido","jauria","el_insepulto","sabueso_ii","interprete","testigo","bailarin","cosechador","palido"]: foto(id)

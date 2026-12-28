@@ -290,7 +290,10 @@ func _process(delta: float) -> void:
 		iris.set_shader_parameter("apertura",(1.-closed)*(1.-.95*sin(PI*impact/.38)))
 	else:
 		material=engraving
-		frame=mini(int(elapsed/duration*count),count-1)
+		var paso:=elapsed/duration
+		if clip.begins_with("chant") or clip=="weak":
+			paso=preload("res://scripts/combat/compas.gd").pose(paso,.66,0.,.45 if not cut else .21)
+		frame=mini(int(paso*count),count-1)
 	satellites.advance(self,delta)
 	abyss.modulate.a = move_toward(abyss.modulate.a,0.66 if battle.sanity_manager.current_sanity < 25 else 0.0,delta)
 	title.visible = false

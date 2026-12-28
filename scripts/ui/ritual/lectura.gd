@@ -14,8 +14,8 @@ func setup(combat):
 	mouse_filter=MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	is_pack=c.ring!=null and c.ring.pack
-	if c.ring or c.captain or c.witness or c.dancer or c.coro52:
-		for i in (3 if is_pack else 1):
+	if c.ring or c.captain or c.witness or c.dancer or c.coro52 or c.walker:
+		for i in (3 if is_pack else 2 if c.ring and c.ring.has_method("golpe_gemelo") else 1):
 			var chip:=Control.new()
 			add_child(chip)
 			chip.name="Intent"+str(i)
@@ -33,6 +33,7 @@ func explain(node:Control,title:String,content:Callable):
 	if not node is Button:node.focus_mode=FOCUS_ALL
 
 func _source(_i:int):
+	if c.walker:return c.walker
 	if c.coro52:return c.coro52
 	return c.ring if c.ring else (c.captain if c.captain else (c.dancer if c.dancer else c.witness))
 
@@ -59,13 +60,17 @@ func _entry(i:int)->Dictionary:
 	elif key.type in ["ATTACK","BLOCK","SANITY_ATTACK"]:
 		text+="  "+str(m.get_intent_value(key))
 	if key.type=="BLOCK" and not hidden:col=CombatPalette.BLOCK
-	if c.witness:
+	if c.walker:
+		details=m.enemy_data.tactical_hint
+	elif c.witness:
 		details=a.info.text
 		col=a.COLORS[a.phase]
 		text=a.info.text.get_slice("\n",0)
 		details=details.trim_prefix(text).strip_edges()
 	elif c.interpreter:
 		details=a.detail.text+"\n\n"+a.echo_label.text
+	elif c.harvest and a.has_method("lectura_segador"):
+		return a.lectura_segador(m,key,col)
 	elif c.harvest:
 		match m.current_intention_index % 4:
 			0: details="Desde el quinto turno, Segar inflige +3 de daño."
@@ -73,9 +78,8 @@ func _entry(i:int)->Dictionary:
 			2: details="Sin Atadura, Cosechar pierde su bonificación."
 			3: details="El Cosechador prepara la siguiente siega."
 		if m.current_intention_index % 4 == 2 and a.bound > 0:
-			var bonus := (10 if m.enemy_data.max_health == 74 else 14) if a.exposed else 7
+			var bonus := 14 if a.exposed else 7
 			details="Atadura · +%d de daño incluido en Cosechar."%bonus
-		if m.enemy_data.max_health == 74: details+="\nCon 37 de vida o menos, sus ataques infligen +5 de daño."
 	elif c.captain or c.dancer:
 		text=a.action.text
 		details=a.detail.text
@@ -91,6 +95,18 @@ func _entry(i:int)->Dictionary:
 	elif key.type=="BUFF":icon="star"
 	elif not str(key.type).begins_with("ATTACK"):icon="curse"
 	if not hidden:
+		if a.has_method("golpe_gemelo"):
+			if key.type=="CHANNEL":return {"value":"✦","ancho":96,"icon":"star","text":text,"color":col,"title":text,"detail":key.description,"hidden":false}
+			var valor:int=m.get_intent_value(key)
+			if key.name=="Tres campanadas":
+				return {"value":"%d → %d → %d"%[valor,valor,valor],"ancho":208,"icon":icon,"text":text,"color":col,"title":text,"detail":"Filo → Incienso → Nebulosa. Rompe el sello para reducir la respuesta a un golpe de 5.","hidden":false}
+			var doble:bool=key.type=="ATTACK_MULTI"
+			var nombre := "El Filo" if i==0 else "Brasa"
+			var titulo := nombre if key.name == nombre else nombre + " · " + str(key.name)
+			var orden:String="Incensario → Filo" if key.name=="Rito Cruzado" else "Filo → Incensario"
+			return {"value":"%d → %d"%[valor,valor] if doble else str(valor),"ancho":157 if doble else 96,
+				"icon":icon,"text":text,"color":col,"title":titulo,
+				"detail":orden+"\nCada impacto consume Bloqueo por separado." if doble else key.description,"hidden":false}
 		if a.has_method("siega"):
 			var extra:="Con tres, la próxima acción empieza con una siega de 8. Cada ataque siembra una espiga y cada impacto que quita vida añade otra. El Bloqueo perfecto resta una."
 			if key.has("sweep"):
@@ -130,6 +146,7 @@ func _entry(i:int)->Dictionary:
 	return {"value":-1 if hidden else m.get_intent_value(key),"icon":icon,"text":text,"color":col,"title":(text if c.witness else m.enemy_data.enemy_name+"  ·  "+text),"detail":details,"hidden":hidden}
 
 func _panel(i:int)->Rect2:
+	if c.walker:return Rect2(c.walker.feet().x-91.,74.,230.,56.)
 	if c.coro52:return Rect2(c.coro52.axis()-420.,95.,180.,56.)
 	if c.ring:return c.ring.panel(i)
 	var a=_source(i)
@@ -195,7 +212,7 @@ func _process(dt:float):
 		var chip:=chips[i]
 		var m=_model(i)
 		var a=_source(i)
-		chip.visible=is_instance_valid(m) and m.current_health>0 and a.visible
+		chip.visible=is_instance_valid(m) and m.current_health>0 and a.visible and (not c.walker or c.walker.rise>=.98)
 		if not chip.visible:continue
 		var entry:=_entry(i)
 		var span:=Vector2(56 if entry.hidden else entry.get("ancho",96),56)
@@ -208,6 +225,7 @@ func _process(dt:float):
 		var foot:Vector2=rect.end if c.coro52 else a.origin()+Vector2(a.SIZE*.5,a.SIZE*.93) if c.witness else (a.feet(i) if c.ring else a.feet())
 		var width:=158 if is_pack else 170
 		var area:=Rect2(foot.x-width,rect.end.y,width*2,foot.y+62-rect.end.y)
+		if a.has_method("golpe_gemelo"):area=Rect2(foot.x-135,rect.end.y,270,foot.y+62-rect.end.y)
 		if c.witness:area=Rect2(foot.x-202,86,404,618)
 		if c.coro52:area=rect.grow_individual(0,0,0,26 if entry.rito!="" else 0)
 		if rect.has_point(cursor) or area.has_point(cursor) or chip.has_focus():
@@ -226,6 +244,8 @@ func _process(dt:float):
 			previous.queue_redraw()
 			TooltipManager.dismiss(previous)
 		previous=active
+		if c.ring and c.ring.has_method("golpe_gemelo"):
+			c.ring.foco_lectura = chips.find(active) if active else -1
 		if active: active.queue_redraw()
 		last_content=""
 	if not active: return
@@ -239,7 +259,25 @@ func _process(dt:float):
 		var entry:Dictionary = active.get_meta("entry")
 		var model = _model(index)
 		info.kind = "intent"
+		if is_pack:
+			info.sabueso = index
+			info.figura = c.ring
+		elif c.walker and c.walker.poses.body:
+			info.figura = c.walker.poses.body
+		elif c.ring and c.ring.has_method("balanced"):
+			info.figura = c.ring.skin_node
+		elif c.coro52:
+			info.figura = c.coro52.masks
+		elif not (c.ring and c.ring.has_method("golpe_gemelo")):
+			info.figura = _source(index)
+		if c.ring and c.ring.has_method("golpe_gemelo"):
+			info.lado_acolito = -1 if index == 0 else 1
+		for vecino in chips:
+			if vecino != active and vecino.is_visible_in_tree():
+				info.otras_intenciones.append(vecino.get_global_rect().grow(4.))
 		info.accent = entry.color
+		info.insignia = "" if entry.hidden else entry.icon
+		if not entry.get("rito", "").is_empty(): info.pie_intencion = 28.
 		if c.interpreter:
 			info.title = model.enemy_data.enemy_name
 			var a = c.interpreter

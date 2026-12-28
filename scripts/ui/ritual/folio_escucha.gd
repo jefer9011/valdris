@@ -109,7 +109,7 @@ func abrir(titulo: String, relato: String, respuestas: Array, deuda: Dictionary,
 	for i in respuestas.size():
 		_opcion(respuestas[i],i)
 	_enlazar()
-	opciones[0].grab_focus()
+	preload("res://scripts/ui/ritual/foco_eleccion.gd").preparar(opciones[0])
 	lienzo.modulate.a = .35
 	create_tween().tween_property(lienzo,"modulate:a",1.,.24)
 	set_process(true)
@@ -269,7 +269,7 @@ func _responder(i: int) -> void:
 		opciones.clear()
 		_opcion("Ver el rescate",0)
 		_enlazar()
-		opciones[0].grab_focus()
+		preload("res://scripts/ui/ritual/foco_eleccion.gd").preparar(opciones[0])
 	elif pagina == 9 and i == 1:
 		_salir()
 	else:
@@ -297,5 +297,5 @@ func _input(event: InputEvent) -> void:
 func _salir() -> void:
 	cerrado = true
 	hide()
-	volver.grab_focus()
+	if is_instance_valid(volver):volver.grab_focus()
 	queue_free()

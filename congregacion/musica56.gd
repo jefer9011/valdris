@@ -11,7 +11,7 @@ var prueba_fx=false
 var fase=false
 var nombre_hasta=-1.
 
-func iniciar():
+func iniciar(desde_agua:bool=false):
 	for archivo in ARCHIVOS:
 		var pista:AudioStreamOggVorbis=load("res://congregacion/audio/"+archivo+".ogg").duplicate()
 		pista.loop=true
@@ -22,7 +22,7 @@ func iniciar():
 		canal.volume_db=-80.
 		add_child(canal)
 		canales.append(canal)
-	niveles(.36)
+	niveles(1.18 if desde_agua else .36)
 
 func volumen(canal,db):
 	fundido.tween_property(canal,"volume_linear",0. if prueba_fx or db< -70. else db_to_linear(db),fundido_duracion)

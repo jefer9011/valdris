@@ -50,7 +50,7 @@ func probar() -> void:
 			testigos.revisar()
 			await tic(5)
 			testigos.original.active_seconds=RunState.run_metrics.active_seconds
-	ver(testigos.fallos==0 and numero==34,"Tres ranuras intactas en los 34 duelos")
+	ver(testigos.fallos==0 and numero==36,"Tres ranuras intactas en los 36 duelos")
 	testigos.free()
 	AudioManager.stop_all()
 	print("FIN157 ",total," ",fallos)

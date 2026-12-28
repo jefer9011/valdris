@@ -1,5 +1,7 @@
 extends RelicEffect
 ## Dos legados por voto. El estado de cada uso pertenece al combate, nunca al recurso.
+signal puerta_cerrada(combate: Node)
+
 @export var key: String
 const TRIGGERS := {
 	"espuela":[], "campana":[],
@@ -25,6 +27,8 @@ func _pay_life(c:Node) -> void:
 
 func _record(c:Node, detail:String) -> void:
 	c.bv.relic_uses[key] = 1
+	if key in ["clavo","tizon","huso","azogue"] and c.has_signal("legado_activado"):
+		c.emit_signal("legado_activado",key)
 	var item:RelicData = RelicPoolManager.all_relics["verde_"+key]
 	c.log_event(item.relic_name+" · "+detail,"RELIC")
 
@@ -48,12 +52,15 @@ func get_attack_damage_bonus(card:CardData) -> int:
 
 func on_card_played(c:Node, card:CardData) -> void:
 	if not RunState.letania or c.player_current_health<=0: return
+	if key=="lengua" and card.id=="bv_pira" and c.has_signal("legado_activado"):
+		c.emit_signal("legado_activado",key)
 	if c.bv.relic_uses.has(key) or card.id not in TRIGGERS[key]: return
 	match key:
 		"sello":
 			_pay_life(c)
 			c.gain_block(5)
 			_record(c,"+5 bloqueo · sacrificio")
+			puerta_cerrada.emit(c)
 		"clavo","tizon":
 			var guard := 5 if key=="clavo" else 4
 			var price := 6 if key=="clavo" else 7

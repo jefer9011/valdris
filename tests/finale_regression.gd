@@ -115,6 +115,7 @@ func run() -> void:
 	await capture("combat-victory")
 	reward_ui._select_card(reward_ui.cards_container.get_child(0))
 	check(reward_ui.selected_card == rewards[0] and not reward_ui.skip_btn.visible, "base selection locks the offer before automatic return")
+	await reward_ui.continue_pressed
 	layer.queue_free()
 	await frames()
 	Engine.time_scale = 1.0 if rendered else 6.0
@@ -159,7 +160,11 @@ func run() -> void:
 	menu._update_slot_labels()
 	var slot_text: String = menu.slot_container.get_node("Slot0/SelectButton").text.to_upper()
 	check(slot_text.contains("NUEVA EXPEDICIÓN") and slot_text.contains("PROGRESO"), "menu distinguishes permanent progress from active run")
-	check(AudioManager.current_context == "menu" and AudioManager._active_loops.size() == 1, "menu does not retain boss audio")
+	# La portada real sustituye la pista temporal del contexto por su viento.
+	await get_tree().create_timer(1.45).timeout
+	var wind:AudioStreamPlayer = menu.get_node("Portada").escena.sonido.aire
+	check(AudioManager.current_context == "menu" and AudioManager._active_loops.is_empty() and AudioManager._fading_players.is_empty(), "menu releases every score and tail")
+	check(wind.playing and is_equal_approx(wind.volume_linear,1.), "cover wind reaches its playback level")
 	await capture("menu-after-run")
 	menu.profile.button_pressed = false # Nueva expedición con reglas clásicas
 	menu._on_slot_selected(0)

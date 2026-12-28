@@ -1,4 +1,5 @@
 extends "res://scripts/combat/anillo.gd"
+var movimiento244:=preload("res://scripts/ui/ritual/mov244.gd").new()
 const TRACK = {"hp":58,"idle0":[27,1653],"song0":[20,760],"hurt0":[7,240],"heavy0":[10,355],"end0":[21,790],"idle1":[41,2513],"song1":[24,910],"hurt1":[7,240],"heavy1":[10,355],"end1":[21,790],"idle2":[53,3307],"song2":[30,1130],"hurt2":[7,240],"heavy2":[10,355],"end2":[21,790],"cut2":[30,1130]}
 const CUES = ["Velo al cuello","Brazo sobre el pecho","Velo desplegado"]
 const RUNES = [preload("res://art/voz/sign0.png"),preload("res://art/voz/sign1.png"),preload("res://art/voz/sign2.png")]
@@ -152,17 +153,29 @@ func _process(delta:float) -> void:
 func _draw() -> void:
 	if pages.is_empty(): return
 	var n:int=TRACK[clip][0]
-	var f:=mini(n-1,int(age/duration*n))
+	var paso:=age/duration
+	if clip.begins_with("song") or clip.begins_with("cut"):
+		paso=preload("res://scripts/combat/compas.gd").pose(paso,.66,0.,.54)
+	var cursor:=minf(n-1,paso*n)
 	if clip.begins_with("idle"):
 		# Conserva el gesto de la palabra y respira en torno a su pose inicial.
 		var breath:=.5-.5*cos(age*TAU/8.)
-		f=roundi(mini(6,n-1)*breath)
+		cursor=mini(6,n-1)*breath
+	var f:=int(cursor)
+	var siguiente:=mini(f+1,n-1)
+	if clip.begins_with("idle"):siguiente=mini(siguiente,6)
+	movimiento244.pose(self,"voz_"+clip,pages[f/20],pages[siguiente/20],f,siguiente,cursor-f,795)
 	var tile:=Vector2(630,530)
+	var gesto:=0.
+	if casting:
+		gesto=.022*(smoothstep(.04,.44,paso)-smoothstep(.44,.64,paso))-.038*(smoothstep(.48,.66,paso)-smoothstep(.66,.99,paso))
 	shadow(feet(),1.0-age/duration if clip.begins_with("end") else 1.0)
 	previous=pages[f/20]
 	var fraction:=preload("res://scripts/combat/rastros.gd").center(previous,f)
 	set_meta("track0",feet()+Vector2(clampf((fraction-.52)*tile.x*.96,-84,84),0))
-	draw_texture_rect_region(previous,Rect2(feet()-Vector2(315,504)*1.04,tile*1.04),Stage.source(previous,Rect2(Vector2(f%4,(f%20)/4)*tile,tile)))
+	draw_set_transform(feet(),gesto)
+	draw_texture_rect_region(previous,Rect2(-Vector2(315,504)*1.04,tile*1.04),Stage.source(previous,Rect2(Vector2(f%4,(f%20)/4)*tile,tile)))
+	draw_set_transform(Vector2.ZERO)
 	if not living(0): return
 	if battle.targeting_line.is_active and battle.targeting_line.current_target==members[0]:
 		draw_arc(feet()-Vector2(0,182),181,0,TAU,72,GOLD,3,true)

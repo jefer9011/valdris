@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Texture2D" path="res://art/enemies/los_acolitos_divididos_ritual.png" id="1_art"]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+art_faces_right = false
+enemy_name = "Brasa"
+combat_role = "Élite doble"
+tactical_hint = "Dos vidas. El Filo fortalece y cura a Brasa. Ella lo protege. Si cae uno, pierden la nebulosa."
+max_health = 40
+art_texture = ExtResource("1_art")
+intentions = [
+  {
+    "name": "Brasa",
+    "type": "ATTACK",
+    "value": 4,
+    "description": "Inflige 4 de daño."
+  },
+  {
+    "name": "Salmo del Segundo",
+    "type": "SANITY_DAMAGE",
+    "value": 6,
+    "description": "Reduce 6 de Cordura."
+  },
+  {
+    "name": "Rito de las brasas",
+    "type": "ATTACK",
+    "value": 5,
+    "description": "Inflige 5 de daño."
+  },
+  {
+    "name": "Cántico Desigual",
+    "type": "DEBUFF_WEAK",
+    "value": 1,
+    "description": "Aplica 1 de Débil."
+  },
+  {
+    "name": "Velo de incienso",
+    "type": "BLOCK",
+    "value": 5,
+    "description": "Brasa concede 5 de Bloqueo al Filo."
+  },
+  {
+    "name": "Diezmo de ceniza",
+    "type": "ATTACK_DRAIN",
+    "value": 6,
+    "heal": 3,
+    "description": "Brasa recupera hasta 3 PV si atraviesa tu Bloqueo."
+  },
+  {
+    "name": "Manto de ceniza",
+    "type": "BLOCK",
+    "value": 4,
+    "description": "Brasa gana 4 de Bloqueo."
+  },
+  {
+    "name": "Resonancia",
+    "type": "CHANNEL",
+    "value": 0,
+    "description": "Brasa sostiene la nebulosa del Filo."
+  }
+]

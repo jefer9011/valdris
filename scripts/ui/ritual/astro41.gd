@@ -2,6 +2,10 @@ extends Control
 const GOLD=Color("edc67d")
 const BLUE=Color("94e5ff")
 const ICON=preload("res://scripts/ui/ritual/insignia.gd")
+const Pulso=preload("res://scripts/ui/ritual/pulso.gd")
+var reserva:=-1
+var recarga:=0.
+var llenado:=-1.
 var role:String
 var clock:=0.
 var host:Control
@@ -62,12 +66,19 @@ func _draw():
 		"counters":
 			if not is_instance_valid(combat) or not combat.bv:return
 			var b=combat.bv
-			ICON.symbol(self,Vector2(18,20),"star",GOLD,.68)
-			ICON.symbol(self,Vector2(98,20),"wound",Color("fc9484"),.68)
-			draw_string(get_theme_default_font(),Vector2(36,27),str(b.luz)+"/3",0,-1,19,GOLD)
-			draw_string(get_theme_default_font(),Vector2(116,27),str(b.dolor)+"/6"+("  Sello" if b.serena else "")+("  Ascua" if b.ascua else ""),0,-1,18,Color("ffe7c3"))
+			ICON.symbol(self,Vector2(17,20),"star",GOLD,.65)
+			ICON.symbol(self,Vector2(133,20),"wound",Color("fc9484"),.65)
+			draw_string(get_theme_default_font(),Vector2(34,27),"Luz %d/3"%b.luz,0,-1,19,GOLD)
+			draw_string(get_theme_default_font(),Vector2(150,27),"Heridas %d/6"%b.dolor,0,-1,19,Color("ffb5a1"))
+			if b.serena or b.ascua:
+				draw_string(get_theme_default_font(),Vector2(263,16 if b.serena and b.ascua else 26),"Sello" if b.serena else "Ascua",0,-1,14,GOLD)
+				if b.serena and b.ascua:draw_string(get_theme_default_font(),Vector2(263,34),"Ascua",0,-1,14,GOLD)
 		"energy":
 			var current:int=host.get_meta("current",0)
+			if current!=reserva:
+				reserva=current
+				recarga=clock
+			Pulso.pintar(self,p-Vector2(0,15),33,"energia",clock,maxf(0.,1.-(clock-recarga)*3.))
 			var limit:int=maxi(1,host.get_meta("capacity",3))
 			var r:=minf(p.x,p.y)
 			for j in 9:draw_circle(p+Vector2(-3,-6),r*(.76-j*.07),Color("68d7f608"))
@@ -95,6 +106,7 @@ func _draw():
 			ICON.symbol(self,p,"crown",GOLD,minf(size.x,size.y)/44.)
 			draw_arc(p,minf(p.x,p.y)-1,clock*.48,clock*.48+4.7,42,Color(GOLD,.84),1.4,true)
 		"detail":
+			if not MapRitualDesign.motion_enabled:return
 			for j in 4:
 				var pt:=Vector2(0 if j%2 else size.x,size.y*(.25+.5*(j/2)+.12*sin(clock*.72+j)))
 				star(self,pt,7.+2.*sin(clock+j),GOLD)
@@ -109,20 +121,26 @@ func _gauge(value:int,maximum:int,stage:int):
 	var limit:=maxi(1,maximum)
 	var font:=get_theme_default_font()
 	var title:=RitualDesign.heading_font()
-	draw_string(title,Vector2(2,27),"Cordura",0,-1,23,Color("f9e7c5"))
-	draw_string(font,Vector2(86,27),str(value)+"/"+str(limit),HORIZONTAL_ALIGNMENT_CENTER,84,22,Color.WHITE)
-	draw_string(font,Vector2(170,26),state,HORIZONTAL_ALIGNMENT_RIGHT,size.x-172,19,tint)
+	Pulso.pintar(self,Vector2(15,16),32,"cordura",clock)
+	draw_string(title,Vector2(34,25),"Cordura",0,-1,19,Color("f9e7c5"))
+	draw_string(font,Vector2(103,25),str(value)+"/"+str(limit),HORIZONTAL_ALIGNMENT_CENTER,82,18,Color.WHITE)
+	draw_string(font,Vector2(185,25),state,HORIZONTAL_ALIGNMENT_RIGHT,size.x-187,16,tint)
 	var left:=6.
 	var width:=size.x-12.
 	var start:=Vector2(left,42)
 	var end:=start+Vector2(width,0)
-	var cursor:=start.lerp(end,float(value)/limit)
+	var objetivo:=clampf(float(value)/limit,0.,1.)
+	if llenado<0.:llenado=objetivo
+	llenado=move_toward(llenado,objetivo,.04)
+	var cursor:=start.lerp(end,llenado)
 	draw_line(start,end,Color("584755"),10,true)
 	draw_line(start,end,Color("191523"),8,true)
-	if value>0:
-		draw_line(start,cursor,tint,6,true)
-		draw_line(start,cursor,Color(tint,.14),12,true)
+	if llenado>0.:
+		draw_line(start,cursor,Color("853dbe"),8,true)
+		Pulso.caudal(self,Rect2(start-Vector2(0,4),Vector2(cursor.x-left,8)),clock,Color("e9adff"))
+		draw_line(start,cursor,Color("bc65ff24"),14,true)
 	for threshold in [SanityManager.THRESHOLD_RABIA,SanityManager.THRESHOLD_MURMULLOS,SanityManager.THRESHOLD_DORADO]:
+		if threshold>=limit:continue
 		var pos:=start.lerp(end,float(threshold)/limit)
 		draw_line(pos-Vector2(0,5),pos+Vector2(0,5),Color("100c17"),4,true)
 		draw_line(pos-Vector2(0,7),pos+Vector2(0,7),GOLD,1.4,true)

@@ -7,7 +7,7 @@
 script = ExtResource("1_opt")
 option_text = "Vida restaurada"
 consequence_text = "+20 Vida."
-hidden_twist = "La rueda te da vida que no pediste."
+hidden_twist = "Se abre el dispensario. El boticario deja los frascos en la acera y se vuelve a la cama."
 effects = {
 "hp": 20
 }
@@ -18,7 +18,7 @@ mini_game_outcome = "win_hp"
 script = ExtResource("1_opt")
 option_text = "Lucidez temporal"
 consequence_text = "+20 Cordura."
-hidden_twist = "Lucidez temporal. Disfrútala."
+hidden_twist = "La viuda suelta el freno. Durante un rato, la plaza conserva la misma forma desde las cuatro esquinas."
 effects = {
 "sanity": 20
 }
@@ -29,7 +29,7 @@ mini_game_outcome = "win_sanity"
 script = ExtResource("1_opt")
 option_text = "Regalo envenenado"
 consequence_text = "Ganas Escudo de la Fe."
-hidden_twist = "Un regalo envenenado con buena intención."
+hidden_twist = "Del depósito sale un escudo envuelto en tela de altar. El guardia anota una baja en el inventario."
 effects = {
 "add_card": "res://resources/cards/escudo_de_la_fe.tres"
 }
@@ -40,7 +40,7 @@ mini_game_outcome = "win_card"
 script = ExtResource("1_opt")
 option_text = "La rueda cobra"
 consequence_text = "-15 Vida."
-hidden_twist = "La rueda cobra lo suyo."
+hidden_twist = "La rueda se atasca. El hierro del freno arranca piel al pasar."
 effects = {
 "hp": -15
 }
@@ -51,7 +51,7 @@ mini_game_outcome = "lose_hp"
 script = ExtResource("1_opt")
 option_text = "Almas rotas"
 consequence_text = "-20 Cordura."
-hidden_twist = "La rueda prefiere las almas rotas."
+hidden_twist = "Las seis familias salen del sótano. Cada una jura que empujó en un sentido distinto."
 effects = {
 "sanity": -20
 }
@@ -62,7 +62,7 @@ mini_game_outcome = "lose_sanity"
 script = ExtResource("1_opt")
 option_text = "Sin favoritos"
 consequence_text = "Maldición: Marca de Carcosa."
-hidden_twist = "La rueda prefiere las marcas indelebles."
+hidden_twist = "El funcionario calienta el sello en la lumbre. La tinta de Carcosa solo prende en la carne."
 effects = {
 "add_curse": "res://resources/cards/marca_de_carcosa.tres"
 }
@@ -73,8 +73,8 @@ mini_game_outcome = "neutral"
 script = ExtResource("2_event")
 id = "ruleta_de_carcosa"
 title = "La Ruleta de Carcosa"
-description = "Una rueda de piedra grabada con destinos. Gira sola. Espera que la detengas. Hastur observa."
-madness_description = "La rueda lleva tu nombre en cada segmento. Todos llevan a lo mismo."
+description = "Los vecinos de Carcosa se reparten las cargas del barrio con una rueda de piedra. Hay seis suertes. La viuda del molinero sostiene el freno con las dos manos."
+madness_description = "La rueda de Carcosa gira por debajo de la plaza. En el sótano seis familias empujan con la espalda contra los radios."
 options = [SubResource("Resource_opt_win_hp"), SubResource("Resource_opt_win_sanity"), SubResource("Resource_opt_win_card"), SubResource("Resource_opt_lose_hp"), SubResource("Resource_opt_lose_sanity"), SubResource("Resource_opt_neutral")]
 mini_game_type = "roulette"
 mini_game_config = {

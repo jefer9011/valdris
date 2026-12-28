@@ -9,7 +9,7 @@
 script = ExtResource("1_opt")
 option_text = "Ponerse la Máscara de Palidez"
 consequence_text = "-10 Sanidad Máxima. Ganas Doctrina Pálida."
-hidden_twist = "La cera se fusiona con tu piel. Ya no eres Clea, eres un eco en la obra del Rey."
+hidden_twist = "La cera se pega a la piel. El sastre añade un cuello al vestuario y el apuntador tacha otra vacante."
 effects = {
 "add_card": "res://resources/cards/doctrina_palida.tres",
 "max_sanity": -10
@@ -20,7 +20,7 @@ requirements = {}
 script = ExtResource("1_opt")
 option_text = "Aplaudir la actuación"
 consequence_text = "+15 Cordura, -10 Vida."
-hidden_twist = "Tus manos sangran de tanto aplaudir una obra invisible. El Rey sonríe desde las sombras de Carcosa."
+hidden_twist = "Las manos de los palcos siguen el compás. En taquilla vuelven a poner a la venta las entradas de ayer."
 effects = {
 "hp": -10,
 "sanity": 15
@@ -31,7 +31,7 @@ requirements = {}
 script = ExtResource("1_opt")
 option_text = "[LOCURA] Reivindicar el trono"
 consequence_text = "-30 Cordura. Obtienes Diadema del Escenario (+1 Fuerza al inicio de cada combate). Añade una carta de Cenizas de Ur."
-hidden_twist = "Gritas ante el escenario vacío. Las máscaras caen. Eres el soberano de tu propia ruina."
+hidden_twist = "La corona pasa de mano en mano hasta perder la última joya. Los figurantes regresan a por la parte que les toca."
 effects = {
 "add_card": "res://resources/cards/cenizas_de_ur.tres",
 "sanity": -30,
@@ -46,6 +46,6 @@ script = ExtResource("2_event")
 illustration = ExtResource("variety_art")
 id = "teatro_hali"
 title = "El Teatro de Hali"
-description = "Encuentras un escenario de piedra donde máscaras de cera flotan en el aire. Las máscaras susurran líneas de una obra que aún no ha sido escrita."
-madness_description = "El teatro está lleno de cadáveres vestidos de gala que te observan en silencio. El Rey de Amarillo te ofrece su mano."
+description = "Los figurantes de Hali han salido a cobrar. Sus máscaras de cera siguen representando el tercer acto ante un patio de abrigos vacíos."
+madness_description = "Las máscaras se inclinan al unísono. Desde cada abrigo asoman dos manos cosidas por los puños. En el palco real alguien recoge las apuestas."
 options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]

@@ -9,7 +9,7 @@
 script = ExtResource("1_opt")
 option_text = "Vender un sueño (Perder Sanidad Máxima)"
 consequence_text = "-20 Sanidad Máxima. +30 Vida Máxima."
-hidden_twist = "El mercader guarda tu suspiro en un frasco. Te sientes más pesado, más físico, pero tu mente está más vacía."
+hidden_twist = "El mercader lacra el frasco. En la garita, un hombre logra mantener los ojos abiertos hasta el relevo."
 effects = {
 "max_hp": 30,
 "max_sanity": -20
@@ -20,7 +20,7 @@ requirements = {}
 script = ExtResource("1_opt")
 option_text = "Comprar una pesadilla"
 consequence_text = "Ganas una carta poderosa. -10 Vida."
-hidden_twist = "Te entrega un pergamino que quema al tacto. Las palabras son gritos congelados."
+hidden_twist = "La pesadilla venía envuelta en un parte de guardia. En el margen hay un dibujo minucioso de la puerta norte."
 effects = {
 "add_card": "res://resources/cards/cuneiforme_de_sangre.tres",
 "hp": -10
@@ -31,7 +31,7 @@ requirements = {}
 script = ExtResource("1_opt")
 option_text = "[LOCURA] Robar al mercader"
 consequence_text = "Obtienes Candelabro de Hastur. -30 Cordura."
-hidden_twist = "Apuñalas la túnica vacía. Dentro solo hay arena y el eco de una risa. Pero entre los restos, algo brilla."
+hidden_twist = "La túnica cae vacía. En torno al candelabro se levanta una nube de polillas. Las nodrizas tapan los frascos."
 effects = {
 "add_relic": "res://resources/relics/candelabro_de_hastur.tres",
 "sanity": -30
@@ -45,6 +45,6 @@ script = ExtResource("2_event")
 illustration = ExtResource("variety_art")
 id = "mercader_susurros"
 title = "El Mercader de Susurros"
-description = "Un nómada cuyos camellos cargan cofres que emiten lamentos. No quiere oro; quiere tus pensamientos más brillantes."
-madness_description = "El mercader es una torre de insectos bajo una túnica de seda. Sus camellos tienen rostros humanos que te piden ayuda."
+description = "Un mercader remienda las cajas donde transporta el sueño de los guardias de noche. Las nodrizas compran a primera hora, antes de que suba el precio."
+madness_description = "Bajo la seda del mercader se apiñan miles de insectos. Las nodrizas pesan los frascos y devuelven los que ya tienen alas."
 options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]

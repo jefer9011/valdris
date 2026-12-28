@@ -16,6 +16,15 @@ func key(k:int,n:=5):
 		Input.parse_input_event(e)
 		await frames(2)
 	await frames(n)
+func eje_visor(valores: Array):
+	for valor in valores:
+		var eje := InputEventJoypadMotion.new()
+		eje.device = 0
+		eje.axis = JOY_AXIS_LEFT_X
+		eje.axis_value = valor
+		Input.parse_input_event(eje)
+		await frames(2)
+
 func photo(name):
 	if DisplayServer.get_name()=="headless":return
 	await RenderingServer.frame_post_draw
@@ -82,6 +91,18 @@ func run():
 	await key(JOY_BUTTON_X,20)
 	check(c.combat_ui.detail_overlay.visible,"inspección")
 	await photo("Inspeccion")
+	var inicial: int = c.inspector.index
+	var total: int = c.inspector.cards.size()
+	await eje_visor([.12,.51,.67,.89,.94,.87,.46,.73,.88])
+	await frames(35)
+	await eje_visor([.98,.85,.77])
+	check(c.inspector.index == (inicial+1)%total,"visor avanza una sola carta al mantener el stick")
+	await eje_visor([.18,.83,.92,0.])
+	check(c.inspector.index == (inicial+2)%total,"visor permite avanzar al volver al centro")
+	await eje_visor([-.83,-.95,-.64,0.])
+	check(c.inspector.index == (inicial+1)%total,"visor retrocede una sola carta")
+	await key(JOY_BUTTON_DPAD_LEFT)
+	check(c.inspector.index == inicial,"visor conserva cruceta")
 	await key(JOY_BUTTON_B,10)
 	await key(JOY_BUTTON_RIGHT_SHOULDER,18)
 	check(m.reading.showing(),"intenciones")

@@ -54,13 +54,17 @@ func resolver(k):
 	else:
 		restaurada=anterior
 		k.r.rotas[restaurada]=false
-		for recuerdos in k.r.memorias:recuerdos.erase(restaurada)
+		var donante:=-1
+		for j in 7:
+			if restaurada in k.r.memorias[j]:
+				donante=j
+				k.r.memorias[j].erase(restaurada)
+				break
 		k.fissures[restaurada]=0
 		k.captures-=1
 		fila.push_back(restaurada)
 		if not k.fast:
-			k.sound("voz54_7",-12.)
-			k.speak(restaurada,true)
+			k.iniciar_retorno(donante,restaurada)
 	sello=-1
 	rito=""
 const CICLO=3.65
@@ -76,15 +80,10 @@ func mostrar(k):
 	# Un latido compartido. La voz verdadera llora después de las demás.
 	for i in fila:
 		var p=k.lugar(i)
-		if clase=="Restaurar" and i==restaurada and k.t-efecto<.94:
-			var v=smoothstep(.0,.94,k.t-efecto)
-			for j in 23:
-				var aim=Vector2.from_angle(2.4*j+v)
-				var pin=p+aim*(1.-v)*(89.+(j%6)*6.)
-				k.draw_line(pin,pin+aim*9.,Color(.97,.75,.44,1.-v),2.2,true)
+		if i==k.get_parent().renace:continue
 		var u=lagrima(i,k.t)
 		if u>=0.:llorar(k,i,u)
-		if k.t-efecto<.72 and ((clase=="Restaurar" and i==restaurada) or clase=="Permutar"):
+		if k.t-efecto<.72 and clase=="Permutar":
 			var a=(k.t-efecto)/.72
 			k.draw_arc(p,70.-a*32.,0.,TAU,48,Color(.98,.78,.48,1.-a),2.,true)
 

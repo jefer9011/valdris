@@ -59,6 +59,10 @@ func probar() -> void:
 				var reloj:float=r.actor.clock
 				await tic(4)
 				ver(r.actor.clock>reloj and not v.figura.visible,"Dibujo "+clave)
+			elif v.figura.material is ShaderMaterial and not r.laminas.is_empty():
+				var inicio:Vector2=v.figura.material.get_shader_parameter("aire")
+				await tic(20)
+				ver(v.figura.material.get_shader_parameter("aire")!=inicio,"Respiración "+clave)
 			elif v.figura.texture is AtlasTexture and clave not in ["coro","la_congregacion"]:
 				var cuadros:={}
 				for n in 95:

@@ -19,7 +19,7 @@ signal tooltip_dismissed
 
 const STATUS_ICON_SCENE = preload("res://scenes/ui/components/status_icon.tscn")
 const SANITY_TINTS := {"SERENA": Color("e9c46a"), "FIRME": Color("99dedb"), "RABIA": Color("ff916f"), "EL OJO": Color("c9a2ff")}
-const POPUP_SCENE = preload("res://scenes/ui/components/damage_popup.tscn")
+const POPUP_SCENE = "res://scenes/ui/components/damage_popup.tscn"
 
 var _passive_is_hovered: bool = false
 var _passive_name: Label
@@ -127,7 +127,10 @@ func show_hit_feedback(blocked: int, health_lost: int) -> void:
 	HitFeedback.spawn(self, blocked, health_lost)
 
 func spawn_popup(amount: int, type: int, is_crit: bool = false) -> void:
-	var popup = POPUP_SCENE.instantiate()
+	if RunState.letania:
+		DamagePopup.anunciar(self,amount,type)
+		return
+	var popup = load(POPUP_SCENE).instantiate()
 	add_child(popup)
 	# Posicionar sobre el personaje
 	popup.position = Vector2(size.x / 2 - 50, -40)

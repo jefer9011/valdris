@@ -8,9 +8,9 @@ const COMBATE = "res://scenes/combat/combat_prototype.tscn"
 const GRUPOS = ["Anillo Verde", "Élites", "Jefes", "Archivo", "Compañías"]
 const INDICE = [
 	["portadora","espigadora","descosido","jauria","palido"],
-	["pesador","capitan","interprete","testigo","cosechador","segador"],
+	["pesador","capitan","interprete","testigo","cosechador","segador","golpea","llora","los_acolitos_divididos"],
 	["bailarin","coro","la_congregacion","el_guardian_del_umbral","vareth_voz_del_signo"],
-	["el_cosechador","heraldo_menor","susurro_del_rey","los_acolitos_divididos","el_escriba_sin_ojos","la_viuda_del_ladrillo","el_insepulto","custodio_de_las_urnas","penitente_del_bronce","oficiante_del_ultimo_coro"],
+	["el_cosechador","heraldo_menor","susurro_del_rey","el_escriba_sin_ojos","la_viuda_del_ladrillo","el_insepulto","custodio_de_las_urnas","penitente_del_bronce","oficiante_del_ultimo_coro"],
 	["sabueso_i","sabueso_ii","sabueso_iii","los_dos_insepultos","guardia_funeraria","cortejo_del_ultimo_coro","minion_golpeador","minion_susurrador"]
 ]
 const TITULOS = {
@@ -19,12 +19,12 @@ const TITULOS = {
 	"guardia_funeraria":"Guardia funeraria", "cortejo_del_ultimo_coro":"Cortejo del Último Coro",
 	"el_cosechador":"El Cosechador · Clásico"
 }
-const RUTAS = {"portadora":"glass/portadora","espigadora":"eco/espigadora","pesador":"peso/pesador","descosido":"sastre/descosido",
+const RUTAS = {"los_acolitos_divididos":"resources/enemies/los_acolitos_divididos","portadora":"glass/portadora","espigadora":"eco/espigadora","pesador":"peso/pesador","descosido":"sastre/descosido",
 	"sabueso_i":"resources/umbral/jauria","coro":"resources/enemies/la_congregacion"}
 const SALAS = ["Propio del rival","Invernadero de vidrio","Trigal de los ecos","Perrera del Juez","Calle de la Jauría","Capilla del Umbral","Salón del Velo","Galería de la Intérprete","Tribunal Sumergido","Teatro del Velo","Umbral ritual"]
 const LUGARES = ["","","","","jauria","palido","capitan","interprete","testigo","bailarin",""]
 const ARTE = ["","glass/vacio","art/trigo/campo","peso/perrera","art/escenarios/jauria","art/testigo/capilla","art/escenarios/capitan","art/escenarios/interprete","art/escenarios/testigo","art/escenarios/bailarin",""]
-const ORIGEN = {"portadora":1,"espigadora":2,"segador":2,"cosechador":2,"pesador":3,"jauria":4,"descosido":4,
+const ORIGEN = {"los_acolitos_divididos":6,"golpea":9,"llora":7,"portadora":1,"espigadora":2,"segador":2,"cosechador":2,"pesador":3,"jauria":4,"descosido":4,
 	"sabueso_i":4,"sabueso_ii":4,"sabueso_iii":4,"palido":5,"capitan":6,"interprete":7,"testigo":8,"bailarin":9,"coro":9}
 const ESCUELAS = ["Fe","Martirio","Herejía","Cordura","Híbrido"]
 static var grupo := 0
@@ -63,10 +63,10 @@ static func iniciar(id: String, lugar: int, voto: int) -> bool:
 		RunState.last_visited_node_idx = RunState.current_map.nodes.size()-1
 	return true
 
-static func montar(batalla) -> void:
+static func montar(batalla, sala_anterior:int=-1) -> void:
 	var config := RunState.bestiario
-	var sala_real: int = config.sala
-	if sala_real == 0 or sala_real == ORIGEN.get(config.id,10): return
+	var sala_real: int = sala_anterior if sala_anterior>=0 else config.sala
+	if sala_real == 0 or (sala_anterior<0 and sala_real == ORIGEN.get(config.id,10)): return
 	# Los actores conservan sus materiales de combate. Solo se cambia el decorado.
 	var fondo: Control = batalla.combat_ui.ritual_layout.backdrop
 	for hijo in fondo.get_children():

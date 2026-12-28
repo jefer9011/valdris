@@ -9,7 +9,7 @@
 script = ExtResource("1_opt")
 option_text = "Arrojar una ofrenda"
 consequence_text = "-8 Vida. +20 Cordura."
-hidden_twist = "El pozo acepta tu sangre en silencio."
+hidden_twist = "La sangre ablanda la cera de una ficha. La primera muchacha recoge sus monedas y deja el sitio a la siguiente."
 effects = {
 "hp": -8,
 "sanity": 20
@@ -21,7 +21,7 @@ mini_game_outcome = ""
 script = ExtResource("1_opt")
 option_text = "Escuchar sin responder"
 consequence_text = "-10 Cordura. Ganas Cenizas de Ur."
-hidden_twist = "Aprendes el ritmo de su idioma."
+hidden_twist = "En cada pausa, una suplente raspa una raya en el brocal. Con la última se completa un plano del patio de butacas."
 effects = {
 "sanity": -10,
 "add_card": "res://resources/cards/cenizas_de_ur.tres"
@@ -33,7 +33,7 @@ mini_game_outcome = ""
 script = ExtResource("1_opt")
 option_text = "Gritar de vuelta"
 consequence_text = "-5 Cordura. -5 Vida."
-hidden_twist = "El eco tarda demasiado en volver."
+hidden_twist = "El pagador pierde la cuenta. Las veteranas esconden lo que ya han cobrado y se ponen otra vez en la fila."
 effects = {
 "sanity": -5,
 "hp": -5
@@ -46,8 +46,8 @@ script = ExtResource("2_event")
 illustration = ExtResource("variety_art")
 id = "el_pozo_de_voces"
 title = "El Pozo de Voces"
-description = "Un pozo sin fondo del que emergen voces que llaman tu nombre con la entonación incorrecta."
-madness_description = "Las voces cantan el Himno de Carcosa. Conoces cada palabra."
+description = "Las suplentes del teatro cobran en el pozo. Bajan sus fichas en un cubo y esperan a que el pagador pase lista desde el fondo. Lleva una hora en la misma letra."
+madness_description = "En el pozo hay dos colas. En la de abajo, las actrices muertas exigen los atrasos de la temporada pasada."
 options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]
 mini_game_type = ""
 mini_game_config = {}

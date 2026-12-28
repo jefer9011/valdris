@@ -9,7 +9,7 @@
 script = ExtResource("1_opt")
 option_text = "La verdad"
 consequence_text = "+25 Cordura. Obtienes Hueso Veraz (+1 Fuerza al inicio de cada combate)."
-hidden_twist = "La verdad duele. También libera."
+hidden_twist = "El hueso conserva cada aplauso por separado. Un contable reconoce los que ha pagado dos veces."
 effects = {
 "sanity": 25,
 "add_relic": "res://resources/relics/hueso_veraz.tres"
@@ -21,7 +21,7 @@ mini_game_outcome = "verdad"
 script = ExtResource("1_opt")
 option_text = "El veneno"
 consequence_text = "-20 Vida. -10 Cordura."
-hidden_twist = "El oráculo ríe. Era una prueba que no pediste."
+hidden_twist = "El empresario retrocede al oler las almendras. El médico ya tiene lista la factura."
 effects = {
 "hp": -20,
 "sanity": -10
@@ -33,7 +33,7 @@ mini_game_outcome = "veneno"
 script = ExtResource("1_opt")
 option_text = "El vacío"
 consequence_text = "-5 Cordura."
-hidden_twist = "La vasija vacía es la más honesta."
+hidden_twist = "Una aprendiz asoma la cabeza al cuenco vacío. Desde el fondo le devuelven el sombrero."
 effects = {
 "sanity": -5
 }
@@ -45,8 +45,8 @@ script = ExtResource("2_event")
 illustration = ExtResource("variety_art")
 id = "el_oraculo_de_hueso"
 title = "El Oráculo de Hueso"
-description = "Un oráculo construido de vértebras apiladas te ofrece tres vasijas. Solo una contiene la verdad. Las otras dos también mienten."
-madness_description = "El oráculo no tiene vasijas. Tiene caras. Todas son la tuya."
+description = "Los empresarios llevan tres vasijas de hueso a la lonja. Al destaparlas se sabe cuánto durará la temporada de teatro. Hoy nadie se atreve a romper el primer sello."
+madness_description = "Las vasijas de la lonja se hinchan y deshinchan. El empresario apuesta la taquilla de un mes a que una de ellas dejará de respirar."
 options = [SubResource("Resource_opt_verdad"), SubResource("Resource_opt_veneno"), SubResource("Resource_opt_vacio")]
 mini_game_type = "doors"
 mini_game_config = {

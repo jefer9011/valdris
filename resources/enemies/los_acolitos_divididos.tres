@@ -5,37 +5,62 @@
 
 [resource]
 script = ExtResource("2_script")
-art_faces_right = true
-enemy_name = "Los Acólitos Divididos"
-combat_role = "Hostigadores"
-tactical_hint = "Cada golpe consume Bloqueo por separado. Débil reduce cada impacto de la ráfaga."
-max_health = 72
+art_faces_right = false
+enemy_name = "Los Peregrinos"
+combat_role = "Élite doble"
+tactical_hint = "Dos vidas. El Filo fortalece y cura a Brasa. Ella lo protege. Si cae uno, pierden la nebulosa."
+max_health = 50
 art_texture = ExtResource("1_art")
+companion_paths = Array[String](["res://art/penitentes/brasa_dividida.tres"])
 intentions = [
   {
-    "name": "Cuchillos Gemelos",
-    "type": "ATTACK_MULTI",
+    "name": "Primer corte",
+    "type": "ATTACK",
     "value": 4,
-    "description": "Dos golpes de 4 de daño.",
-    "hits": 2
+    "description": "Inflige 4 de daño."
   },
   {
-    "name": "Salmo del Segundo",
-    "type": "SANITY_DAMAGE",
-    "value": 6,
-    "description": "Reduce 6 de Cordura."
-  },
-  {
-    "name": "Rito Cruzado",
-    "type": "ATTACK_MULTI",
-    "value": 6,
-    "description": "Dos golpes de 6 de daño.",
-    "hits": 2
-  },
-  {
-    "name": "Cántico Desigual",
-    "type": "DEBUFF_WEAK",
+    "name": "Temple de la brasa",
+    "type": "BUFF",
     "value": 1,
-    "description": "Aplica 1 de Débil."
+    "description": "El Filo concede 1 de Fuerza a Brasa hasta el final del combate."
+  },
+  {
+    "name": "Rito del filo",
+    "type": "ATTACK",
+    "value": 6,
+    "description": "Inflige 6 de daño."
+  },
+  {
+    "name": "Temple de la brasa",
+    "type": "BUFF",
+    "value": 1,
+    "description": "El Filo concede 1 de Fuerza a Brasa hasta el final del combate."
+  },
+  {
+    "name": "Tajo del alba",
+    "type": "ATTACK",
+    "value": 8,
+    "pierce": 2,
+    "description": "Tajo ascendente. Hasta 2 de daño atraviesan el Bloqueo."
+  },
+  {
+    "name": "Sutura",
+    "type": "HEAL",
+    "value": 3,
+    "description": "El Filo cura hasta 3 PV de Brasa."
+  },
+  {
+    "name": "Custodia de los dos",
+    "type": "BLOCK",
+    "value": 9,
+    "description": "El Filo alza un sello de 9. Rómpelo para impedir la nebulosa."
+  },
+  {
+    "name": "Tres campanadas",
+    "type": "ATTACK_MULTI",
+    "hits": 3,
+    "value": 4,
+    "description": "Tres impactos. Agota su Bloqueo para reducirlos a un solo golpe de 5."
   }
 ]

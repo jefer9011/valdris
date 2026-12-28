@@ -2,7 +2,9 @@ shader_type canvas_item;
 uniform vec2 shoulder;
 uniform vec4 motion;
 uniform float loss;
+varying vec3 tinta;
 void vertex(){
+ tinta=COLOR.rgb;
  float t=motion.x;
  float neck=(1.-smoothstep(.10,.36,UV.x))*(1.-smoothstep(.68,.87,UV.y));
  float hip=smoothstep(.49,.71,UV.x);
@@ -24,5 +26,5 @@ void fragment(){
  vec4 c=texture(TEXTURE,UV);
  float d=sin(UV.x*120.+UV.y*18.)*.04+sin(UV.x*33.+UV.y*23.)*.07;
  c.a*=1.-smoothstep(UV.y+.11+d,UV.y+.25+d,loss*1.4);
- COLOR=c;
+ COLOR=vec4(c.rgb*tinta,c.a);
 }

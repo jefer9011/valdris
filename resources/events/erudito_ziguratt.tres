@@ -5,9 +5,9 @@
 
 [sub_resource type="Resource" id="Resource_opt1"]
 script = ExtResource("1_opt")
-option_text = "Ofrecer tu esencia y tomar el mapa"
-consequence_text = "-10 HP Máximo. Ganas una carta."
-hidden_twist = "El erudito absorbe tu vitalidad. Sus heridas cierran mientras tú sientes un frío eterno. Has ganado conocimiento, pero a un precio de sangre."
+option_text = "Dar sangre para completar el plano"
+consequence_text = "-10 Vida máxima. -10 Cordura. Ganas Cenizas de Ur."
+hidden_twist = "Con la última línea se abre una galería. Salen cinco obreros. El cartógrafo conserva encendida la sexta lámpara."
 effects = {
 "add_card": "res://resources/cards/cenizas_de_ur.tres",
 "max_hp": -10,
@@ -17,9 +17,9 @@ requirements = {}
 
 [sub_resource type="Resource" id="Resource_opt2"]
 script = ExtResource("1_opt")
-option_text = "Ignorarlo y seguir tu camino"
-consequence_text = "No pasa nada... por ahora."
-hidden_twist = "Dejas al hombre atrás. Sus lamentos se pierden en el viento del desierto, pero tu mente descansa tranquila por un momento."
+option_text = "Dejar trabajar al cartógrafo"
+consequence_text = "+5 Cordura."
+hidden_twist = "El aprendiz se remanga y ofrece el brazo. La punta de la pluma vuelve a moverse."
 effects = {
 "sanity": 5
 }
@@ -29,7 +29,7 @@ requirements = {}
 script = ExtResource("1_opt")
 option_text = "[LOCURA] Arrebatarle el mapa y su aliento"
 consequence_text = "-20 Cordura. Obtienes Mapa del Último Aliento (+2 Fuerza al inicio de cada combate)."
-hidden_twist = "Tus manos se cierran sobre su cuello antes de que pueda gritar. El mapa ahora está húmedo, pero los secretos son tuyos."
+hidden_twist = "El mapa se pliega con el último aliento del cartógrafo. En el túnel, las seis luces cambian de dirección."
 effects = {
 "sanity": -20,
 "add_relic": "res://resources/relics/mapa_del_ultimo_aliento.tres"
@@ -41,7 +41,7 @@ requirements = {
 [resource]
 script = ExtResource("2_event")
 id = "erudito_ziguratt"
-title = "El Erudito de Ziguratt"
-description = "Un erudito herido te ofrece un pergamino manchado. Dice que contiene los planos del laberinto, pero sus ojos no dejan de mirar tu vitalidad con envidia."
-madness_description = "Las sombras te susurran que su sangre es oro líquido. El hombre frente a ti tiene un rostro que se derrite como cera pálida. El mapa grita."
+title = "El cartógrafo de la sexta lámpara"
+description = "Un cartógrafo herido corrige el plano de los túneles a la luz de un cabo de vela. La cuadrilla del alba lleva dos días abajo. Le falta sangre para trazar el regreso."
+madness_description = "Las galerías del plano laten al ritmo de la muñeca del cartógrafo. En un pliegue, seis lámparas diminutas se están apagando."
 options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]

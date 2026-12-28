@@ -14,6 +14,7 @@ var detail_title: Label
 var detail_state: Label
 var detail_body: Label
 var detail_gate: Label
+var miniaturas
 var detail_icon: TextureRect
 var route_progress: Label
 var enter_button: Button
@@ -70,7 +71,9 @@ func _build() -> void:
 	var deck := MapRitualDesign.button("MAZO",preload("res://art/ui/map/deck.svg"))
 	row.add_child(deck);deck.pressed.connect(func(): deck_requested.emit())
 	var codex := MapRitualDesign.button("CÓDICE",preload("res://art/ui/map/codex.svg"))
-	row.add_child(codex);codex.pressed.connect(func(): codex_requested.emit())
+	row.add_child(codex)
+	preload("res://scripts/ui/ritual/sello_codice.gd").montar(codex)
+	codex.pressed.connect(func(): codex_requested.emit())
 	legend_button = MapRitualDesign.button("SÍMBOLOS",preload("res://art/ui/map/legend.svg"))
 	row.add_child(legend_button);legend_button.pressed.connect(open_legend)
 	menu_button = MapRitualDesign.button("MENÚ · ESC",preload("res://art/ui/map/menu.svg"))
@@ -143,11 +146,11 @@ func _build() -> void:
 	var debug_space := Control.new();debug_space.custom_minimum_size.x = 84;footrow.add_child(debug_space)
 	_build_modal()
 	for panel in [header,side,route_header,footer,modal_panel]:
-		var ink:=RitualDesign.box(Color("100d1cee"),Color("775c4244"),0,14)
+		var ink:=RitualDesign.box(Color("100f0ded"),Color("90734288"),0,14)
 		ink.border_width_bottom=1
 		panel.add_theme_stylebox_override("panel",ink)
-		preload("res://scripts/ui/ritual/firmamento.gd").mount(panel,26.)
-		panel.get_node("Firmamento").modulate.a=.48
+		preload("res://scripts/ui/ritual/firmamento.gd").mount(panel,12.)
+		panel.get_node("Firmamento").modulate.a=.19
 	for action in [center_button,enter_button]:
 		preload("res://scripts/ui/ritual/journal.gd").link(action)
 	center_button.text="Mi posición"
@@ -222,12 +225,17 @@ func open_legend() -> void:
 	_text(modal_stack,"Símbolos de la ruta",38,RitualDesign.IVORY,true)
 	var green=preload("res://scripts/map/verde.gd")
 	var celestial:bool=green.green()
-	var kinds:Array=["B","?","E","Q","R","T","V"] if celestial else [0,4,1,2,3]
+	var kinds:Array=["B","E","A","R","T","?","Q","V"] if celestial else [0,4,1,2,3]
 	for kind in kinds:
 		var row := HBoxContainer.new();row.add_theme_constant_override("separation",18);modal_stack.add_child(row)
 		var icon := TextureRect.new();icon.texture = green.icon(kind) if celestial else MapRitualDesign.ICONS[kind]
 		icon.custom_minimum_size = Vector2(44,44);icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.self_modulate = RitualDesign.GOLD if celestial else MapRitualDesign.accent(kind);row.add_child(icon)
+		var marca:String=kind if celestial else miniaturas.TIPOS[kind]
+		if miniaturas.textura(marca):
+			icon.texture=miniaturas.textura(marca)
+			icon.self_modulate=Color.WHITE
+			icon.custom_minimum_size=Vector2(64,64)
 		var column := _stack(row,5);column.custom_minimum_size.x = 530
 		_text(column,green.ROOMS[kind][0] if celestial else MapRitualDesign.title(kind),22,RitualDesign.IVORY,true)
 		_text(column,green.ROOMS[kind][2] if celestial else MapRitualDesign.description(kind),16,RitualDesign.MUTED)

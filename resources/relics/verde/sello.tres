@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="RelicData" load_steps=5 format=3]
 [ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/relics/legado_verde.gd" id="2"]
-[ext_resource type="Texture2D" path="res://art/relics/verde/sello.svg" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/verde/sello.png" id="3"]
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
 key = "sello"

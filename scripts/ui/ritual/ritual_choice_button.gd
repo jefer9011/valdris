@@ -45,6 +45,24 @@ func setup(title: String, consequence: String, index: String, danger: bool = fal
 	focus_entered.connect(_highlight.bind(true))
 	focus_exited.connect(_highlight.bind(false))
 
+func recursos(efectos:Dictionary):
+	var iconos=[]
+	if efectos.has("hp") or efectos.has("max_hp"):iconos.append("vida")
+	if efectos.has("sanity") or efectos.has("max_sanity"):iconos.append("cordura")
+	if efectos.has("gold"):iconos.append("oro")
+	if iconos.is_empty():return
+	var nota:=_hint.text.to_lower()
+	iconos.sort_custom(func(a,b):return nota.find(a)<nota.find(b))
+	_number.hide()
+	var fila:=VBoxContainer.new()
+	fila.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	fila.alignment=BoxContainer.ALIGNMENT_CENTER
+	fila.add_theme_constant_override("separation",4)
+	_number.get_parent().add_child(fila)
+	_number.get_parent().move_child(fila,0)
+	for clave in iconos:
+		preload("res://scripts/ui/ritual/pulso.gd").montar(fila,clave,30 if iconos.size()==1 else 22)
+
 func _fit_height() -> void:
 	if _copy: custom_minimum_size.y = maxf(82.0, _copy.get_combined_minimum_size().y + 24.0)
 

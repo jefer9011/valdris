@@ -94,7 +94,7 @@ func open(mind: int) -> void:
 		replay()
 	else:
 		load_clip()
-		actions.get_child(0).grab_focus()
+		preload("res://scripts/ui/ritual/foco_eleccion.gd").preparar(actions.get_child(0))
 	stage.modulate.a = 0
 	create_tween().tween_property(stage,"modulate:a",1.0,0.38)
 
@@ -196,7 +196,7 @@ func _process(delta: float) -> void:
 	if progress >= 1.0:
 		done = true
 		after.show()
-		after.get_child(0).grab_focus()
+		preload("res://scripts/ui/ritual/foco_eleccion.gd").preparar(after.get_child(0))
 
 func finish() -> void:
 	if not done or closing: return

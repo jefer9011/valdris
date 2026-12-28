@@ -55,4 +55,5 @@ static func resolve(action: String,card: CardData = null) -> Dictionary:
 		RunState.pending_rest_node_idx = old_pending
 		RunState.run_metrics = old_metrics
 		return {"ok":false,"message":"No se pudo guardar el descanso. Puedes intentarlo de nuevo."}
+	AudioManager.cambios(RunState.player_current_health-old_health,RunState.player_current_sanity-old_sanity)
 	return {"ok":true,"message":message}

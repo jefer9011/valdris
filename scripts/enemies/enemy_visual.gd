@@ -24,7 +24,7 @@ signal status_tooltip_requested(type: String, value: int, pos: Vector2)
 @onready var anim_player: AnimationPlayer = $AnimationPlayer
 
 const STATUS_ICON_SCENE = preload("res://scenes/ui/components/status_icon.tscn")
-const POPUP_SCENE = preload("res://scenes/ui/components/damage_popup.tscn")
+const POPUP_SCENE = "res://scenes/ui/components/damage_popup.tscn"
 
 # --- Datos y Estado ---
 @export var enemy_data: EnemyData:
@@ -45,6 +45,7 @@ var phase_two_active := false
 var is_downed := false
 var returns_used := 0
 var _dying := false
+var _uses_medallion := false
 var mechanic_label: Label
 var phase_label: Label
 var _name_hover_count: int = 0
@@ -95,7 +96,10 @@ func show_hit_feedback(blocked: int, health_lost: int) -> void:
 	HitFeedback.spawn(self, blocked, health_lost)
 
 func spawn_popup(amount: int, type: int, is_crit: bool = false) -> void:
-	var popup = POPUP_SCENE.instantiate()
+	if RunState.letania:
+		DamagePopup.anunciar(self,amount,type)
+		return
+	var popup = load(POPUP_SCENE).instantiate()
 	add_child(popup)
 	# Posicionar sobre el enemigo
 	popup.position = Vector2(size.x / 2 - 50, -60)
@@ -505,12 +509,18 @@ func advance_turn() -> void:
 	current_intention_index += 1
 	_update_intention_ui()
 
+## Lectura ya presenta la intención y su ayuda. Conservar el modelo para los cálculos.
+func use_intent_medallion() -> void:
+	_uses_medallion = true
+	intent_container.hide()
+	$IntentPlate.hide()
+
 ## Refreshes the intent and status displays without changing any state.
 ## Called after directly setting state variables during a combat restore.
 func refresh_display() -> void:
 	sprite.position = Vector2.ZERO
 	health_bar_ui.position = Vector2.ZERO
-	intent_container.show()
+	intent_container.visible = not _uses_medallion
 	status_container.show()
 	health_bar_ui.show()
 	_name_hover_count = 0
@@ -560,6 +570,7 @@ func _apply_ritual_presentation() -> void:
 	custom_minimum_size = Vector2(300,440)
 	health_bar_ui.apply_ritual_style()
 	var plate := Panel.new()
+	plate.name = "IntentPlate"
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_theme_stylebox_override("panel",RitualDesign.box(RitualDesign.STONE,RitualDesign.BRONZE,1,0))
 	add_child(plate)

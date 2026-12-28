@@ -88,4 +88,5 @@ func run() -> void:
 	r.glass_play(load("res://resources/letania/plegaria.tres"))
 	check(r.seal == 3 and r.intent(m).bite, "Segunda Ofrenda")
 	print("PESADOR_REGRESSION failures=", failures)
+	await AudioManager.prepare_shutdown()
 	get_tree().quit(int(failures > 0))

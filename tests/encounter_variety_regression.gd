@@ -105,7 +105,7 @@ func run() -> void:
 		await frames(6)
 		check(combat.active_tooltips.is_empty(),"Mouse exit dismisses passive help")
 	var source: EnemyVisual = combat.enemy
-	check(source.sprite.flip_h == source.enemy_data.art_faces_right and source.sprite.flip_h,"New enemy art faces Clea")
+	check(not source.enemy_data.art_faces_right and not source.sprite.flip_h,"New enemy art faces Clea")
 	var follower := load("res://scenes/enemies/enemy_visual.tscn").instantiate() as EnemyVisual
 	follower.enemy_data = load("res://resources/enemies/el_cosechador.tres")
 	combat.get_node("EnemyContainer").add_child(follower)
@@ -115,14 +115,16 @@ func run() -> void:
 	check(follower.target_block == 0 and follower.target_health == 47,"Following enemy forecast includes every strike")
 	combat.get_node("EnemyContainer").remove_child(follower)
 	follower.queue_free()
-	var multi: Dictionary = source.enemy_data.intentions[0]
+	source.current_intention_index = source.enemy_data.intentions.size() - 1
+	var multi: Dictionary = source.active_intention()
+	check(multi.type == "ATTACK_MULTI" and multi.hits == 3 and multi.value == 4,"Tres campanadas")
 	combat.player_block = 5
 	combat.player_visual.update_block(5)
 	source.set_damage_context(1,false,5,50)
-	check(source.intent_value.text == "2 × 4" and source.get_intent_description(multi).contains("2 golpes de 4"),"Multi-strike intent displays both count and damage")
+	check(source.intent_value.text == "3 × 4" and source.get_intent_description(multi).contains("3 golpes de 4"),"Multi-strike intent displays both count and damage")
 	await capture("acolitos-rafaga")
 	await combat._execute_enemy_action(source,multi)
-	check(combat.player_current_health == 47 and combat.player_block == 0,"Shield is consumed once per actual strike")
+	check(combat.player_current_health == 43 and combat.player_block == 0,"Shield is consumed once per actual strike")
 	combat.player_current_health = 50
 	combat.player_visual.update_health(50)
 	combat.player_block = 5
@@ -131,7 +133,8 @@ func run() -> void:
 	source.weak_turns = 1
 	var hit := DamageRules.attack(4,3,true,1,true)
 	await combat._execute_enemy_action(source,multi)
-	check(combat.player_current_health == 50-(hit*2-5),"Multi-hit applies strength weak and vulnerable per hit")
+	check(combat.player_current_health == 50-(hit*3-5),"Multi-hit applies strength weak and vulnerable per hit")
+	source.current_intention_index = 0
 	source.enemy_data = load("res://resources/enemies/la_viuda_del_ladrillo.tres")
 	source.strength = 0
 	source.weak_turns = 0

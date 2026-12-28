@@ -7,7 +7,7 @@
 script = ExtResource("1_opt")
 option_text = "Aceptar la moneda"
 consequence_text = "-25 Cordura. Obtienes Óbolo del Niño Amarillo (+1 Fuerza al inicio de cada combate)."
-hidden_twist = "La moneda pesa como un reino entero."
+hidden_twist = "El niño hace una muesca en la madera. Detrás del postigo, un dedo vuelve a crecer."
 effects = {
 "sanity": -25,
 "add_relic": "res://resources/relics/obolo_del_nino.tres"
@@ -19,7 +19,7 @@ mini_game_outcome = ""
 script = ExtResource("1_opt")
 option_text = "Ignorar al niño"
 consequence_text = "-5 Vida."
-hidden_twist = "Cuando miras atrás, lleva siglos allí."
+hidden_twist = "La moneda rueda bajo una bota. El dueño de la bota se agacha y el niño ya está atendiendo al siguiente."
 effects = {
 "hp": -5
 }
@@ -30,7 +30,7 @@ mini_game_outcome = ""
 script = ExtResource("1_opt")
 option_text = "Preguntar su nombre"
 consequence_text = "+8 Vida. -15 Cordura."
-hidden_twist = "Dice un nombre que has pronunciado en sueños."
+hidden_twist = "Señala la efigie gastada de la moneda. En la taquilla bajan la persiana."
 effects = {
 "hp": 8,
 "sanity": -15
@@ -42,8 +42,8 @@ mini_game_outcome = ""
 script = ExtResource("2_event")
 id = "el_nino_amarillo"
 title = "El Niño Amarillo"
-description = "Un niño de ojos dorados te ofrece una moneda. No tiene sombra. Sonríe demasiado."
-madness_description = "El niño te llama por un nombre que no es el tuyo pero que reconoces."
+description = "Un niño sin sombra cambia monedas grandes por pequeñas en la escalinata del teatro. A cada cliente le da una de más. El taquillero lo ha visto y sigue vendiendo entradas."
+madness_description = "El niño apila las monedas de canto. Desde la taquilla, un hombre sin dedos lleva la cuenta con los dientes."
 options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]
 mini_game_type = ""
 mini_game_config = {}

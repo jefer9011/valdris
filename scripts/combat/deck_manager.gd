@@ -14,7 +14,7 @@ var discard_pile: Array[CardData] = []
 var exhaust_pile: Array[CardData] = []
 
 var madness_card_blocked_this_turn: bool = false
-const SHUFFLE_TIME := .29
+const SHUFFLE_TIME := .58
 const MAX_HAND_SIZE: int = 10
 
 func setup(starting_deck: Array[CardData]) -> void:
@@ -58,7 +58,7 @@ func draw_cards(count: int, current_hand_count: int, is_locura: bool) -> void:
 		pile_counts_changed.emit(draw_pile.size(), discard_pile.size())
 		
 		if i+1<actual_count or not RunState.letania:
-			await get_tree().create_timer(.032 if RunState.letania else .15).timeout
+			await get_tree().create_timer(.089 if RunState.letania else .15).timeout
 
 func discard_card(data: CardData) -> void:
 	discard_pile.append(data)

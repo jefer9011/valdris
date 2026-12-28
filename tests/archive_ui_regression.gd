@@ -41,6 +41,28 @@ func run() -> void:
 	check(deck.visible and deck.grid_container.get_child_count() == cards.size(), "Deck preserves every card")
 	check(deck.main_layout.theme == RitualDesign.get_theme(), "Deck shared theme")
 	await capture("mazo-ritual")
+	var escuelas = preload("res://scripts/cards/escuela.gd")
+	var grupo: int = escuelas.grupo(cards[0].id)
+	var esperado := cards.filter(func(c):return escuelas.grupo(c.id)==grupo)
+	deck.keyword_container.get_node("Filtro"+escuelas.NAMES[grupo]).pressed.emit()
+	check(deck.grid_container.get_child_count()==esperado.size() and deck.grid_container.get_children().all(func(c):return escuelas.grupo(c.base_card_data.id)==grupo),"School filter preserves matching copies")
+	deck._on_tab_pressed("DESCARTE")
+	await frames(80)
+	check(deck.escuela_activa==grupo and deck.grid_container.get_child_count()==1,"School remains active across piles")
+	deck._on_tab_pressed("AGOTADAS")
+	await frames(80)
+	check(deck.get_node("%EmptyMessage").visible,"Empty school on exhausted pile")
+	deck._on_tab_pressed("MAZO")
+	await frames(80)
+	deck.filtros.get_child(grupo+1).pressed.emit()
+	check(deck.escuela_activa==-1 and deck.grid_container.get_child_count()==cards.size(),"Selecting a school twice clears filter")
+	deck.filtros.get_child(grupo+1).pressed.emit()
+	deck.search_input.text = "NO_EXISTE"
+	deck.search_input.text_changed.emit(deck.search_input.text)
+	check(deck.grid_container.get_child_count()==0 and deck.escuela_activa==grupo,"School combines with search")
+	deck.search_input.text = ""
+	deck.filtros.get_child(0).pressed.emit()
+	check(deck.grid_container.get_child_count()==cards.size(),"All schools button restores pile")
 	deck._on_card_hovered(deck.grid_container.get_child(0))
 	await frames(40)
 	check(deck.inspection_card.visible and not deck._inspection_placeholder.visible, "Inspection replaces archive ornament")
@@ -71,12 +93,50 @@ func run() -> void:
 	var codex: CodexUI = load("res://scenes/ui/codex_ui.tscn").instantiate()
 	add_child(codex)
 	ProgressionManager.unlocked_cards.clear()
+	var grabados := preload("res://scripts/ui/ritual/grabados_lacre.gd")
+	var tallas := {}
+	for id in ProgressionManager.JOURNAL:
+		var valido := grabados.MATRICES.has(id) and grabados.textura(id) != null
+		check(valido, "Seal renders for " + id)
+		if valido: tallas[str(grabados.MATRICES[id])] = true
+	check(tallas.size() == ProgressionManager.JOURNAL.size(), "Every achievement uses a distinct engraving")
+	ProgressionManager.unlocked_achievements.assign(["AV_PERFECTO","AV_ESPIGA","AV_PALIDO"])
+	ProgressionManager.unread_achievements.assign(["AV_ESPIGA","AV_PALIDO"])
+	ProgressionManager.mark_journal_read("AV_ESPIGA")
+	ProgressionManager.load_progression(100)
+	check(ProgressionManager.unread_achievements == ["AV_PALIDO"], "Interrupted stamping keeps remaining seals pending on disk")
 	codex.open()
 	await frames(40)
-	check(codex.get_node("%EmptyCollection").visible, "Codex empty collection explained")
+	check(codex._pendientes == ["AV_PALIDO"], "Previously stamped entries do not replay")
+	check(ProgressionManager.unread_achievements.is_empty(), "Visible seal marks the achievement read")
+	ProgressionManager.load_progression(100)
+	check(ProgressionManager.unread_achievements.is_empty(), "Completed stamp survives reload")
+	check(codex.get_node("%AchievementsScroll").is_visible_in_tree(), "Codex opens on achievements")
+	var ilustraciones := {}
+	for id in ProgressionManager.JOURNAL:
+		var fila := codex.achievements_container.get_node(id)
+		fila.grab_focus()
+		var imagen: Texture2D = codex.get_node("%Papel").actual
+		check(imagen != null and imagen == codex._lamina(id) and codex.get_node("%Leyenda").text == ProgressionManager.JOURNAL[id].title, "Illustration and caption for " + id)
+		var papel = codex.get_node("%Papel").get_child(0).material
+		check(papel.get_shader_parameter("revelar") == (1. if id in ProgressionManager.unlocked_achievements else 0.),"Ink state for " + id)
+		ilustraciones[imagen] = true
+	check(ilustraciones.size() == ProgressionManager.JOURNAL.size(),"Every entry has a distinct plate")
+	var surco := codex.achievements_container.get_node("AV_ESPIGA")
+	get_viewport().gui_release_focus()
+	surco.mouse_entered.emit()
+	check(codex.get_node("%Papel").actual.resource_path.ends_with("AV_ESPIGA.res"),"Hover shows the Espigadora")
+	surco.mouse_exited.emit()
+	await frames(2)
+	check(codex.get_node("%Papel").actual == preload("res://art/events/grajo.png"),"Leaving restores the crow")
+	codex.get_node("%Cartas").button_pressed = true
+	check(codex.get_node("%EmptyCollection").is_visible_in_tree(), "Codex empty collection explained")
 	ProgressionManager.unlocked_cards.assign(ids)
 	codex.open()
 	await frames(40)
+	codex.get_node("%Cartas").button_pressed = true
+	check(codex._pendientes.is_empty(), "Reopening shows only permanent seals")
+	check(codex.get_node("%CardsScroll").is_visible_in_tree() and not codex.get_node("%AchievementsScroll").visible, "Card tab replaces records")
 	check(codex.cards_container.get_child_count() == cards.size() and not codex.get_node("%EmptyCollection").visible, "Codex shows rescued collection")
 	check(codex.get_node("%CloseButton").get_global_rect().end.x <= get_viewport().get_visible_rect().size.x, "Codex close fits viewport")
 	await capture("codice-ritual")
@@ -90,6 +150,28 @@ func run() -> void:
 	codex._input(cancel)
 	await frames(30)
 	check(not codex.detail_overlay.visible and codex.visible, "Escape closes detail before archive")
+	var toggle: Button = codex.get_node("%SynergyButton")
+	toggle.button_pressed = true
+	check(codex._fuentes.size() == cards.size(), "Outside a run, combinations use rescued cards")
+	var original_map = RunState.current_map
+	var original_deck = RunState.current_deck.duplicate()
+	RunState.current_map = preload("res://scripts/map/verde.gd").generate(162)
+	RunState.current_deck.assign([preload("res://resources/letania/voto.tres"), preload("res://resources/letania/juicio.tres"), preload("res://resources/letania/voto.tres")])
+	codex.open()
+	check(not toggle.button_pressed, "Reopening returns to the collection")
+	toggle.button_pressed = true
+	check(codex.cards_container.get_child_count() == 2, "Show both sides of a combination once")
+	codex._show_card_detail(codex.cards_container.get_child(1))
+	await frames()
+	var links := codex.detail_container.find_children("*","Button",true,false).filter(func(b): return b.text == "Voto del alba")
+	check(links.size() == 1, "Juicio links to Voto only once")
+	if not links.is_empty():
+		links[0].mouse_entered.emit()
+		check(links[0].get_child(0).visible, "Hover shows the linked card")
+		links[0].mouse_exited.emit()
+		check(not links[0].get_child(0).visible, "Leaving hides the linked card")
+	RunState.current_map = original_map
+	RunState.current_deck.assign(original_deck)
 	codex.queue_free()
 	await frames()
 	RunState.current_enemy_path = "res://resources/enemies/el_cosechador.tres"

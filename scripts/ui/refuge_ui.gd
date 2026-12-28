@@ -8,7 +8,6 @@ var title: Label
 var body: Label
 var status: Label
 var page_title: Label
-var current_stats: Label
 var heal_button: Button
 var sanity_button: Button
 var remove_button: Button
@@ -56,7 +55,7 @@ func _build() -> void:
 	right_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL;row.add_child(right_scroll)
 	content = VBoxContainer.new();content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation",18);right_scroll.add_child(content)
-	current_stats = RitualDesign.label("",18,RitualDesign.GOLD);content.add_child(current_stats)
+	preload("res://scripts/ui/ritual/pulso.gd").fila(content,["vida","cordura"])
 	page_title = RitualDesign.label("Una pausa entre las ruinas",34,RitualDesign.IVORY,true)
 	page_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART;content.add_child(page_title)
 	body = RitualDesign.label("Puedes realizar una acción antes de continuar. La otra oportunidad se pierde al partir.",18,RitualDesign.MUTED)
@@ -75,6 +74,8 @@ func _clear() -> void:
 func _choice(label: String,hint: String,number: String,action: Callable) -> Button:
 	var button := RitualChoiceButton.new()
 	choices.add_child(button);button.setup(label,hint,number)
+	if number=="I":button.recursos({"hp":true})
+	if number=="II":button.recursos({"sanity":true})
 	button.tooltip_text = ""
 	button.pressed.connect(action)
 	_action_buttons.append(button)
@@ -90,13 +91,12 @@ func _focus_first() -> void:
 	for i in eligible.size():
 		eligible[i].focus_next = eligible[i].get_path_to(eligible[(i+1)%eligible.size()])
 		eligible[i].focus_previous = eligible[i].get_path_to(eligible[(i+eligible.size()-1)%eligible.size()])
-	if not eligible.is_empty(): eligible[0].grab_focus()
+	if not eligible.is_empty(): preload("res://scripts/ui/ritual/foco_eleccion.gd").preparar(eligible[0])
 func show_choices() -> void:
 	if _resolved or _closing: return
 	selected_card = null;_clear()
 	page_title.text = "Una pausa entre las ruinas"
 	body.text = "Elige una acción. Puedes curar tus heridas, recobrar el aliento o aligerar tu mazo."
-	current_stats.text = "VIDA %d/%d    ·    CORDURA %d/%d" % [RunState.player_current_health,RunState.player_max_health,RunState.player_current_sanity,RunState.player_max_sanity]
 	var heal_text := "Recupera %d de vida · 25 %% de tu vida máxima." % RestRules.healing()
 	if RunState.letania:
 		heal_text = "Recupera %d de vida." % RestRules.healing()
@@ -140,7 +140,6 @@ func resolve(action: String,card: CardData = null) -> void:
 	AudioManager.play("button_click")
 	_clear();page_title.text = "El camino continúa"
 	body.text = result.message
-	current_stats.text = "VIDA %d/%d    ·    CORDURA %d/%d" % [RunState.player_current_health,RunState.player_max_health,RunState.player_current_sanity,RunState.player_max_sanity]
 	hearth.sanity = RunState.player_current_sanity;hearth.queue_redraw()
 	_simple("RETOMAR EL CAMINO",close_refuge);_focus_first()
 func close_refuge() -> void:
@@ -148,11 +147,12 @@ func close_refuge() -> void:
 	_closing = true
 	AudioManager.play("refuge_departure")
 	for button in _action_buttons: button.disabled = true
-	_fade = create_tween().set_parallel(true)
-	_fade.tween_property(self,"modulate:a",0,.4)
-	_fade.chain().tween_callback(func():
-		finished.emit();queue_free()
-	)
+	var retorno=preload("res://scripts/ui/ritual/umbral.gd")
+	await retorno.enrollar()
+	hide()
+	finished.emit()
+	queue_free()
+	retorno.desplegar()
 func _request_save_exit() -> void:
 	if _closing: return
 	_closing = true

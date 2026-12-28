@@ -4,6 +4,7 @@ const TILE := 448
 const FOOT := Vector2(224,397)
 const TEMPO := {"light":0.54,"heavy":0.70,"brace":0.48,"hurt":0.344,"hurt_h":0.594,
 	"block":0.49,"break":0.344,"crush":0.594,"death":1.801}
+var movimiento244:=preload("res://scripts/ui/ritual/mov244.gd").new()
 const FALL := [0.154,0.326,0.482,0.730,0.925,1.058,1.206,1.801]
 var sheets := {}
 var action := ""
@@ -44,11 +45,22 @@ func _ready() -> void:
 		sheets[key] = load("res://art/clea/"+key+".png")
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
+# Solo la pose de Clea sostiene el contacto. El efecto y el rival siguen vivos.
+var contacto:=0.
+
+func sostener_golpe(letal:bool,absorbido:bool) -> void:
+	if action not in ["heavy","light"] or not MapRitualDesign.motion_enabled:return
+	contacto=.096 if letal else (.038 if absorbido else (.074 if action=="heavy" else .046))
+
+func resto_pose() -> float:
+	return maxf(0.,float(TEMPO.get(action,0.))-elapsed)+contacto
+
 func start(key: String) -> void:
 	if action == "death": return
 	if key != "rescate": velo_rescate = null
 	aterrizaje=1.
 	carga=0.
+	contacto=0.
 	action = key
 	elapsed = 0.0
 	if key == "death": fx = ""
@@ -87,6 +99,30 @@ func reaction(blocked: int, lost: int) -> void:
 	elif lost > 0:
 		start("hurt_h" if lost >= 10 else "hurt")
 
+# La reacción empieza al terminar el remate de la carta, sin simular daño.
+var escucha_final:=-1.
+var guardia_inicial:=0.
+var inicio_final:=-1.
+
+func ultimo_grito(edad:float)->void:
+	if not action.is_empty():return
+	if edad>=3.43:
+		guard=0.
+		escucha_final=-1.
+		return
+	if inicio_final<0.:
+		inicio_final=edad
+		guardia_inicial=guard
+	escucha_final=remap(edad,inicio_final,3.43,0.,3.43)
+
+func _procesar_grito()->void:
+	var s:=escucha_final
+	if s<.21:
+		guard=lerpf(guardia_inicial,1.,smoothstep(.0,.21,s))
+	else:
+		guard=1.-smoothstep(2.62,3.43,s)
+	if s>=3.43:escucha_final=-1.
+
 func _process(delta: float) -> void:
 	aterrizaje+=delta
 	if eclipse_age<Eclipse.TIME: eclipse_age+=delta
@@ -95,7 +131,9 @@ func _process(delta: float) -> void:
 		fx_time += delta
 		if fx_time >= 0.48: fx = ""
 	if not action.is_empty():
-		elapsed += delta
+		var pausa:=minf(contacto,delta)
+		contacto-=pausa
+		elapsed += delta-pausa
 		if action == "rescate":
 			_mover_manga(delta)
 		if elapsed >= (DURACION_RESCATE if action == "rescate" else TEMPO[action]):
@@ -111,8 +149,10 @@ func _process(delta: float) -> void:
 					vigilia.soltar(.52 if action in ["heavy","hurt_h","crush"] else .30)
 				guard = 1.0 if action in ["light","heavy","brace","block"] else 0.0
 				action = ""
+	elif escucha_final>=0.:
+		_procesar_grito()
 	else:
-		guard = move_toward(guard,1.0 if protected else 0.0,delta/0.20)
+		guard = move_toward(guard,1.0 if protected and inicio_final<0. else 0.0,delta/0.20)
 	facciones.avanzar(delta,action.is_empty() and (guard<=0. or guard>=1.))
 	vigilia.avanzar(delta,guard)
 	queue_redraw()
@@ -264,7 +304,18 @@ func _draw() -> void:
 	var shift := Vector2.ZERO
 	var lift := 0.0
 	var fase:=0.
-	if pose == "rescate":
+	var escucha:=pose.is_empty() and escucha_final>=.21 and escucha_final<2.62
+	if escucha:
+		pose="brace"
+		var s:=escucha_final
+		# Cubre el rostro, resiste las respuestas del coro y afloja los brazos.
+		active_frame=_dibujo([Vector2(.21,0),Vector2(.25,1),Vector2(.29,2),
+			Vector2(.33,3),Vector2(.37,4),Vector2(.41,5),Vector2(.46,6),
+			Vector2(.52,7),Vector2(.61,8),Vector2(.75,9),Vector2(.93,10),
+			Vector2(1.18,11),Vector2(1.45,10),Vector2(1.64,11),Vector2(1.83,12),
+			Vector2(2.,13),Vector2(2.15,14),Vector2(2.28,15),Vector2(2.4,16),
+			Vector2(2.5,17),Vector2(2.56,18),Vector2(2.62,19)],s)
+	elif pose == "rescate":
 		if tramo_rescate < 6:
 			pose = "death"
 			active_frame = [0, 1, 2, 3, 2, 1][tramo_rescate]
@@ -285,6 +336,12 @@ func _draw() -> void:
 		if pose == "death":
 			active_frame = 0
 			while active_frame < 7 and elapsed >= FALL[active_frame]: active_frame += 1
+			var desde:float=0. if active_frame==0 else FALL[active_frame-1]
+			var tramo:=clampf(inverse_lerp(desde,FALL[active_frame],elapsed),0.,1.)
+			# Cede la rodilla, cae el torso y el último pliegue se asienta.
+			if active_frame in [2,3,4]:tramo=pow(tramo,1.34)
+			elif active_frame>=5:tramo=1.-pow(1.-tramo,1.6)
+			movimiento244.pose(self,"clea_death",sheets.death,sheets.death,active_frame,mini(7,active_frame+1),tramo,672)
 		elif pose in ["light","heavy"]:
 			var heavy:=pose=="heavy"
 			fase=u
@@ -304,7 +361,9 @@ func _draw() -> void:
 	if action in ["heavy","light"]:
 		vigilia.pisada(self,Vector2(-49,0),elapsed-.085,.70 if action=="heavy" else .52)
 		vigilia.pisada(self,Vector2(-48,0),elapsed-.873*float(TEMPO[action]),.94 if action=="heavy" else .70)
-	if action.is_empty():
+	if escucha:
+		tile(pose,active_frame,-FOOT)
+	elif action.is_empty():
 		vigilia.pisada(self,Vector2(-48,0),aterrizaje if carga>0. else vigilia.apoyo,.94*carga if carga>0. else vigilia.intensidad)
 		vigilia.pintar(self,sheets[pose],-FOOT,active_frame,guard)
 		if pose in ["idle","guard"]:
@@ -313,6 +372,9 @@ func _draw() -> void:
 		_pintar_ataque(pose=="heavy",fase)
 	else:
 		tile(pose,active_frame,follow-FOOT)
+	if action == "death" and MapRitualDesign.motion_enabled:
+		_polvo_caida(elapsed-.46,Vector2(28,-4),.52)
+		_polvo_caida(elapsed-1.18,Vector2(131,-5),1.)
 	if action == "rescate": _dibujar_manga()
 	if (halo_time>0 or prepared41) and pose in ["guard","idle","lift"]:
 		var strength:=maxf(.68 if prepared41 else 0.,sin(PI*halo_time/0.88))
@@ -402,3 +464,13 @@ func _dibujar_manga() -> void:
 		var hebra := mano + Vector2(2, 0)
 		var cola := Vector2(sin(6.*t+i*.72)*9. - 11.*tiron, largo*(1.-.4*tiron))
 		draw_polyline(PackedVector2Array([hebra, hebra+cola*.52+Vector2(-5,0), hebra+cola]), rojo, 1.45, true)
+
+# Dos contactos locales. No consumen el generador aleatorio de la expedición.
+func _polvo_caida(t:float,origen:Vector2,fuerza:float) -> void:
+	if t<=0. or t>=.59:return
+	for i in 22:
+		var u:=clampf((t-fposmod(7.31*i,.08))/(.29+.21*fposmod(i*.731,1.)),0.,1.)
+		var dir:=1. if i%2 else -1.
+		var vuelo:=Vector2(dir*(23.+float(i*23%107))*u,-(4.+float(i*13%29))*4.*u*(1.-u))
+		var tinte:=Color("d6b58a",.49*fuerza*sin(PI*u)*(1.-u))
+		draw_circle(origen+vuelo*fuerza,1.2+u*2.1,tinte)

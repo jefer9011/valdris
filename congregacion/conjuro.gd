@@ -37,13 +37,14 @@ func avanzar(k):
 	var t=k.t-tiempo
 	gas.visible=cara in [1,2,5,6] and t>.31 and t<1.61
 	if not gas.visible:return
-	if t<.42:inicio=k.at(cara)
+	if t<.42:inicio=boca(k,cara)
 	gas.material.set_shader_parameter("edad",t)
 	gas.material.set_shader_parameter("origen",inicio)
 
 func lanzar(k,cmd):
 	cara=cmd.face
-	inicio=k.at(cara)
+	ecos.assign(k.r.memorias[cara])
+	inicio=boca(k,cara)
 	destino=k.c.player_visual.clea.to_global(k.c.player_visual.clea.follow)-Vector2(0,231 if cara in [2,3,5] else 158)
 	tiempo=k.t
 	gas.material.set_shader_parameter("fin",destino)
@@ -70,14 +71,15 @@ func pintar(k):
 	if cara<0 or t>1.89:return
 	var f=k.fx
 	var c=PAL[cara]
-	if t<.42:inicio=k.at(cara)
+	if t<.42:inicio=boca(k,cara)
+	apariciones(f,t,k.BOCAS)
 	var carga=sin(PI*clampf(t/.72,0.,1.))
 	if carga>.001:
-		humo(f,inicio,104.,c,.41*carga)
-		for i in 34:
+		aliento(f,smoothstep(.02,.45,t),c,carga)
+		for i in 13:
 			var u=fposmod(t*1.82+i*.618,1.)
 			var v=Vector2.from_angle(2.4*i+u)
-			var p=inicio+v*(18.+86.*(1.-u))
+			var p=inicio+v*(4.+52.*(1.-u))
 			esquirla(f,p,v.rotated(-.68)*(4+i%10),1.38,c,carga*sin(PI*u))
 	if cara==0:
 		relicario(f,k.center(k.c.enemy),t)
@@ -119,7 +121,7 @@ func trayectoria(u,j,z):
 
 func estela(f,u,dt,z):
 	var c=PAL[cara]
-	var a=1.-smoothstep(.0,.19,dt)
+	var a=smoothstep(0.,.105,u)*(1.-smoothstep(.0,.19,dt))
 	if a<.01:return
 	var n=[0,2,4,0,0,1,1][cara]
 	var tam=[0.,13.,4.,0.,0.,6.,8.][cara]
@@ -164,14 +166,16 @@ func lluvia(f,u,dt):
 	for i in 32:
 		var h=i/32.
 		var t=clampf((u+dt*.38-.28*h)/(.99-.15*h),0.,1.)
+		if t<=0.:continue
+		var gota:float=a*smoothstep(0.,.082,t)
 		var p=inicio.lerp(destino,minf(1.,t*1.6))
 		p.y=lerpf(lerpf(inicio.y,103.,smoothstep(.0,.42,t)),destino.y,smoothstep(.57,1.,t))
 		p.x+=sin(11.*i)*95.*t
 		p.y+=37.*sin(7.*i)*t
 		var v=Vector2.DOWN.rotated(1.4*(1.-smoothstep(.44,.72,t)))
-		humo(f,p,39.,c,a*.64)
-		esquirla(f,p,v*(16.+i%25),2.5,c,a)
-		f.draw_circle(p+v*5.,3.,Color(MARFIL,a))
+		humo(f,p,27.,c,gota*.46)
+		esquirla(f,p,v*(16.+i%25),2.5,c,gota)
+		f.draw_circle(p+v*5.,2.4,Color(MARFIL,gota))
 
 func sepultura(f,u,dt):
 	var a=1.-smoothstep(.03,.43,dt)
@@ -224,3 +228,93 @@ func fractura(f,dt,z):
 		var s=c if i%4 else ORO
 		if i%7==0:estrella(f,p,14.*a,s,a)
 		else:esquirla(f,p,(e*(15.+i%18)*a+Vector2(0,g*u*.1))*a,1.+i%4,s if i%3 else TINTA,a)
+
+# Curvas en el plano de la ilustración. Ambos extremos permanecen anclados.
+func acento(i:int,u:float)->Vector2:
+	if u<=0. or u>=1.:return Vector2.ZERO
+	var arco:=sin(PI*u)
+	match i:
+		0:return Vector2(0.,-45.*absf(sin(TAU*u)))*arco
+		1:return Vector2(-77.,24.)*arco*(1.-smoothstep(.23,.66,u))
+		2:return Vector2(25.*sin(5.*PI*u),18.*cos(4.*PI*u))*arco
+		3:return Vector2(8.,86.)*arco
+		4:return Vector2.from_angle(TAU*u)*arco*16.
+		5:return Vector2(10.*sin(27.*u),-74.)*arco
+		6:return Vector2(62.*cos(PI*u),-33.)*arco
+	return Vector2.ZERO
+
+func boca(k,i:int)->Vector2:
+	return k.masks.to_global(k.masks.rostros[i]*Vector2(0.,(k.BOCAS[i]-100)*2.2175))
+
+func aliento(f,u:float,c:Color,a:float):
+	# Las hebras se abren como un abanico, un tajo, lágrimas o un alarido.
+	var rumbo:=(destino-inicio).normalized()
+	var lateral:=rumbo.orthogonal()
+	var largo:float=[64.,109.,78.,62.,52.,98.,95.][cara]
+	var ancho:float=[52.,13.,28.,15.,9.,46.,26.][cara]
+	humo(f,inicio,39.,TINTA,.86*a)
+	for j in range(-2,3):
+		var previo:=inicio
+		for n in range(1,15):
+			var s:=n/14.
+			var v:=s*u
+			var giro:=sin(v*5.+j+u*4.)*sin(PI*v)
+			var p:=inicio+rumbo*largo*v+lateral*ancho*(.5*j*v+.32*giro)
+			p+=acento(cara,v)*.54
+			if cara==3:p.y+=68.*v*v
+			if cara==4:p=p.lerp(inicio,.68*v)
+			var op:=a*(1.-s*.77)
+			f.draw_line(previo,p,Color(TINTA,op),5.-3.*s,true)
+			f.draw_line(previo,p,Color(c if j else MARFIL,op),1.45,true)
+			if n==12:esquirla(f,p,(p-previo)*1.6,1.7,c,a)
+			previo=p
+
+const PORCELANA=preload("res://congregacion/caras.png")
+var ecos:Array[int]=[]
+
+func entrada(n:int)->float:
+	return .125+.122*n
+
+func apariciones(f,edad:float,bocas:Array):
+	var eje:=(destino-inicio).normalized()
+	var lado:=eje.orthogonal()
+	for n in ecos.size():
+		var u:float=(edad-entrada(n))/.98
+		if u<=0. or u>=1.:continue
+		var i:=ecos[n]
+		var signo:=1. if n%2==0 else -1.
+		var velo:=smoothstep(.0,.16,u)*(1.-smoothstep(.56,1.,u))
+		var avance:=.76*u+.24*smoothstep(.0,1.,u)
+		var p:=inicio.lerp(destino,avance)
+		p+=lado*signo*(84.+16.*(n%3))*sin(PI*pow(u,.77))+acento(i,u)*.45
+		p.y=clampf(p.y,167.,891.)
+		var tono:=Color("86bcd4").lerp(PAL[i],.20)
+		var giro:=signo*(.25-.46*u)+.065*sin(9.*u+i)
+		var tam:=.198-.048*u
+		var celda:=Vector2((i%4)*443.5,floori(i/4.)*443.5)
+		humo(f,p,81.,TINTA,.83*velo)
+		humo(f,p,62.,tono,.26*velo)
+		for hebra in 3:
+			var previo:=p-eje*18.+lado*(hebra-1.)*13.
+			for paso in range(1,15):
+				var v:=paso/14.
+				var ondula:=sin(7.*v+u*9.+i+hebra)*v
+				var q:=p-eje*(18.+v*(91.+hebra*13.))+lado*((hebra-1.)*13.*(1.-v)+ondula*15.)
+				var alfa:=velo*(1.-v)
+				f.draw_line(previo,q,Color(tono,.28*alfa),6.*(1.-v)+.5,true)
+				f.draw_line(previo,q,Color(MARFIL,.48*alfa),1.2,true)
+				previo=q
+		# Tiras de niebla que se desprenden del borde de la porcelana.
+		for j in 9:
+			var fase:=fposmod(1.7*u+.618*j,1.)
+			var q:=p-eje*(24.+71.*fase)+lado*(j-4.)*(4.+fase*4.)
+			q.y+=sin(7.*fase+j)*7.
+			var brillo:=velo*sin(PI*fase)
+			humo(f,q,17.,tono,.26*brillo)
+			if j%3==0:esquirla(f,q,eje*5.,1.1,ORO,brillo)
+		f.draw_set_transform(p,giro,Vector2.ONE*tam)
+		var tinta:=Color(tono*1.62,.72*velo)
+		f.draw_texture_rect_region(PORCELANA,Rect2(-221,-220,442,440),Rect2(celda,Vector2(442,440)),tinta)
+		f.draw_set_transform(Vector2.ZERO)
+		var boca_fantasma:=p+Vector2(0.,(bocas[i]-100)*2.2175*tam).rotated(giro)
+		estrella(f,boca_fantasma,7.*velo,ORO,.86*velo)

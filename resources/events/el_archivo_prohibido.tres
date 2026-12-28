@@ -7,7 +7,7 @@
 script = ExtResource("1_opt")
 option_text = "Leer el final"
 consequence_text = "-15 Cordura. Ganas Fragmento de Carcosa."
-hidden_twist = "El final te lee a ti."
+hidden_twist = "En el último pliego figura el precio de cada versión. La más barata incluye el entierro."
 effects = {
 "add_card": "res://resources/cards/fragmento_de_carcosa.tres",
 "sanity": -15
@@ -19,7 +19,7 @@ mini_game_outcome = ""
 script = ExtResource("1_opt")
 option_text = "Quemar los papiros"
 consequence_text = "-5 Vida. +10 Cordura."
-hidden_twist = "El fuego huele a cera y magnolias."
+hidden_twist = "La cera de los tres sellos se funde en un solo charco. Las viudas hacen cola para cobrar."
 effects = {
 "hp": -5,
 "sanity": 10
@@ -29,9 +29,9 @@ mini_game_outcome = ""
 
 [sub_resource type="Resource" id="Resource_opt3"]
 script = ExtResource("1_opt")
-option_text = "[LOCURA] Escribir tu propio final"
+option_text = "[LOCURA] Añadir una cuarta versión"
 consequence_text = "Obtienes Pluma del Final (+1 Fuerza al inicio de cada combate). -20 Cordura."
-hidden_twist = "Tus palabras se vuelven leyes en este reino."
+hidden_twist = "El escribano seca la enmienda, guarda la pluma y pide una silla para la cuarta viuda."
 effects = {
 "sanity": -20,
 "add_relic": "res://resources/relics/pluma_del_final.tres"
@@ -45,8 +45,8 @@ mini_game_outcome = ""
 script = ExtResource("2_event")
 id = "el_archivo_prohibido"
 title = "El Archivo Prohibido"
-description = "Papiros con escritura que se reescribe sola mientras lees. Cada página cuenta una versión diferente de la caída de Valdris."
-madness_description = "Los papiros muestran tu nombre en todos los relatos. Siempre fuiste parte de la obra."
+description = "Hay tres actas de la caída de Valdris y tres viudas que cobran la misma pensión. Los escribanos raspan una fecha hasta abrir un agujero en el papel."
+madness_description = "El escribano moja la pluma en la herida del papel. En los tres ejemplares, las viudas han firmado con la misma huella."
 options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]
 mini_game_type = ""
 mini_game_config = {}

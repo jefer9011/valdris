@@ -358,6 +358,11 @@ func _draw():
 	var f:=feet()
 	var breath:=sin(clock*1.8)*4.+sin(clock*.87)*1.4
 	var shoulder:=Vector2(28*recoil-88*reach,breath+bow*28.-recoil*13.+settling*14.+end*107.)
+	# El peso pasa a la cruz. La balanza acompaña el hombro, las patas quedan plantadas.
+	var t:=clock-strike
+	var choque:=sin(PI*smoothstep(0.,.155,t))
+	var ceder:=sin(PI*smoothstep(.105,.385,t))
+	shoulder+=Vector2(-11.*choque+6.*ceder,9.*choque-3.*ceder)
 	skin_node.position=f
 	skin_node.material.set_shader_parameter("shoulder",shoulder)
 	skin_node.material.set_shader_parameter("motion",Vector4(clock,bow,reach,recoil))

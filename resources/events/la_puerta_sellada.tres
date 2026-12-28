@@ -7,7 +7,7 @@
 script = ExtResource("1_opt")
 option_text = "Forzar la puerta"
 consequence_text = "-12 Vida. -5 Cordura. Obtienes Cerrojo del Umbral (+1 Fuerza al inicio de cada combate)."
-hidden_twist = "Al otro lado, nada. Al otro lado, todo."
+hidden_twist = "Detrás del muro hay un banco de trabajo. El maestro recoge el cerrojo con las tenazas y deja sitio al aprendiz."
 effects = {
 "hp": -12,
 "sanity": -5,
@@ -20,7 +20,7 @@ mini_game_outcome = ""
 script = ExtResource("1_opt")
 option_text = "[MURMULLOS] Trazar el signo correctamente"
 consequence_text = "-20 Cordura. Ganas Signo Amarillo."
-hidden_twist = "La puerta te reconoce. Eso es peor."
+hidden_twist = "El signo amarillo encaja en los dientes de todas las llaves. El maestro manda fundirlas antes del alba."
 effects = {
 "sanity": -20,
 "add_card": "res://resources/cards/signo_amarillo.tres"
@@ -34,7 +34,7 @@ mini_game_outcome = ""
 script = ExtResource("1_opt")
 option_text = "Alejarse"
 consequence_text = "+5 Vida."
-hidden_twist = "La puerta no necesita que la abras."
+hidden_twist = "Al anochecer los cerrajeros reparten el jornal. Mañana volverán a cobrar por la misma puerta."
 effects = {
 "hp": 5
 }
@@ -45,8 +45,8 @@ mini_game_outcome = ""
 script = ExtResource("2_event")
 id = "la_puerta_sellada"
 title = "La Puerta Sellada"
-description = "Una puerta de basalto negro con el signo amarillo grabado. El metal está caliente al tacto."
-madness_description = "La puerta lleva tu cara esculpida. Lleva años esperando."
+description = "Los cerrajeros han tapiado una puerta de basalto. Todas las mañanas encuentran el mortero en el suelo y una llave nueva en la cerradura."
+madness_description = "En el basalto se transparentan los cerrajeros del otro lado. Trabajan en el mismo muro, con una jornada de adelanto."
 options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]
 mini_game_type = ""
 mini_game_config = {}

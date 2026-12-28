@@ -16,6 +16,14 @@ var flavor_banner: Label
 var title_label: Label
 var description_label: RichTextLabel
 var consequence_label: RichTextLabel
+var cartas_citadas:Dictionary={}
+var consulta
+
+func _enlace_carta(data:CardData)->String:
+	var key=str(data.get_instance_id())
+	cartas_citadas[key]=data
+	return "[url=%s]%s[/url]"%[key,data.card_name]
+
 var mini_game_container: Control
 var options_container: VBoxContainer
 var _panel: PanelContainer
@@ -32,6 +40,7 @@ var _defeat_continuing: bool = false
 
 var _current_event: EventData
 var _is_typing: bool = false
+signal typing_ended(completed: bool)
 var _type_tween: Tween
 var _glitch_timer: Timer
 var _original_description: String = ""
@@ -80,6 +89,7 @@ func _build_ui() -> void:
 	var room := RitualDesign.label("S A L A   D E   A U G U R I O S", 16, RitualDesign.GOLD)
 	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	masthead.add_child(room)
+	preload("res://scripts/ui/ritual/pulso.gd").fila(masthead,["vida","cordura","oro"] if RunState.letania else ["vida","cordura"])
 	_state_label = RitualDesign.label("UNA ELECCIÓN · UN PRECIO", 13, RitualDesign.MUTED)
 	masthead.add_child(_state_label)
 	content.add_child(_ritual_rule())
@@ -133,6 +143,10 @@ func _build_ui() -> void:
 	consequence_label.add_theme_font_size_override("normal_font_size", 16)
 	consequence_label.add_theme_color_override("default_color", RitualDesign.MUTED)
 	_consequence_frame.add_child(consequence_label)
+	consulta=preload("res://scripts/ui/ritual/carta_citada.gd").crear(consequence_label)
+	consequence_label.meta_hover_started.connect(func(key):consulta.mostrar(cartas_citadas.get(key),true))
+	consequence_label.meta_hover_ended.connect(func(_key):consulta.hide())
+	consequence_label.mouse_exited.connect(consulta.hide)
 	mini_game_container = Control.new()
 	mini_game_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_child(mini_game_container)
@@ -176,6 +190,7 @@ func show_event(event: EventData) -> void:
 	_closing = false
 	_defeat_continuing = false
 	AudioManager.play("lore_reveal")
+	cartas_citadas.clear()
 	_current_event = event
 	_left_col.visible = true
 	_options_scroll.visible = true
@@ -221,7 +236,7 @@ func show_event(event: EventData) -> void:
 	var tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUINT)
 	tween.tween_property(self, "modulate:a", 1.0, 0.4)
 
-	await _type_text(text)
+	if not await _type_text(text): return
 
 	if _current_event.mini_game_type != "":
 		_show_mini_game()
@@ -231,25 +246,28 @@ func show_event(event: EventData) -> void:
 
 # ── TYPING ANIMATION ──────────────────────────────────────────────────────────
 
-func _type_text(text: String) -> void:
+func _type_text(text: String) -> bool:
+	_end_typing(false)
 	_is_typing = true
 	description_label.visible_characters = 0
-
-	if _type_tween:
-		_type_tween.kill()
-
-	var duration = text.length() * 0.02
 	_type_tween = create_tween()
-	_type_tween.tween_property(description_label, "visible_characters", text.length(), duration)
-	await _type_tween.finished
+	_type_tween.tween_property(description_label, "visible_characters", text.length(), text.length() * 0.02)
+	_type_tween.finished.connect(_end_typing.bind(true), CONNECT_ONE_SHOT)
+	return await typing_ended
+
+
+func _end_typing(completed: bool) -> void:
+	if not _is_typing: return
 	_is_typing = false
+	if _type_tween and _type_tween.is_valid(): _type_tween.kill()
+	_type_tween = null
+	if completed: description_label.visible_characters = -1
+	# kill() no emite finished. Despertar también a quien espera al salir.
+	typing_ended.emit(completed)
 
 
 func _skip_typing() -> void:
-	if _type_tween:
-		_type_tween.kill()
-	_is_typing = false
-	description_label.visible_characters = -1
+	_end_typing(true)
 
 
 # ── OPTIONS ───────────────────────────────────────────────────────────────────
@@ -286,6 +304,7 @@ func _create_option_button(option: EventOptionData) -> Button:
 	var btn := RitualChoiceButton.new()
 	var owned := _owns_option_relic(option)
 	btn.setup(option.option_text, "Ya posees esta reliquia." if owned else option.consequence_text, "%02d" % (options_container.get_child_count()+1))
+	if not owned:btn.recursos(option.effects)
 	btn.disabled = owned
 	btn.mouse_entered.connect(func(): _update_consequence_text(option.consequence_text))
 	btn.focus_entered.connect(func(): _update_consequence_text(option.consequence_text))
@@ -293,11 +312,18 @@ func _create_option_button(option: EventOptionData) -> Button:
 	btn.focus_exited.connect(func(): _update_consequence_text(""))
 	btn.pressed.connect(func(): _on_option_selected(option))
 	options_container.add_child(btn)
+	for efecto in ["add_card","add_curse"]:
+		var ruta=str(option.effects.get(efecto,""))
+		if ruta.is_empty() or not ResourceLoader.exists(ruta):continue
+		var data=load(ruta) as CardData
+		if data and data.card_name in (option.option_text+" "+option.consequence_text):
+			preload("res://scripts/ui/ritual/carta_citada.gd").asociar(btn,data)
+			break
 	return btn
 
 func _update_consequence_text(text: String) -> void:
 	if _resolution_claimed: return
-	consequence_label.text = "[b]EL PRECIO[/b]  ·  " + text if not text.is_empty() else "Cada decisión deja una marca. Su precio figura bajo la opción."
+	consequence_label.text = "[b]EL PRECIO[/b]  ·  " + KeywordRegistry.rich(text) if not text.is_empty() else "Cada decisión deja una marca. Su precio figura bajo la opción."
 
 
 # ── MINI-GAME DISPATCH ────────────────────────────────────────────────────────
@@ -382,7 +408,7 @@ func _on_mini_game_finished(outcome: String, effects: Dictionary) -> void:
 
 	_original_description = twist
 	description_label.text = twist
-	await _type_text(twist)
+	if not await _type_text(twist): return
 	_show_continue_button()
 
 
@@ -431,7 +457,7 @@ func _on_option_selected(option: EventOptionData) -> void:
 
 	_original_description = resolution_text
 	description_label.text = resolution_text
-	await _type_text(resolution_text)
+	if not await _type_text(resolution_text): return
 	_show_continue_button()
 
 
@@ -451,12 +477,12 @@ func _close_event() -> void:
 	_closing = true
 	_can_continue = false
 	_disable_buttons(options_container)
-	var tween = create_tween().set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
-	tween.tween_property(self, "modulate:a", 0.0, 0.3)
-	await tween.finished
+	var retorno=preload("res://scripts/ui/ritual/umbral.gd")
+	await retorno.enrollar()
 	visible = false
 	_restore_event_audio()
 	event_finished.emit()
+	retorno.desplegar()
 
 
 # ── RECHAZAR EL AUGURIO ────────────────────────────────────────────────────────
@@ -471,6 +497,7 @@ func _create_decline_button() -> void:
 		if int(RunState.player_max_health * 0.85) < 1:
 			price = "Olvidas una carta de tu mazo." if not RunState.current_deck.is_empty() else "Las sombras te dejan partir."
 	btn.setup("Rechazar el augurio", price, "×", true)
+	if RelicManager.active_relics.is_empty() and int(RunState.player_max_health*.85)>=1:btn.recursos({"max_hp":true})
 	btn.pressed.connect(_on_decline_pressed)
 	options_container.add_child(btn)
 
@@ -487,7 +514,7 @@ func _on_decline_pressed() -> void:
 
 	_original_description = penalty_text
 	description_label.text = _original_description
-	await _type_text(_original_description)
+	if not await _type_text(_original_description): return
 	_show_continue_button()
 
 
@@ -503,6 +530,7 @@ func _apply_decline_penalty() -> String:
 	# 2) Sacrificar 15% de la vida máxima (reducción permanente).
 	var new_max: int = int(RunState.player_max_health * 0.85)
 	if new_max >= 1:
+		AudioManager.pulso("herida")
 		RunState.player_max_health = new_max
 		RunState.player_current_health = min(RunState.player_current_health, new_max)
 		RunState.save_run_to_slot()
@@ -523,14 +551,17 @@ func _apply_decline_penalty() -> String:
 ## Se llama cuando un efecto del evento lleva la vida del jugador a 0.
 ## Muestra el texto de muerte y un botón que cierra la run (igual que en combate).
 func _show_defeat_from_event() -> void:
-	AudioManager.play("defeat")
+	if preload("res://scripts/map/verde.gd").green():
+		AudioManager.run_defeat()
+	else:
+		AudioManager.play("defeat")
 	for child in options_container.get_children():
 		child.queue_free()
 
 	description_label.add_theme_color_override("default_color", Color("#CC4444"))
 	_original_description = "La sangre abandona tus venas. Las sombras te reclaman y tu viaje por Valdris termina aquí."
 	description_label.text = _original_description
-	await _type_text(_original_description)
+	if not await _type_text(_original_description): return
 
 	var btn := Button.new()
 	btn.text = "CONTINUAR"
@@ -551,6 +582,8 @@ func _on_event_defeat_continue() -> void:
 	ProgressionManager.finalize_run()
 
 	if not ProgressionManager.session_achievements.is_empty():
+		AudioManager.open_rescues()
+		AudioManager.folio("volver",.86)
 		var summary = RESCUE_SUMMARY_SCENE.instantiate()
 		add_child(summary)
 		summary.show_summary(ProgressionManager.session_achievements)
@@ -604,16 +637,16 @@ func _apply_effects(effects: Dictionary) -> bool:
 		match key:
 			"hp":
 				var sign_str: String = "+" if val >= 0 else ""
-				summary_parts.append("[color=#CC4444]Vida %s%d[/color]" % [sign_str, val])
+				summary_parts.append("[color=#FF897E]Vida %s%d[/color]" % [sign_str, val])
 			"max_hp":
 				var sign_str: String = "+" if val >= 0 else ""
-				summary_parts.append("[color=#CC4444]Vida máx %s%d[/color]" % [sign_str, val])
+				summary_parts.append("[color=#FF897E]Vida máx %s%d[/color]" % [sign_str, val])
 			"sanity":
 				var sign_str: String = "+" if val >= 0 else ""
-				summary_parts.append("[color=#3C3489]Cordura %s%d[/color]" % [sign_str, val])
+				summary_parts.append("[color=#D6A5FF]Cordura %s%d[/color]" % [sign_str, val])
 			"max_sanity":
 				var sign_str: String = "+" if val >= 0 else ""
-				summary_parts.append("[color=#3C3489]Cordura máx %s%d[/color]" % [sign_str, val])
+				summary_parts.append("[color=#D6A5FF]Cordura máx %s%d[/color]" % [sign_str, val])
 			"strength":
 				var sign_str: String = "+" if val >= 0 else ""
 				summary_parts.append("[color=#C8A84B]Fuerza %s%d[/color]" % [sign_str, val])
@@ -621,7 +654,7 @@ func _apply_effects(effects: Dictionary) -> bool:
 				if FileAccess.file_exists(val):
 					var card := load(val) as CardData
 					if card:
-						summary_parts.append("[color=#85B7EB]+1 carta: %s[/color]" % card.card_name)
+						summary_parts.append("[color=#85B7EB]+1 carta: %s[/color]" % _enlace_carta(card))
 						cards_to_notify.append([card, false])
 					else:
 						push_error("EVENTO: No es CardData: " + val)
@@ -631,7 +664,7 @@ func _apply_effects(effects: Dictionary) -> bool:
 				if FileAccess.file_exists(val):
 					var card := load(val) as CardData
 					if card:
-						summary_parts.append("[color=#CC4444]MALDICIÓN: %s[/color]" % card.card_name)
+						summary_parts.append("[color=#CC4444]MALDICIÓN: %s[/color]" % _enlace_carta(card))
 						cards_to_notify.append([card, true])
 					else:
 						push_error("EVENTO: No es CardData (maldición): " + val)
@@ -645,7 +678,7 @@ func _apply_effects(effects: Dictionary) -> bool:
 				elif relic:
 					summary_parts.append("Ya posees " + relic.relic_name)
 			"remove_card":
-				summary_parts.append("[color=#CC4444]Olvidas: %s[/color]" % ", ".join(removals.map(func(card): return card.card_name)))
+				summary_parts.append("[color=#CC4444]Olvidas: %s[/color]" % ", ".join(removals.map(func(card): return _enlace_carta(card))))
 
 	if not summary_parts.is_empty():
 		consequence_label.text = "[center]%s[/center]" % "  |  ".join(summary_parts)
@@ -659,6 +692,8 @@ func _apply_effects(effects: Dictionary) -> bool:
 		consequence_label.text = ""
 		consequence_label.modulate.a = 1.0
 
+	var vida_previa:=RunState.player_current_health
+	var mente_previa:=RunState.player_current_sanity
 	# Commit numeric and deck effects to RunState
 	for key in effects.keys():
 		var val = effects[key]
@@ -688,6 +723,7 @@ func _apply_effects(effects: Dictionary) -> bool:
 				for card in removals:
 					RunState.current_deck.erase(card)
 
+	AudioManager.cambios(RunState.player_current_health-vida_previa,RunState.player_current_sanity-mente_previa)
 	for relic in relics_to_notify:
 		RelicManager.add_relic(relic)
 	RunState.save_run_to_slot()
@@ -724,4 +760,5 @@ func _restore_event_audio() -> void:
 	_audio_return_context = ""
 
 func _exit_tree() -> void:
+	_end_typing(false)
 	_restore_event_audio()

@@ -7,7 +7,7 @@
 script = ExtResource("1_opt")
 option_text = "Todos los pares encontrados"
 consequence_text = "+20 Cordura. +15 Vida."
-hidden_twist = "Los símbolos revelan su estructura. La mente que puede ver el orden en el caos no perece tan fácilmente."
+hidden_twist = "Los sellos encajan. Sale el primer carro de sal en tres meses. Los caballos todavía recuerdan el camino."
 effects = {
 "sanity": 20,
 "hp": 15
@@ -19,7 +19,7 @@ mini_game_outcome = "win"
 script = ExtResource("1_opt")
 option_text = "Sin pares"
 consequence_text = "-15 Cordura."
-hidden_twist = "El caos siempre gana a los que no están preparados. Pero el caos también enseña, a su manera."
+hidden_twist = "El archivero baja la barrera. En el último carro empiezan a abrirse los barriles de pescado."
 effects = {
 "sanity": -15
 }
@@ -30,8 +30,8 @@ mini_game_outcome = "lose"
 script = ExtResource("2_event")
 id = "el_archivo_de_simbolos"
 title = "El Archivo de Símbolos"
-description = "Tablillas cuneiformes revueltas sobre un altar. Dos de cada símbolo, ninguno en orden. El caos tiene una estructura si sabes verla."
-madness_description = "Los símbolos se reorganizan solos mientras miras. Te están enviando un mensaje que ya conoces."
+description = "En la aduana rompen cada sello en dos. Una mitad viaja con la mercancía. La otra se archiva. La crecida ha volcado los cajones."
+madness_description = "Las mitades de cada sello se buscan a tientas. El archivero se ha cosido los bolsillos para que dejen de entrarle por las mangas."
 options = [SubResource("Resource_opt_win"), SubResource("Resource_opt_lose")]
 mini_game_type = "card_pairs"
 mini_game_config = {

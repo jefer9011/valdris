@@ -19,6 +19,10 @@ var air := AudioStreamPlayer.new()
 var rumble := AudioStreamPlayer.new()
 var band := -1
 var score_bus: int
+var filtro_vacio:=AudioEffectLowPassFilter.new()
+var indice_vacio:int
+var vacio:=0.
+var origen_vacio:=0
 var wet := 0.
 var gain := 1.
 var depth := .01
@@ -49,6 +53,10 @@ func _ready() -> void:
 	echo.tap2_active = false
 	echo.feedback_active = false
 	score_bus = _bus(SCORE,&"Music",[bass,low,echo])
+	indice_vacio=AudioServer.get_bus_effect_count(score_bus)
+	filtro_vacio.resonance=.4
+	AudioServer.add_bus_effect(score_bus,filtro_vacio)
+	AudioServer.set_bus_effect_enabled(score_bus,indice_vacio,false)
 	var compressor := AudioEffectCompressor.new()
 	compressor.threshold = -13.
 	compressor.ratio = 9.
@@ -92,7 +100,21 @@ func shape(next:int) -> void:
 	rumble.play(6.)
 	set_process(true)
 
+# Atenuación independiente de la cordura y de los controles de volumen.
+func abrir_vacio(origen:int, fuerza:float) -> void:
+	if fuerza<=0.:
+		if origen!=origen_vacio:return
+		origen_vacio=0
+	else:origen_vacio=origen
+	if vacio==fuerza:return
+	if (vacio==0.)!=(fuerza==0.):
+		AudioServer.set_bus_effect_enabled(score_bus,indice_vacio,fuerza>0.)
+	vacio=fuerza
+	filtro_vacio.cutoff_hz=_safe_cutoff(19000.*pow(.042,vacio))
+	_aplicar_niveles()
+
 func reset() -> void:
+	abrir_vacio(origen_vacio,0.)
 	set_process(false)
 	air.stop()
 	rumble.stop()
@@ -124,13 +146,18 @@ func _process(delta:float) -> void:
 	impact_left = maxf(0.,impact_left-delta)
 	_apply()
 
+var ambiente_coro:=1.
+
 func _apply() -> void:
 	bass.gain = db_to_linear(bass_db)
 	echo.tap1_active = wet > .001
 	echo.tap1_level_db = linear_to_db(maxf(.001,wet))
-	AudioServer.set_bus_volume_db(score_bus,linear_to_db(gain*duck))
-	air.volume_db = linear_to_db(maxf(.00001,.34*.82*.16*fade))
-	rumble.volume_db = linear_to_db(maxf(.00001,.14*.16*depth*fade))
+	_aplicar_niveles()
+
+func _aplicar_niveles() -> void:
+	AudioServer.set_bus_volume_db(score_bus,linear_to_db(gain*duck)-14.*vacio)
+	air.volume_db = linear_to_db(maxf(.00001,.34*.82*.16*fade*ambiente_coro))-19.*vacio
+	rumble.volume_db = linear_to_db(maxf(.00001,.14*.16*depth*fade*ambiente_coro))-19.*vacio
 
 func ring_bell() -> void:
 	if band >= 0: bell_left = .9

@@ -3,6 +3,15 @@ extends Node
 ## Singleton to manage persistent meta-progression, achievements and stats.
 
 signal achievement_unlocked(id: String, title: String)
+signal unread_changed
+var unread_achievements:Array[String]=[]
+
+func mark_journal_read(id: String):
+	if id not in unread_achievements: return
+	unread_achievements.erase(id)
+	unread_changed.emit()
+	if save_progression()!=OK:push_warning("No se pudo guardar la lectura del Códice.")
+
 signal stats_updated(stat_name: String, new_value: int)
 
 const ACHIEVEMENT_CARDS: Dictionary = {
@@ -26,6 +35,8 @@ func load_progression(slot_idx: int = -1) -> void:
 	
 	var data = SaveManager.load_progression(current_slot)
 	stats = data.stats.duplicate(true)
+	unread_achievements = data.unread_achievements.duplicate()
+	unread_changed.emit()
 	witness_memory = data.witness_memory.duplicate(true)
 	listener_memory = data.listener_memory.duplicate(true)
 	unlocked_achievements = data.unlocked_achievements.duplicate()
@@ -40,6 +51,7 @@ func save_progression() -> Error:
 	data.listener_memory = listener_memory.duplicate(true)
 	data.stats = stats
 	data.unlocked_achievements = unlocked_achievements
+	data.unread_achievements = unread_achievements.duplicate()
 	data.unlocked_cards = unlocked_cards.duplicate()
 	data.pending_card_unlocks = pending_card_unlocks.duplicate()
 	data.session_achievements = session_achievements.duplicate(true)
@@ -131,11 +143,15 @@ func inscribe(id:String) -> void:
 	if RunState.practice or RunState.dev_duel or not preload("res://scripts/map/verde.gd").green(): return
 	if id in unlocked_achievements or not JOURNAL.has(id) or ACHIEVEMENT_CARDS.has(id): return
 	unlocked_achievements.append(id)
+	unread_achievements.append(id)
+	unread_changed.emit()
 	achievement_unlocked.emit(id, JOURNAL[id].title)
 	save_progression()
 
 func _unlock_achievement(id: String, title: String, feat: String, card_ids: Array[String]) -> void:
 	unlocked_achievements.append(id)
+	unread_achievements.append(id)
+	unread_changed.emit()
 	session_achievements.append({
 		"id": id,
 		"title": title,
@@ -161,6 +177,8 @@ func _reset_stats_to_default() -> void:
 		"runs_failed": 0, "runs_completed": 0
 	}
 	unlocked_achievements = []
+	unread_achievements.clear()
+	unread_changed.emit()
 	unlocked_cards = []
 	pending_card_unlocks.clear()
 	session_achievements = []

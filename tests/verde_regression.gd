@@ -134,7 +134,13 @@ func check_reward_views() -> void:
 				check(views[i] == reserved[i], "Reutilizar la carta ya preparada")
 			check(views[i].base_card_data == selection[i], "Mantener orden y precio de Eco")
 			check(views[i].view_mode == CardVisual.ViewMode.REWARD, "Modo de recompensa")
-		check(views[0].has_focus(), "Foco en la primera recompensa")
+		check(not views[0].has_focus(), "No destacar la primera recompensa al abrir")
+		var aceptar:=InputEventAction.new()
+		aceptar.action="ui_accept"
+		aceptar.pressed=true
+		get_viewport().push_input(aceptar)
+		await frames(1)
+		check(views[0].has_focus() and panel.selected_card==null, "La primera pulsación enfoca sin reclamar")
 		panel.queue_free()
 		await frames(2)
 

@@ -7,7 +7,7 @@
 script = ExtResource("1_opt")
 option_text = "Recoger un fragmento"
 consequence_text = "-5 Vida. -10 Cordura. Ganas Avanzar."
-hidden_twist = "El fragmento muestra solo el futuro."
+hidden_twist = "El cristal corta la palma. En el taller, la novia se levanta la falda y cruza el umbral."
 effects = {
 "hp": -5,
 "sanity": -10,
@@ -20,7 +20,7 @@ mini_game_outcome = ""
 script = ExtResource("1_opt")
 option_text = "Destruir los fragmentos"
 consequence_text = "-8 Vida. +8 Cordura."
-hidden_twist = "Los siete reflejos gritan al mismo tiempo."
+hidden_twist = "El sastre recoge siete dedales de entre los vidrios. Solo uno cabe en su dedo."
 effects = {
 "hp": -8,
 "sanity": 8
@@ -30,9 +30,9 @@ mini_game_outcome = ""
 
 [sub_resource type="Resource" id="Resource_opt3"]
 script = ExtResource("1_opt")
-option_text = "[MURMULLOS] Hablar con el reflejo correcto"
+option_text = "[MURMULLOS] Avisar a la novia sentada"
 consequence_text = "-10 Cordura. +10 Vida máxima."
-hidden_twist = "Negocias con una versión más valiente de ti misma."
+hidden_twist = "La novia cambia de sitio con la costurera. Afuera, la comitiva se pone en marcha sin advertir el cambio."
 effects = {
 "sanity": -10,
 "max_hp": 10
@@ -46,8 +46,8 @@ mini_game_outcome = ""
 script = ExtResource("2_event")
 id = "el_espejo_partido"
 title = "El Espejo Partido"
-description = "Un espejo en siete trozos. Cada fragmento muestra un reflejo diferente que no te imita."
-madness_description = "Uno de los reflejos te imita perfectamente. Los demás te ignoran. Ese es el peligroso."
+description = "En la trastienda de un sastre, siete trozos de espejo conservan las últimas pruebas de un vestido de novia. En el más pequeño aún están hilvanando el bajo."
+madness_description = "En seis cristales la novia espera de pie. En el séptimo lleva años sentada, descosiendo a escondidas lo que el sastre cose."
 options = [SubResource("Resource_opt1"), SubResource("Resource_opt2"), SubResource("Resource_opt3")]
 mini_game_type = ""
 mini_game_config = {}

@@ -2,7 +2,7 @@ extends CanvasLayer
 
 signal chosen(value:int)
 var options:Array[Button]=[]
-var index:=0
+var index:=-1
 var closed:=false
 var axis_locked:=false
 
@@ -36,7 +36,6 @@ func choose(card:CardData,values:Array)->int:
 		options.append(b)
 		b.pressed.connect(finish.bind(amount))
 		b.mouse_entered.connect(select.bind(options.size()-1))
-	select(0)
 	var value:int=await chosen
 	queue_free()
 	return value
@@ -63,13 +62,15 @@ func _input(event:InputEvent):
 		if absf(event.axis_value)<0.35:axis_locked=false
 		if not axis_locked and absf(event.axis_value)>0.7:
 			axis_locked=true
-			select(index+signi(int(event.axis_value*10)))
+			select(0 if index<0 else index+signi(int(event.axis_value*10)))
 		return
 	if not (event is InputEventKey or event is InputEventJoypadButton):return
 	get_viewport().set_input_as_handled()
 	if not event.is_pressed() or event.is_echo():return
 	var button:int=event.button_index if event is InputEventJoypadButton else -1
 	if event.is_action("ui_cancel") or button==JOY_BUTTON_B:finish(0)
-	elif event.is_action("ui_accept") or button==JOY_BUTTON_A:options[index].pressed.emit()
-	elif event.is_action("ui_left") or button==JOY_BUTTON_DPAD_LEFT:select(index-1)
+	elif event.is_action("ui_accept") or button==JOY_BUTTON_A:
+		if index<0:select(0)
+		else:options[index].pressed.emit()
+	elif event.is_action("ui_left") or button==JOY_BUTTON_DPAD_LEFT:select(options.size()-1 if index<0 else index-1)
 	elif event.is_action("ui_right") or button==JOY_BUTTON_DPAD_RIGHT:select(index+1)

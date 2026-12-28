@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_script"]
-[ext_resource type="Texture2D" uid="uid://b5kpl8a8j6j8q" path="res://art/ui/trash_icon.png" id="2_icon"]
+[ext_resource type="Texture2D" uid="uid://csorm6faye03i" path="res://art/ui/trash_icon.png" id="2_icon"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3

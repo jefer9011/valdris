@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+enemy_name = "El Que Llora"
+combat_role = "Minijefe"
+tactical_hint = "Cuando el cuenco rebose, juega dos ataques ese turno. El derrame baja de 21 a 5."
+max_health = 68
+intentions = [{"name": "Primera lágrima", "type": "ATTACK", "value": 10, "description": "El primer presagio."}, {"name": "Recoger el duelo", "type": "BLOCK", "value": 6, "description": "Gana Bloqueo. En el próximo turno derramará el cuenco."}, {"name": "Desbordamiento", "type": "ATTACK", "value": 21, "description": "Cuando el cuenco rebose, juega dos ataques ese turno. El derrame baja de 21 a 5."}]
